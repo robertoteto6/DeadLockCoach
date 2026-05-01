@@ -77,22 +77,27 @@ export default function Dashboard() {
   const tourSteps = [
     {
       title: '🔍 Búsqueda Global',
-      content: 'Presiona ⌘K (o Ctrl+K) para buscar héroes, ítems y páginas rápidamente desde cualquier lugar de la aplicación.',
+      content: 'Presiona ⌘K (o Ctrl+K) para buscar héroes, ítems y páginas rápidamente desde cualquier lugar de la aplicación. Al hacer hover verás estadísticas del héroe.',
       position: { top: '80px', right: '20px' }
     },
     {
       title: '⌨️ Atajos de Teclado',
-      content: 'Usa atajos rápidos: Presiona G luego H para ir a Héroes, G luego D para Dashboard, G luego I para Ítems.',
+      content: 'Usa atajos rápidos: Presiona G luego H para ir a Héroes, G luego D para Dashboard, G luego I para Ítems. Presiona ? para ver todos los atajos.',
       position: { top: '80px', left: '20px' }
     },
     {
       title: '⭐ Favoritos',
-      content: 'Marca tus héroes favoritos con la estrella para acceder rápidamente a ellos desde la sidebar.',
+      content: 'Marca tus héroes favoritos con la estrella para acceder rápidamente a ellos desde la sidebar. Verás una animación al añadirlos.',
       position: { top: '300px', left: '20px' }
     },
     {
+      title: '💾 Guardar Vistas',
+      content: 'En la página de Héroes, usa el botón "💾 Guardar Vista" para guardar tus filtros favoritos y accederlos rápidamente.',
+      position: { top: '200px', left: '50%' }
+    },
+    {
       title: '🎨 Tema y Accesibilidad',
-      content: 'Cambia entre modo claro/oscuro y activa el modo daltónico desde los botones en la parte inferior de la sidebar.',
+      content: 'Cambia entre modo claro/oscuro y activa el modo daltónico desde los botones en la parte inferior de la sidebar. También puedes ajustar el tamaño de fuente.',
       position: { bottom: '100px', left: '20px' }
     }
   ];
@@ -153,6 +158,7 @@ export default function Dashboard() {
               className="btn btn-ghost btn-sm" 
               onClick={() => setTierListExpanded(!tierListExpanded)}
               aria-label={tierListExpanded ? 'Colapsar tier list' : 'Expandir tier list'}
+              title={tierListExpanded ? 'Mostrar menos héroes' : 'Mostrar más héroes'}
             >
               {tierListExpanded ? '◀' : '▶'}
             </button>

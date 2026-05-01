@@ -10,6 +10,7 @@ import { HeroCardSkeleton } from '../components/common/LoadingSkeleton';
 import ErrorMessage from '../components/common/ErrorMessage';
 import Breadcrumb from '../components/common/Breadcrumb';
 import Pagination from '../components/common/Pagination';
+import Confetti from '../components/common/Confetti';
 import { getHeroRole } from '../utils/coachingEngine';
 import { exportHeroes, exportHeroesJSON } from '../utils/exportData';
 import './Heroes.css';
@@ -36,6 +37,10 @@ export default function Heroes() {
   const [minPickRate, setMinPickRate] = useState(searchParams.get('minPickRate') || '');
   const [filterPresets, setFilterPresets] = useState([]);
   const [selectedPreset, setSelectedPreset] = useState(null);
+  const [compareMode, setCompareMode] = useState(false);
+  const [selectedHeroesForCompare, setSelectedHeroesForCompare] = useState([]);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [confettiTrigger, setConfettiTrigger] = useState(false);
   const PAGE_SIZE = 24;
 
   // Load persisted filters on mount if no URL params
@@ -208,6 +213,8 @@ export default function Heroes() {
     savedPresets.push(preset);
     localStorage.setItem('heroFilterPresets', JSON.stringify(savedPresets));
     setFilterPresets(savedPresets);
+    setConfettiTrigger(true);
+    setTimeout(() => setConfettiTrigger(false), 100);
     success(`Preset "${presetName}" guardado`);
   }, [search, sortBy, roleFilter, favFilter, minWinRate, maxWinRate, minPickRate, success]);
 
@@ -234,6 +241,32 @@ export default function Heroes() {
     }
   }, [selectedPreset, info]);
 
+  const toggleHeroSelection = useCallback((heroId) => {
+    setSelectedHeroesForCompare(prev => {
+      if (prev.includes(heroId)) {
+        return prev.filter(id => id !== heroId);
+      }
+      if (prev.length >= 4) {
+        info('Máximo 4 héroes para comparar');
+        return prev;
+      }
+      return [...prev, heroId];
+    });
+  }, [info]);
+
+  const handleGoToCompare = useCallback(() => {
+    if (selectedHeroesForCompare.length >= 2) {
+      navigate(`/compare?heroes=${selectedHeroesForCompare.join(',')}`);
+    } else {
+      info('Selecciona al menos 2 héroes para comparar');
+    }
+  }, [selectedHeroesForCompare, navigate, info]);
+
+  const clearCompareSelection = useCallback(() => {
+    setSelectedHeroesForCompare([]);
+    setCompareMode(false);
+  }, []);
+
   useEffect(() => {
     const savedPresets = JSON.parse(localStorage.getItem('heroFilterPresets') || '[]');
     setFilterPresets(savedPresets);
@@ -255,14 +288,31 @@ export default function Heroes() {
 
       {/* Controls */}
       <div className="heroes-controls">
-        <input
-          type="text"
-          className="input heroes-search"
-          placeholder="🔍 Buscar héroe..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          id="hero-search"
-        />
+        <button 
+          className="btn btn-ghost btn-sm mobile-filters-toggle"
+          onClick={() => setMobileFiltersOpen(true)}
+          aria-label="Abrir filtros"
+        >
+          🔧 Filtros
+        </button>
+        <div className="heroes-search-row">
+          <input
+            type="text"
+            className="input heroes-search"
+            placeholder="🔍 Buscar héroe..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            id="hero-search"
+          />
+          <button
+            className="btn btn-primary heroes-save-preset-btn"
+            onClick={saveFilterPreset}
+            aria-label="Guardar filtros actuales como preset"
+            title="Guardar filtros como preset"
+          >
+            💾 Guardar Vista
+          </button>
+        </div>
         <div className="heroes-export-buttons">
           {(search || sortBy !== 'winrate' || roleFilter !== 'all' || favFilter || minWinRate || maxWinRate || minPickRate) && (
             <button
@@ -316,14 +366,6 @@ export default function Heroes() {
             title={loading ? 'Cargando datos...' : 'Exportar JSON'}
           >
             📄 JSON
-          </button>
-          <button
-            className="btn btn-ghost btn-sm"
-            onClick={saveFilterPreset}
-            aria-label="Guardar filtros actuales como preset"
-            title="Guardar filtros como preset"
-          >
-            💾 Guardar Preset
           </button>
         </div>
 
@@ -460,6 +502,101 @@ export default function Heroes() {
           </button>
         </div>
       </div>
+
+      {/* Mobile Filters Drawer */}
+      {mobileFiltersOpen && (
+        <div className="mobile-filters-overlay" onClick={() => setMobileFiltersOpen(false)}>
+          <div className="mobile-filters-drawer" onClick={(e) => e.stopPropagation()}>
+            <div className="mobile-filters-header">
+              <h3>Filtros</h3>
+              <button 
+                className="btn btn-ghost btn-sm" 
+                onClick={() => setMobileFiltersOpen(false)}
+                aria-label="Cerrar filtros"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="mobile-filters-content">
+              <div className="mobile-filter-section">
+                <label>Rol</label>
+                <div className="tabs">
+                  {[
+                    { value: 'all', label: 'Todos' },
+                    { value: 'carries', label: '⚔️ Carry' },
+                    { value: 'tanks', label: '🛡️ Tank' },
+                    { value: 'supports', label: '💚 Support' }
+                  ].map(role => (
+                    <button
+                      key={role.value}
+                      className={`tab ${roleFilter === role.value ? 'active' : ''}`}
+                      onClick={() => { setRoleFilter(role.value); }}
+                    >
+                      {role.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="mobile-filter-section">
+                <label className="checkbox-label">
+                  <input
+                    type="checkbox"
+                    checked={favFilter}
+                    onChange={(e) => setFavFilter(e.target.checked)}
+                  />
+                  <span>Solo favoritos ⭐</span>
+                </label>
+              </div>
+              <div className="mobile-filter-section">
+                <label>Ordenar por</label>
+                <select className="input" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+                  <option value="winrate">Win Rate</option>
+                  <option value="pickrate">Partidas</option>
+                  <option value="kda">KDA</option>
+                  <option value="name">Nombre</option>
+                </select>
+              </div>
+              <div className="mobile-filter-section">
+                <label>Vista</label>
+                <div className="heroes-view-toggle">
+                  <button
+                    className={`btn btn-ghost btn-sm ${viewMode === 'grid' ? 'active' : ''}`}
+                    onClick={() => setViewMode('grid')}
+                  >
+                    ⊞
+                  </button>
+                  <button
+                    className={`btn btn-ghost btn-sm ${viewMode === 'compact' ? 'active' : ''}`}
+                    onClick={() => setViewMode('compact')}
+                  >
+                    ☰
+                  </button>
+                </div>
+              </div>
+              {(search || sortBy !== 'winrate' || roleFilter !== 'all' || favFilter || minWinRate || maxWinRate || minPickRate) && (
+                <button 
+                  className="btn btn-secondary btn-sm mobile-clear-filters"
+                  onClick={() => {
+                    setSearch('');
+                    setSortBy('winrate');
+                    setRoleFilter('all');
+                    setFavFilter(false);
+                    setMinWinRate('');
+                    setMaxWinRate('');
+                    setMinPickRate('');
+                    setAdvancedSearchOpen(false);
+                    setMobileFiltersOpen(false);
+                  }}
+                >
+                  🗑️ Limpiar filtros
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <Confetti trigger={confettiTrigger} />
 
       {/* Hero Grid */}
       {loading ? (

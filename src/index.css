@@ -813,6 +813,44 @@ p {
   margin-right: var(--space-sm);
 }
 
+/* Accessibility improvements */
+.nav-item:focus-visible,
+.sidebar-recent-item:focus-visible,
+.search-result-item:focus-visible,
+.theme-toggle-btn:focus-visible,
+.sidebar-hamburger:focus-visible,
+.hero-card:focus-visible,
+.hero-card-compact:focus-visible,
+.hero-favorite-btn:focus-visible,
+.hero-favorite-btn-compact:focus-visible,
+.btn:focus-visible,
+input:focus-visible,
+select:focus-visible,
+.tab:focus-visible {
+  outline: 3px solid var(--accent-amber);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 4px rgba(245, 166, 35, 0.2);
+}
+
+/* Enhanced focus for interactive elements */
+a:focus-visible,
+button:focus-visible,
+[role="button"]:focus-visible {
+  outline: 3px solid var(--accent-amber);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 4px rgba(245, 166, 35, 0.2);
+}
+
+/* Skip focus indicator for reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *:focus-visible {
+    outline: 2px solid var(--accent-amber);
+    outline-offset: 2px;
+    box-shadow: none;
+    transition: none;
+  }
+}
+
 /* ── Tooltip ── */
 .tooltip-wrapper {
   position: relative;
@@ -1217,3 +1255,54 @@ p {
     opacity: 0.8;
   }
 }
+
+/* Screen reader only content */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+/* Confetti animation */
+@keyframes confetti-fall {
+  0% {
+    transform: translateY(-100vh) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(100vh) rotate(720deg);
+    opacity: 0;
+  }
+}
+
+.confetti-container {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  overflow: hidden;
+}
+
+.confetti {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  animation: confetti-fall 3s ease-out forwards;
+}
+
+.confetti:nth-child(1) { left: 10%; animation-delay: 0s; background: var(--accent-amber); }
+.confetti:nth-child(2) { left: 20%; animation-delay: 0.1s; background: var(--accent-cyan); }
+.confetti:nth-child(3) { left: 30%; animation-delay: 0.2s; background: var(--accent-red); }
+.confetti:nth-child(4) { left: 40%; animation-delay: 0.3s; background: var(--accent-green); }
+.confetti:nth-child(5) { left: 50%; animation-delay: 0.4s; background: var(--accent-purple); }
+.confetti:nth-child(6) { left: 60%; animation-delay: 0.5s; background: var(--accent-amber); }
+.confetti:nth-child(7) { left: 70%; animation-delay: 0.6s; background: var(--accent-cyan); }
+.confetti:nth-child(8) { left: 80%; animation-delay: 0.7s; background: var(--accent-red); }
+.confetti:nth-child(9) { left: 90%; animation-delay: 0.8s; background: var(--accent-green); }
+.confetti:nth-child(10) { left: 95%; animation-delay: 0.9s; background: var(--accent-purple); }

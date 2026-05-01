@@ -5,12 +5,14 @@ import { useApi } from '../../hooks/useApi';
 import { useTheme } from '../../hooks/useTheme';
 import { useColorblind } from '../../hooks/useColorblind';
 import { useRecentHeroes } from '../../hooks/useRecentHeroes';
+import { useRecentItems } from '../../hooks/useRecentItems';
 import { useSearchHistory } from '../../hooks/useSearchHistory';
 import useDebounce from '../../hooks/useDebounce';
 import useFocusTrap from '../../hooks/useFocusTrap';
-import { getHeroes, getItems } from '../../api/deadlockApi';
+import { getHeroes, getItems, getHeroStats } from '../../api/deadlockApi';
 import { getHeroImageUrl, getItemImageUrl } from '../../api/deadlockApi';
 import { fuzzySearch, highlightMatch } from '../../utils/fuzzySearch';
+import { getHeroRole } from '../../utils/coachingEngine';
 import KeyboardShortcuts from '../common/KeyboardShortcuts';
 import './Sidebar.css';
 
@@ -37,9 +39,12 @@ export default function Sidebar() {
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const [tourEnabled, setTourEnabled] = useState(localStorage.getItem('tourEnabled') !== 'false');
   const [tourActive, setTourActive] = useState(false);
+  const [hoveredResult, setHoveredResult] = useState(null);
   const { data: heroes } = useApi(() => getHeroes());
   const { data: items } = useApi(() => getItems());
+  const { data: heroStats } = useApi(() => getHeroStats());
   const { recentHeroes, removeRecentHero } = useRecentHeroes();
+  const { recentItems, removeRecentItem } = useRecentItems();
   const { history: searchHistory, addToHistory, clearHistory, removeFromHistory } = useSearchHistory();
   const { theme, toggleTheme } = useTheme();
   const { colorblindMode, setColorblind } = useColorblind();
@@ -53,6 +58,14 @@ export default function Sidebar() {
 
   const heroList = heroes ? Object.values(heroes).filter(h => h.name).sort((a, b) => a.name.localeCompare(b.name)) : [];
   const itemList = items ? Object.values(items).filter(i => i.name).sort((a, b) => a.name.localeCompare(b.name)) : [];
+  
+  const statsMap = useMemo(() => {
+    const map = {};
+    if (heroStats) {
+      heroStats.forEach(s => { map[s.hero_id] = s; });
+    }
+    return map;
+  }, [heroStats]);
 
   const searchResults = useMemo(() => {
     if (!debouncedSearchQuery.trim()) return [];
@@ -184,6 +197,10 @@ export default function Sidebar() {
         e.preventDefault();
         setSearchOpen(prev => !prev);
       }
+      if (e.key === '/' && !searchOpen && !['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) {
+        e.preventDefault();
+        setSearchOpen(true);
+      }
       if (e.key === 'Escape' && searchOpen) {
         setSearchOpen(false);
         setSelectedIndex(-1);
@@ -266,7 +283,7 @@ export default function Sidebar() {
       <button className="sidebar-search-trigger" onClick={() => setSearchOpen(true)} aria-label="Búsqueda rápida">
         <span>🔍</span>
         <span>Búsqueda rápida</span>
-        <span className="search-shortcut">⌘K</span>
+        <span className="search-shortcut">/</span>
       </button>
 
       {searchOpen && (
@@ -299,6 +316,9 @@ export default function Sidebar() {
                   {recentHeroes.length > 0 && (
                     <>
                       <div className="search-section-title">Vistos recientemente</div>
+                      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+                        {recentHeroes.length} héroes vistos recientemente
+                      </div>
                       {recentHeroes.map((hero, i) => {
                         const historyOffset = searchHistory.length;
                         return (
@@ -316,6 +336,9 @@ export default function Sidebar() {
               {searchQuery.trim() && (
                 <>
                   <div className="search-section-title">Resultados<span className="search-result-count">{searchResults.length} encontrados</span></div>
+                  <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+                    {searchResults.length} resultados encontrados para "{searchQuery}"
+                  </div>
                   {searchResults.length === 0 && (
                     <div className="search-empty">
                       <p>No se encontraron resultados para "{searchQuery}"</p>
@@ -323,7 +346,16 @@ export default function Sidebar() {
                     </div>
                   )}
                   {searchResults.map((result, i) => (
-                    <div key={`${result.type}-${i}`} className={`search-result-item search-result-${result.type} ${selectedIndex === i ? 'search-result-selected' : ''}`} onClick={() => { if (result.type === 'hero') handleHeroSelect(result.hero.id); else if (result.type === 'item') handleItemSelect(result.item.id); else handlePageSelect(result.item.path); }} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') { if (result.type === 'hero') handleHeroSelect(result.hero.id); else if (result.type === 'item') handleItemSelect(result.item.id); else handlePageSelect(result.item.path); } }}>
+                    <div 
+                      key={`${result.type}-${i}`} 
+                      className={`search-result-item search-result-${result.type} ${selectedIndex === i ? 'search-result-selected' : ''}`} 
+                      onClick={() => { if (result.type === 'hero') handleHeroSelect(result.hero.id); else if (result.type === 'item') handleItemSelect(result.item.id); else handlePageSelect(result.item.path); }} 
+                      role="button" 
+                      tabIndex={0} 
+                      onKeyDown={(e) => { if (e.key === 'Enter') { if (result.type === 'hero') handleHeroSelect(result.hero.id); else if (result.type === 'item') handleItemSelect(result.item.id); else handlePageSelect(result.item.path); } }}
+                      onMouseEnter={() => setHoveredResult(result)}
+                      onMouseLeave={() => setHoveredResult(null)}
+                    >
                       {result.type === 'hero' && (
                         <>
                           <img src={getHeroImageUrl(result.hero.id)} alt="" className="search-result-img" />
@@ -354,6 +386,40 @@ export default function Sidebar() {
               <span className="search-hint">Presiona <kbd>Esc</kbd> para cerrar</span>
               <span className="search-hint">Busca héroes, ítems y páginas</span>
             </div>
+            {hoveredResult && hoveredResult.type === 'hero' && (
+              <div className="search-result-preview">
+                <div className="preview-header">
+                  <img src={getHeroImageUrl(hoveredResult.hero.id)} alt={hoveredResult.hero.name} />
+                  <div>
+                    <h4>{hoveredResult.hero.name}</h4>
+                    <span className="preview-role">{getHeroRole(hoveredResult.hero.name)}</span>
+                  </div>
+                </div>
+                <div className="preview-stats">
+                  {statsMap[hoveredResult.hero.id] && (() => {
+                    const stats = statsMap[hoveredResult.hero.id];
+                    const winRate = ((stats.wins / stats.matches) * 100).toFixed(1);
+                    const kda = ((stats.total_kills + stats.total_assists) / Math.max(stats.total_deaths, 1)).toFixed(2);
+                    return (
+                      <>
+                        <div className="preview-stat">
+                          <span className="preview-stat-label">Win Rate</span>
+                          <span className={`preview-stat-value ${parseFloat(winRate) >= 50 ? 'positive' : 'negative'}`}>{winRate}%</span>
+                        </div>
+                        <div className="preview-stat">
+                          <span className="preview-stat-label">KDA</span>
+                          <span className="preview-stat-value">{kda}</span>
+                        </div>
+                        <div className="preview-stat">
+                          <span className="preview-stat-label">Partidas</span>
+                          <span className="preview-stat-value">{stats.matches.toLocaleString()}</span>
+                        </div>
+                      </>
+                    );
+                  })()}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -367,16 +433,35 @@ export default function Sidebar() {
         </div>
       </div>
 
-      {recentHeroes.length > 0 && (
-        <div className="sidebar-recent">
-          <div className="sidebar-recent-header">
-            <span className="sidebar-recent-title">Vistos recientemente</span>
-          </div>
+        {recentHeroes.length > 0 && (
+          <div className="sidebar-recent">
+            <div className="sidebar-recent-header">
+              <span className="sidebar-recent-title">Héroes recientes</span>
+            </div>
+            <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+              {recentHeroes.length} héroes vistos recientemente
+            </div>
           <div className="sidebar-recent-list">
             {recentHeroes.map(hero => (
               <NavLink key={`recent-${hero.id}`} to={`/heroes/${hero.id}`} className={({ isActive }) => `sidebar-recent-item ${isActive ? 'active' : ''}`} onClick={closeMobile} title={hero.name}>
                 <img src={getHeroImageUrl(hero.id)} alt={hero.name} className="sidebar-recent-img" />
                 <span className="sidebar-recent-name">{hero.name}</span>
+              </NavLink>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {recentItems.length > 0 && (
+        <div className="sidebar-recent">
+          <div className="sidebar-recent-header">
+            <span className="sidebar-recent-title">Ítems recientes</span>
+          </div>
+          <div className="sidebar-recent-list">
+            {recentItems.map(item => (
+              <NavLink key={`recent-item-${item.id}`} to={`/items?search=${encodeURIComponent(item.name)}`} className={({ isActive }) => `sidebar-recent-item ${isActive ? 'active' : ''}`} onClick={closeMobile} title={item.name}>
+                <img src={getItemImageUrl(item.id)} alt={item.name} className="sidebar-recent-img" />
+                <span className="sidebar-recent-name">{item.name}</span>
               </NavLink>
             ))}
           </div>

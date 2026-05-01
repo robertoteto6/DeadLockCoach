@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { getHeroImageUrl, getHeroStats } from '../../api/deadlockApi';
 import { useFavorites } from '../../hooks/useFavorites';
 import { useToast } from './Toast';
 import ImageWithFallback from './ImageWithFallback';
+import { getHeroRole } from '../../utils/coachingEngine';
 import './HeroCard.css';
 
 export default function HeroCard({ hero, stats, onClick, showFavorite = false, compact = false }) {
@@ -13,12 +15,25 @@ export default function HeroCard({ hero, stats, onClick, showFavorite = false, c
   const avgDeaths = stats ? (stats.total_deaths / stats.matches).toFixed(1) : null;
   const avgAssists = stats ? (stats.total_assists / stats.matches).toFixed(1) : null;
   const isFav = isHeroFavorite(hero.id);
+  const heroRole = getHeroRole(hero.name);
+  const [animating, setAnimating] = useState(false);
+  
+  const getRoleIcon = (role) => {
+    switch (role) {
+      case 'carries': return '⚔️';
+      case 'tanks': return '🛡️';
+      case 'supports': return '💚';
+      default: return '';
+    }
+  };
 
   const handleFavoriteClick = (e) => {
     e.stopPropagation();
     const willBeFav = !isFav;
     toggleHero(hero.id);
     if (willBeFav) {
+      setAnimating(true);
+      setTimeout(() => setAnimating(false), 600);
       success(`${hero.name} añadido a favoritos`);
     } else {
       info(`${hero.name} eliminado de favoritos`);
@@ -37,7 +52,7 @@ export default function HeroCard({ hero, stats, onClick, showFavorite = false, c
   if (compact) {
     return (
       <div
-        className="hero-card hero-card-compact glass-card"
+        className={`hero-card hero-card-compact glass-card ${animating ? 'animate-success' : ''}`}
         onClick={onClick}
         onMouseEnter={handlePrefetch}
         role="button"
@@ -52,6 +67,7 @@ export default function HeroCard({ hero, stats, onClick, showFavorite = false, c
             className="hero-card-img-inner-compact"
             loading="lazy"
           />
+          <span className="hero-role-badge-compact">{getRoleIcon(heroRole)}</span>
           {winRate && (
             <span className={`hero-winrate-compact ${parseFloat(winRate) >= 50 ? 'positive' : 'negative'}`}>
               {winRate}%
@@ -76,7 +92,7 @@ export default function HeroCard({ hero, stats, onClick, showFavorite = false, c
   }
 
   return (
-    <div className="hero-card glass-card" onClick={onClick} onMouseEnter={handlePrefetch} role="button" tabIndex={0}
+    <div className={`hero-card glass-card ${animating ? 'animate-success' : ''}`} onClick={onClick} onMouseEnter={handlePrefetch} role="button" tabIndex={0}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick?.(); } }}>
       <div className="hero-card-image">
         <ImageWithFallback 
@@ -86,6 +102,7 @@ export default function HeroCard({ hero, stats, onClick, showFavorite = false, c
           className="hero-card-img-inner"
           loading="lazy"
         />
+        <span className="hero-role-badge">{getRoleIcon(heroRole)}</span>
         <div className="hero-card-overlay">
           {winRate && (
             <span className={`hero-winrate ${parseFloat(winRate) >= 50 ? 'positive' : 'negative'}`}>

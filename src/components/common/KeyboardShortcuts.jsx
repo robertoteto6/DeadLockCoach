@@ -30,7 +30,8 @@ export default function KeyboardShortcuts({ isOpen, onClose, modalRef }) {
       { key: 'G + P', action: 'Ir a Perfil' },
     ]},
     { category: 'Búsqueda', keys: [
-      { key: 'Ctrl + K / ⌘ + K', action: 'Abrir búsqueda rápida' },
+      { key: '/', action: 'Abrir búsqueda rápida' },
+      { key: 'Ctrl + K / ⌘ + K', action: 'Abrir búsqueda rápida (alternativo)' },
       { key: 'Esc', action: 'Cerrar modales' },
     ]},
     { category: 'Navegación en Resultados', keys: [

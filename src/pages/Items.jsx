@@ -1,11 +1,18 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useApi } from '../hooks/useApi';
+import { useFavorites } from '../hooks/useFavorites';
+import { useRecentItems } from '../hooks/useRecentItems';
+import { useToast } from '../components/common/Toast';
+import useDebounce from '../hooks/useDebounce';
 import { getItems, getItemStats, getItemImageUrl } from '../api/deadlockApi';
 import { WinRateIndicator } from '../components/common/StatBar';
 import { PageLoader } from '../components/common/LoadingSkeleton';
 import ErrorMessage from '../components/common/ErrorMessage';
 import Breadcrumb from '../components/common/Breadcrumb';
 import Pagination from '../components/common/Pagination';
+import ItemCard from '../components/common/ItemCard';
+import { exportItems, exportItemsJSON } from '../utils/exportItemsData';
 import './Items.css';
 
 const CATEGORY_MAP = {
@@ -15,13 +22,30 @@ const CATEGORY_MAP = {
 };
 
 export default function Items() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { success, info } = useToast();
   const { data: items, loading: itemsLoading, error: itemsError, refetch: refetchItems } = useApi(() => getItems());
   const { data: itemStats, loading: statsLoading, error: statsError, refetch: refetchStats } = useApi(() => getItemStats({ min_matches: 200 }));
-  const [search, setSearch] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('all');
-  const [sortBy, setSortBy] = useState('winrate');
-  const [page, setPage] = useState(1);
-  const PAGE_SIZE = 50;
+  const { favorites, toggleItem, isItemFavorite } = useFavorites();
+  const { recentItems, addRecentItem } = useRecentItems();
+
+  // Read initial state from URL
+  const [search, setSearch] = useState(searchParams.get('search') || '');
+  const debouncedSearch = useDebounce(search, 300);
+  const [categoryFilter, setCategoryFilter] = useState(searchParams.get('category') || 'all');
+  const [sortBy, setSortBy] = useState(searchParams.get('sort') || 'winrate');
+  const [viewMode, setViewMode] = useState(searchParams.get('view') || 'table');
+  const [page, setPage] = useState(parseInt(searchParams.get('page') || '1', 10));
+  const [favFilter, setFavFilter] = useState(searchParams.get('favorites') === 'true');
+  const [advancedSearchOpen, setAdvancedSearchOpen] = useState(false);
+  const [minWinRate, setMinWinRate] = useState(searchParams.get('minWinRate') || '');
+  const [maxWinRate, setMaxWinRate] = useState(searchParams.get('maxWinRate') || '');
+  const [minCost, setMinCost] = useState(searchParams.get('minCost') || '');
+  const [maxCost, setMaxCost] = useState(searchParams.get('maxCost') || '');
+  const [minMatches, setMinMatches] = useState(searchParams.get('minMatches') || '');
+  const [filterPresets, setFilterPresets] = useState([]);
+  const [selectedPreset, setSelectedPreset] = useState(null);
+  const PAGE_SIZE = viewMode === 'grid' ? 24 : 50;
 
   const loading = itemsLoading || statsLoading;
   const error = itemsError || statsError;
@@ -41,14 +65,48 @@ export default function Items() {
     let list = Object.values(items).filter(i => i.name && i.id);
 
     // Filter by search
-    if (search) {
-      const q = search.toLowerCase();
+    if (debouncedSearch) {
+      const q = debouncedSearch.toLowerCase();
       list = list.filter(i => i.name.toLowerCase().includes(q));
     }
 
     // Filter by category
     if (categoryFilter !== 'all') {
       list = list.filter(i => String(i.item_slot_type) === categoryFilter);
+    }
+
+    // Filter by favorites
+    if (favFilter) {
+      list = list.filter(i => favorites.items.includes(i.id));
+    }
+
+    // Advanced filters
+    if (minWinRate || maxWinRate) {
+      list = list.filter(i => {
+        const stats = statsMap[i.id];
+        if (!stats) return false;
+        const wr = (stats.wins / stats.matches) * 100;
+        if (minWinRate && wr < parseFloat(minWinRate)) return false;
+        if (maxWinRate && wr > parseFloat(maxWinRate)) return false;
+        return true;
+      });
+    }
+
+    if (minCost || maxCost) {
+      list = list.filter(i => {
+        const cost = i.cost || 0;
+        if (minCost && cost < parseFloat(minCost)) return false;
+        if (maxCost && cost > parseFloat(maxCost)) return false;
+        return true;
+      });
+    }
+
+    if (minMatches) {
+      list = list.filter(i => {
+        const stats = statsMap[i.id];
+        if (!stats) return false;
+        return stats.matches >= parseInt(minMatches);
+      });
     }
 
     // Sort
@@ -74,15 +132,144 @@ export default function Items() {
     });
 
     return list;
-  }, [items, search, categoryFilter, sortBy, statsMap]);
+  }, [items, debouncedSearch, categoryFilter, sortBy, statsMap, favFilter, favorites.items, minWinRate, maxWinRate, minCost, maxCost, minMatches]);
 
   const totalPages = Math.ceil(itemList.length / PAGE_SIZE);
   const paginatedItems = itemList.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
+  // Load persisted filters on mount if no URL params
+  useEffect(() => {
+    const hasUrlParams = searchParams.toString().length > 0;
+    if (!hasUrlParams) {
+      try {
+        const savedFilters = localStorage.getItem('itemsFilters');
+        if (savedFilters) {
+          const filters = JSON.parse(savedFilters);
+          setSearch(filters.search || '');
+          setCategoryFilter(filters.categoryFilter || 'all');
+          setSortBy(filters.sortBy || 'winrate');
+          setViewMode(filters.viewMode || 'table');
+          setFavFilter(filters.favFilter || false);
+          setMinWinRate(filters.minWinRate || '');
+          setMaxWinRate(filters.maxWinRate || '');
+          setMinCost(filters.minCost || '');
+          setMaxCost(filters.maxCost || '');
+          setMinMatches(filters.minMatches || '');
+        }
+      } catch (e) {
+        console.error('Failed to load saved filters:', e);
+      }
+    }
+  }, []);
+
+  // Load filter presets
+  useEffect(() => {
+    const savedPresets = JSON.parse(localStorage.getItem('itemFilterPresets') || '[]');
+    setFilterPresets(savedPresets);
+  }, []);
+
   // Reset page when filters change
   useMemo(() => {
     setPage(1);
-  }, [search, categoryFilter, sortBy]);
+  }, [debouncedSearch, categoryFilter, sortBy, favFilter, minWinRate, maxWinRate, minCost, maxCost, minMatches]);
+
+  // Update URL when filters change
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (search) params.set('search', search);
+    if (categoryFilter !== 'all') params.set('category', categoryFilter);
+    if (sortBy !== 'winrate') params.set('sort', sortBy);
+    if (viewMode !== 'table') params.set('view', viewMode);
+    if (page > 1) params.set('page', page.toString());
+    if (favFilter) params.set('favorites', 'true');
+    if (minWinRate) params.set('minWinRate', minWinRate);
+    if (maxWinRate) params.set('maxWinRate', maxWinRate);
+    if (minCost) params.set('minCost', minCost);
+    if (maxCost) params.set('maxCost', maxCost);
+    if (minMatches) params.set('minMatches', minMatches);
+    setSearchParams(params, { replace: true });
+
+    // Persist filters in localStorage
+    const filters = { search, categoryFilter, sortBy, viewMode, favFilter, minWinRate, maxWinRate, minCost, maxCost, minMatches };
+    localStorage.setItem('itemsFilters', JSON.stringify(filters));
+  }, [search, categoryFilter, sortBy, viewMode, page, favFilter, minWinRate, maxWinRate, minCost, maxCost, minMatches, setSearchParams]);
+
+  // Export functions
+  const handleExportCSV = useCallback(() => {
+    if (items && itemStats) {
+      exportItems(items, statsMap);
+    }
+  }, [items, itemStats, statsMap]);
+
+  const handleExportJSON = useCallback(() => {
+    if (items && itemStats) {
+      exportItemsJSON(items, statsMap);
+    }
+  }, [items, itemStats, statsMap]);
+
+  // Share current view
+  const shareCurrentView = useCallback(() => {
+    const url = window.location.href;
+    navigator.clipboard.writeText(url).then(() => {
+      success('Enlace con filtros actuales copiado al portapapeles');
+    });
+  }, [success]);
+
+  // Filter presets
+  const saveFilterPreset = useCallback(() => {
+    const presetName = prompt('Nombre del preset de filtros:');
+    if (!presetName) return;
+
+    const preset = {
+      id: Date.now(),
+      name: presetName,
+      search,
+      categoryFilter,
+      sortBy,
+      favFilter,
+      minWinRate,
+      maxWinRate,
+      minCost,
+      maxCost,
+      minMatches
+    };
+
+    const savedPresets = JSON.parse(localStorage.getItem('itemFilterPresets') || '[]');
+    savedPresets.push(preset);
+    localStorage.setItem('itemFilterPresets', JSON.stringify(savedPresets));
+    setFilterPresets(savedPresets);
+    success(`Preset "${presetName}" guardado`);
+  }, [search, categoryFilter, sortBy, favFilter, minWinRate, maxWinRate, minCost, maxCost, minMatches, success]);
+
+  const loadFilterPreset = useCallback((preset) => {
+    setSearch(preset.search);
+    setCategoryFilter(preset.categoryFilter);
+    setSortBy(preset.sortBy);
+    setFavFilter(preset.favFilter);
+    setMinWinRate(preset.minWinRate);
+    setMaxWinRate(preset.maxWinRate);
+    setMinCost(preset.minCost);
+    setMaxCost(preset.maxCost);
+    setMinMatches(preset.minMatches);
+    setSelectedPreset(preset.id);
+    success(`Preset "${preset.name}" cargado`);
+  }, [success]);
+
+  const deleteFilterPreset = useCallback((presetId) => {
+    if (window.confirm('¿Estás seguro de que deseas eliminar este preset de filtros?')) {
+      const savedPresets = JSON.parse(localStorage.getItem('itemFilterPresets') || '[]');
+      const filtered = savedPresets.filter(p => p.id !== presetId);
+      localStorage.setItem('itemFilterPresets', JSON.stringify(filtered));
+      setFilterPresets(filtered);
+      if (selectedPreset === presetId) setSelectedPreset(null);
+      info('Preset eliminado');
+    }
+  }, [selectedPreset, info]);
+
+  // Handle item click
+  const handleItemClick = useCallback((item) => {
+    addRecentItem(item);
+  }, [addRecentItem]);
 
   if (loading) return <PageLoader />;
   if (error) return (
@@ -103,114 +290,331 @@ export default function Items() {
       <div className="items-controls">
         <input
           type="text"
-          className="input"
+          className="input items-search"
           placeholder="🔍 Buscar ítem..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          style={{ maxWidth: 280 }}
           id="item-search"
         />
 
-        <div className="tabs">
-          <button className={`tab ${categoryFilter === 'all' ? 'active' : ''}`} onClick={() => setCategoryFilter('all')}>Todos</button>
-          <button className={`tab ${categoryFilter === '0' ? 'active' : ''}`} onClick={() => setCategoryFilter('0')}>⚔️ Weapon</button>
-          <button className={`tab ${categoryFilter === '1' ? 'active' : ''}`} onClick={() => setCategoryFilter('1')}>💚 Vitality</button>
-          <button className={`tab ${categoryFilter === '2' ? 'active' : ''}`} onClick={() => setCategoryFilter('2')}>💜 Spirit</button>
+        <div className="items-export-buttons">
+          {(search || sortBy !== 'winrate' || categoryFilter !== 'all' || favFilter || minWinRate || maxWinRate || minCost || maxCost || minMatches) && (
+            <button
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                setSearch('');
+                setCategoryFilter('all');
+                setSortBy('winrate');
+                setFavFilter(false);
+                setMinWinRate('');
+                setMaxWinRate('');
+                setMinCost('');
+                setMaxCost('');
+                setMinMatches('');
+                setAdvancedSearchOpen(false);
+              }}
+              aria-label="Limpiar todos los filtros"
+              title="Limpiar todos los filtros"
+            >
+              🗑️ Limpiar filtros
+            </button>
+          )}
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={() => setAdvancedSearchOpen(!advancedSearchOpen)}
+            aria-label={advancedSearchOpen ? 'Ocultar búsqueda avanzada' : 'Mostrar búsqueda avanzada'}
+            title="Búsqueda avanzada"
+          >
+            🔍 Avanzada
+          </button>
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={shareCurrentView}
+            aria-label="Copiar enlace de vista actual al portapapeles"
+            title="Compartir vista"
+          >
+            📋 Compartir
+          </button>
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={handleExportCSV}
+            disabled={!items || !itemStats}
+            aria-label="Exportar estadísticas de ítems a archivo CSV"
+            title={loading ? 'Cargando datos...' : 'Exportar CSV'}
+          >
+            📥 CSV
+          </button>
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={handleExportJSON}
+            disabled={!items || !itemStats}
+            aria-label="Exportar estadísticas de ítems a archivo JSON"
+            title={loading ? 'Cargando datos...' : 'Exportar JSON'}
+          >
+            📄 JSON
+          </button>
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={saveFilterPreset}
+            aria-label="Guardar filtros actuales como preset"
+            title="Guardar filtros como preset"
+          >
+            💾 Guardar Preset
+          </button>
         </div>
 
-        <div className="tabs">
-          <button className={`tab ${sortBy === 'winrate' ? 'active' : ''}`} onClick={() => setSortBy('winrate')}>Win Rate</button>
-          <button className={`tab ${sortBy === 'pickrate' ? 'active' : ''}`} onClick={() => setSortBy('pickrate')}>Pick Rate</button>
-          <button className={`tab ${sortBy === 'cost' ? 'active' : ''}`} onClick={() => setSortBy('cost')}>Coste</button>
-          <button className={`tab ${sortBy === 'name' ? 'active' : ''}`} onClick={() => setSortBy('name')}>Nombre</button>
+        {advancedSearchOpen && (
+          <div className="items-advanced-search glass-card">
+            <div className="advanced-search-grid">
+              <div className="advanced-search-field">
+                <label>Win Rate Mínimo (%)</label>
+                <input
+                  type="number"
+                  className="input"
+                  placeholder="Ej: 50"
+                  value={minWinRate}
+                  onChange={(e) => setMinWinRate(e.target.value)}
+                  min="0"
+                  max="100"
+                />
+              </div>
+              <div className="advanced-search-field">
+                <label>Win Rate Máximo (%)</label>
+                <input
+                  type="number"
+                  className="input"
+                  placeholder="Ej: 60"
+                  value={maxWinRate}
+                  onChange={(e) => setMaxWinRate(e.target.value)}
+                  min="0"
+                  max="100"
+                />
+              </div>
+              <div className="advanced-search-field">
+                <label>Coste Mínimo</label>
+                <input
+                  type="number"
+                  className="input"
+                  placeholder="Ej: 500"
+                  value={minCost}
+                  onChange={(e) => setMinCost(e.target.value)}
+                  min="0"
+                />
+              </div>
+              <div className="advanced-search-field">
+                <label>Coste Máximo</label>
+                <input
+                  type="number"
+                  className="input"
+                  placeholder="Ej: 6000"
+                  value={maxCost}
+                  onChange={(e) => setMaxCost(e.target.value)}
+                  min="0"
+                />
+              </div>
+              <div className="advanced-search-field">
+                <label>Partidas Mínimas</label>
+                <input
+                  type="number"
+                  className="input"
+                  placeholder="Ej: 100"
+                  value={minMatches}
+                  onChange={(e) => setMinMatches(e.target.value)}
+                  min="0"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {filterPresets.length > 0 && (
+          <div className="items-presets">
+            <span className="sort-label">Presets:</span>
+            <div className="tabs">
+              <button
+                className={`tab ${selectedPreset === null ? 'active' : ''}`}
+                onClick={() => setSelectedPreset(null)}
+              >
+                Ninguno
+              </button>
+              {filterPresets.map(preset => (
+                <button
+                  key={preset.id}
+                  className={`tab ${selectedPreset === preset.id ? 'active' : ''}`}
+                  onClick={() => loadFilterPreset(preset)}
+                >
+                  {preset.name}
+                </button>
+              ))}
+            </div>
+            {selectedPreset && (
+              <button
+                className="btn btn-ghost btn-sm"
+                onClick={() => deleteFilterPreset(selectedPreset)}
+                aria-label="Eliminar preset seleccionado"
+              >
+                🗑️
+              </button>
+            )}
+          </div>
+        )}
+
+        <div className="items-category-filter">
+          <span className="sort-label">Categoría:</span>
+          <div className="tabs">
+            <button className={`tab ${categoryFilter === 'all' ? 'active' : ''}`} onClick={() => setCategoryFilter('all')}>Todos</button>
+            <button className={`tab ${categoryFilter === '0' ? 'active' : ''}`} onClick={() => setCategoryFilter('0')}>⚔️ Weapon</button>
+            <button className={`tab ${categoryFilter === '1' ? 'active' : ''}`} onClick={() => setCategoryFilter('1')}>💚 Vitality</button>
+            <button className={`tab ${categoryFilter === '2' ? 'active' : ''}`} onClick={() => setCategoryFilter('2')}>💜 Spirit</button>
+          </div>
+          <span className="filter-count">{itemList.length} ítems</span>
+        </div>
+
+        <div className="items-fav-filter">
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={favFilter}
+              onChange={(e) => setFavFilter(e.target.checked)}
+            />
+            <span>Solo favoritos ⭐</span>
+          </label>
+        </div>
+
+        <div className="items-sort">
+          <span className="sort-label">Ordenar por:</span>
+          <select className="input" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+            <option value="winrate">Win Rate</option>
+            <option value="pickrate">Partidas</option>
+            <option value="cost">Coste</option>
+            <option value="name">Nombre</option>
+          </select>
+        </div>
+
+        <div className="items-view-toggle">
+          <button
+            className={`btn btn-ghost btn-sm ${viewMode === 'table' ? 'active' : ''}`}
+            onClick={() => setViewMode('table')}
+            aria-label="Vista de tabla"
+          >
+            📋
+          </button>
+          <button
+            className={`btn btn-ghost btn-sm ${viewMode === 'grid' ? 'active' : ''}`}
+            onClick={() => setViewMode('grid')}
+            aria-label="Vista de cuadrícula"
+          >
+            ⊞
+          </button>
         </div>
       </div>
 
-      {/* Items Table */}
-      <div className="glass-card">
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Ítem</th>
-              <th>Categoría</th>
-              <th>Coste</th>
-              <th>Win Rate</th>
-              <th>Partidas</th>
-            </tr>
-          </thead>
-          <tbody>
-            {paginatedItems.map((item, i) => {
-              const stat = statsMap[item.id];
-              const wr = stat ? ((stat.wins / stat.matches) * 100) : null;
-              const cat = CATEGORY_MAP[item.item_slot_type];
-              const globalIndex = (page - 1) * PAGE_SIZE + i;
-              return (
-                <tr key={item.id} className="clickable-row">
-                  <td data-label="#" style={{ color: 'var(--text-muted)' }}>#{globalIndex + 1}</td>
-                  <td data-label="Ítem">
-                    <div className="item-name-cell">
-                      <img
-                        src={getItemImageUrl(item.id)}
-                        alt={item.name}
-                        className="item-icon"
-                        loading="lazy"
-                        onError={(e) => { e.target.style.display = 'none'; }}
-                      />
-                      <span style={{ fontWeight: 500 }}>{item.name}</span>
-                    </div>
-                  </td>
-                  <td data-label="Categoría">
-                    {cat && <span className={`badge ${cat.badge}`}>{cat.name}</span>}
-                  </td>
-                  <td data-label="Coste" style={{ fontFamily: 'var(--font-display)', fontWeight: 600 }}>
-                    {item.cost ? `${item.cost}` : '—'}
-                  </td>
-                  <td data-label="Win Rate">
-                    {wr !== null ? <WinRateIndicator winRate={wr} size="sm" /> : '—'}
-                  </td>
-                  <td data-label="Partidas" style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                    {stat?.matches?.toLocaleString() || '—'}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        {totalPages > 1 && <Pagination currentPage={page} totalPages={totalPages} onPageChange={setPage} />}
-      </div>
+      {/* Items Display */}
+      {viewMode === 'table' ? (
+        <div className="glass-card">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Ítem</th>
+                <th>Categoría</th>
+                <th>Coste</th>
+                <th>Win Rate</th>
+                <th>Partidas</th>
+              </tr>
+            </thead>
+            <tbody>
+              {paginatedItems.map((item, i) => {
+                const stat = statsMap[item.id];
+                const wr = stat ? ((stat.wins / stat.matches) * 100) : null;
+                const cat = CATEGORY_MAP[item.item_slot_type];
+                const globalIndex = (page - 1) * PAGE_SIZE + i;
+                return (
+                  <tr key={item.id} className="clickable-row" onClick={() => handleItemClick(item)}>
+                    <td data-label="#" style={{ color: 'var(--text-muted)' }}>#{globalIndex + 1}</td>
+                    <td data-label="Ítem">
+                      <div className="item-name-cell">
+                        <img
+                          src={getItemImageUrl(item.id)}
+                          alt={item.name}
+                          className="item-icon"
+                          loading="lazy"
+                          onError={(e) => { e.target.style.display = 'none'; }}
+                        />
+                        <span style={{ fontWeight: 500 }}>{item.name}</span>
+                      </div>
+                    </td>
+                    <td data-label="Categoría">
+                      {cat && <span className={`badge ${cat.badge}`}>{cat.name}</span>}
+                    </td>
+                    <td data-label="Coste" style={{ fontFamily: 'var(--font-display)', fontWeight: 600 }}>
+                      {item.cost ? `${item.cost}` : '—'}
+                    </td>
+                    <td data-label="Win Rate">
+                      {wr !== null ? <WinRateIndicator winRate={wr} size="sm" /> : '—'}
+                    </td>
+                    <td data-label="Partidas" style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                      {stat?.matches?.toLocaleString() || '—'}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {totalPages > 1 && <Pagination currentPage={page} totalPages={totalPages} onPageChange={setPage} />}
+        </div>
+      ) : (
+        <div className={`grid-items ${viewMode === 'compact' ? 'grid-compact' : ''}`}>
+          {paginatedItems.map(item => (
+            <ItemCard
+              key={item.id}
+              item={item}
+              stats={statsMap[item.id]}
+              onClick={() => handleItemClick(item)}
+              showFavorite
+              isFavorite={isItemFavorite(item.id)}
+              onToggleFavorite={toggleItem}
+            />
+          ))}
+          {totalPages > 1 && <Pagination currentPage={page} totalPages={totalPages} onPageChange={setPage} />}
+        </div>
+      )}
 
       {itemList.length === 0 && (
         <div className="empty-state">
           <span className="empty-icon">🔍</span>
           <p className="empty-title">No se encontraron ítems</p>
           <p className="empty-description">No hay ítems que coincidan con tu búsqueda actual</p>
-          
+
           <div className="empty-state-actions">
             <div className="quick-filters">
               <p className="quick-filters-title">Filtros rápidos:</p>
               <div className="quick-filter-buttons">
-                <button className="btn btn-ghost btn-sm" onClick={() => { setSearch(''); setCategoryFilter('all'); }}>
+                <button className="btn btn-ghost btn-sm" onClick={() => { setSearch(''); setCategoryFilter('all'); setFavFilter(false); setMinWinRate(''); setMaxWinRate(''); setMinCost(''); setMaxCost(''); setMinMatches(''); }}>
                   Ver todos los ítems
                 </button>
-                <button className="btn btn-ghost btn-sm" onClick={() => { setSearch(''); setCategoryFilter('weapon'); }}>
-                  Armas
+                <button className="btn btn-ghost btn-sm" onClick={() => { setSearch(''); setCategoryFilter('0'); }}>
+                  ⚔️ Weapon
                 </button>
-                <button className="btn btn-ghost btn-sm" onClick={() => { setSearch(''); setCategoryFilter('vitality'); }}>
-                  Vitalidad
+                <button className="btn btn-ghost btn-sm" onClick={() => { setSearch(''); setCategoryFilter('1'); }}>
+                  💚 Vitality
                 </button>
-                <button className="btn btn-ghost btn-sm" onClick={() => { setSearch(''); setCategoryFilter('spirit'); }}>
-                  Espíritu
+                <button className="btn btn-ghost btn-sm" onClick={() => { setSearch(''); setCategoryFilter('2'); }}>
+                  💜 Spirit
+                </button>
+                <button className="btn btn-ghost btn-sm" onClick={() => { setFavFilter(true); }}>
+                  ⭐ Favoritos
                 </button>
               </div>
             </div>
-            
+
             <div className="empty-state-tips">
               <p className="empty-tips-title">Consejos:</p>
               <ul>
-                <li>Usa la búsqueda fuzzy para encontrar ítems con nombres similares</li>
+                <li>Usa la búsqueda para encontrar ítems por nombre</li>
                 <li>Filtra por categoría para encontrar el tipo de ítem que necesitas</li>
-                <li>Explora los ítems más populares del meta actual</li>
+                <li>Usa la búsqueda avanzada para filtrar por win rate, coste o partidas</li>
+                <li>Guarda tus filtros como presets para acceso rápido</li>
               </ul>
             </div>
           </div>

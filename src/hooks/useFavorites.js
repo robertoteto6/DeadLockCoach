@@ -6,9 +6,9 @@ export function useFavorites() {
   const [favorites, setFavorites] = useState(() => {
     try {
       const saved = localStorage.getItem(FAVORITES_KEY);
-      return saved ? JSON.parse(saved) : { heroes: [], builds: [] };
+      return saved ? JSON.parse(saved) : { heroes: [], builds: [], items: [] };
     } catch {
-      return { heroes: [], builds: [] };
+      return { heroes: [], builds: [], items: [] };
     }
   });
 
@@ -46,11 +46,26 @@ export function useFavorites() {
     return favorites.builds.includes(buildId);
   }, [favorites.builds]);
 
+  const toggleItem = useCallback((itemId) => {
+    setFavorites(prev => ({
+      ...prev,
+      items: prev.items.includes(itemId)
+        ? prev.items.filter(id => id !== itemId)
+        : [...prev.items, itemId]
+    }));
+  }, []);
+
+  const isItemFavorite = useCallback((itemId) => {
+    return favorites.items.includes(itemId);
+  }, [favorites.items]);
+
   return {
     favorites,
     toggleHero,
     toggleBuild,
+    toggleItem,
     isHeroFavorite,
-    isBuildFavorite
+    isBuildFavorite,
+    isItemFavorite
   };
 }

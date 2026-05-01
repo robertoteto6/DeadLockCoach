@@ -3,6 +3,18 @@ import './ErrorMessage.css';
 export default function ErrorMessage({ error, onRetry, retryCount }) {
   if (!error) return null;
 
+  const handleReportError = () => {
+    const errorReport = {
+      error,
+      url: window.location.href,
+      timestamp: new Date().toISOString(),
+      userAgent: navigator.userAgent
+    };
+    const subject = encodeURIComponent(`Error Report - DeadLockCoach`);
+    const body = encodeURIComponent(`Error Details:\n${error}\n\nURL: ${window.location.href}\nTimestamp: ${new Date().toISOString()}\nUser Agent: ${navigator.userAgent}`);
+    window.open(`mailto:support@deadlockcoach.com?subject=${subject}&body=${body}`);
+  };
+
   const getErrorIcon = () => {
     if (error.includes('internet') || error.includes('conexión') || error.includes('network') || error.includes('fetch')) return '🌐';
     if (error.includes('servidor') || error.includes('500') || error.includes('server')) return '🔧';
@@ -73,6 +85,13 @@ export default function ErrorMessage({ error, onRetry, retryCount }) {
           aria-label="Recargar página"
         >
           🔄 Recargar página
+        </button>
+        <button 
+          className="btn btn-ghost btn-sm" 
+          onClick={handleReportError}
+          aria-label="Reportar error por email"
+        >
+          📧 Reportar error
         </button>
       </div>
     </div>

@@ -53,6 +53,30 @@
   padding: var(--space-sm);
 }
 
+.hero-role-badge {
+  position: absolute;
+  top: var(--space-sm);
+  left: var(--space-sm);
+  font-size: 1.2rem;
+  padding: 4px 8px;
+  background: rgba(0, 0, 0, 0.6);
+  border-radius: var(--radius-sm);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border-subtle);
+}
+
+.hero-role-badge-compact {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  font-size: 0.9rem;
+  padding: 2px 6px;
+  background: rgba(0, 0, 0, 0.6);
+  border-radius: var(--radius-sm);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border-subtle);
+}
+
 .hero-winrate {
   font-family: var(--font-display);
   font-weight: 700;

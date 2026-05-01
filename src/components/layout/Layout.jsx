@@ -3,10 +3,14 @@ import Sidebar from './Sidebar';
 import SkipLink from '../common/SkipLink';
 import ScrollToTop from '../common/ScrollToTop';
 import OfflineIndicator from '../common/OfflineIndicator';
+import { useScrollRestoration, useScrollToTopOnNavigate } from '../../hooks/useScrollRestoration';
 import './Layout.css';
 
 export default function Layout() {
   const location = useLocation();
+  useScrollRestoration();
+  useScrollToTopOnNavigate();
+
   return (
     <div className="app-layout">
       <SkipLink />

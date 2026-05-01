@@ -516,6 +516,82 @@
   border-radius: 2px;
 }
 
+/* Search Result Preview */
+.search-result-preview {
+  position: absolute;
+  right: -280px;
+  top: 0;
+  width: 260px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-medium);
+  border-radius: var(--radius-md);
+  padding: var(--space-md);
+  box-shadow: var(--shadow-lg);
+  animation: slideInLeft 0.2s ease-out;
+  z-index: 10;
+}
+
+.preview-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  margin-bottom: var(--space-md);
+  padding-bottom: var(--space-md);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.preview-header img {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-md);
+  object-fit: cover;
+  background: var(--bg-tertiary);
+}
+
+.preview-header h4 {
+  font-size: 1rem;
+  margin: 0;
+  color: var(--text-primary);
+}
+
+.preview-role {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.preview-stats {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.preview-stat {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.85rem;
+}
+
+.preview-stat-label {
+  color: var(--text-secondary);
+}
+
+.preview-stat-value {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.preview-stat-value.positive {
+  color: var(--accent-green);
+}
+
+.preview-stat-value.negative {
+  color: var(--accent-red);
+}
+
 /* Recent Heroes Section */
 .sidebar-recent {
   padding: var(--space-md);
