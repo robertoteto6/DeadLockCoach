@@ -1,0 +1,36 @@
+.not-found {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 70vh;
+  padding: var(--space-3xl);
+}
+
+.not-found-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-sm);
+  text-align: center;
+}
+
+.not-found-icon {
+  font-size: 4rem;
+  opacity: 0.3;
+}
+
+.not-found h1 {
+  font-size: 6rem;
+  color: var(--accent-amber);
+  line-height: 1;
+}
+
+.not-found h2 {
+  font-size: 1.5rem;
+  margin-bottom: var(--space-sm);
+}
+
+.not-found p {
+  max-width: 400px;
+  margin-bottom: var(--space-lg);
+}

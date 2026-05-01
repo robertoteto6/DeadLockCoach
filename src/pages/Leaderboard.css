@@ -1,0 +1,49 @@
+/* Leaderboard Page */
+.leaderboard-controls {
+  margin-bottom: var(--space-xl);
+}
+
+.leaderboard-rank {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.leaderboard-rank.rank-1 {
+  color: #ffd700;
+  font-size: 1.1rem;
+}
+
+.leaderboard-rank.rank-2 {
+  color: #c0c0c0;
+  font-size: 1rem;
+}
+
+.leaderboard-rank.rank-3 {
+  color: #cd7f32;
+  font-size: 1rem;
+}
+
+.leaderboard-top td {
+  background: rgba(245, 166, 35, 0.04);
+}
+
+.leaderboard-top:hover td {
+  background: rgba(245, 166, 35, 0.08) !important;
+}
+
+.leaderboard-mmr {
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--accent-amber);
+}
+
+.badge-amber {
+  background: var(--accent-amber-dim);
+  color: var(--accent-amber);
+  border: 1px solid rgba(245, 166, 35, 0.25);
+}
+
+.positive { color: var(--accent-green); }
+.negative { color: var(--accent-red); }

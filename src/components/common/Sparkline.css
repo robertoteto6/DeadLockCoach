@@ -1,0 +1,29 @@
+.sparkline {
+  display: block;
+  overflow: visible;
+}
+
+.trend-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-family: var(--font-display);
+}
+
+.trend-up {
+  background: var(--accent-green-dim);
+  color: var(--accent-green);
+}
+
+.trend-down {
+  background: var(--accent-red-dim);
+  color: var(--accent-red);
+}
+
+.trend-icon {
+  font-size: 0.9rem;
+}

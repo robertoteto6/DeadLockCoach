@@ -1,0 +1,146 @@
+/* Profile Page */
+.profile-search-section {
+  margin-bottom: var(--space-xl);
+}
+
+.profile-search-row {
+  display: flex;
+  gap: var(--space-md);
+}
+
+.profile-search-input {
+  flex: 1;
+  max-width: 500px;
+}
+
+.profile-search-results {
+  margin-top: var(--space-lg);
+}
+
+.profile-search-results h4 {
+  margin-bottom: var(--space-md);
+  font-size: 0.95rem;
+}
+
+.search-result-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.search-result-item:hover {
+  background: var(--accent-amber-dim);
+}
+
+.search-result-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  object-fit: cover;
+}
+
+.search-result-name {
+  font-weight: 600;
+  display: block;
+}
+
+.search-result-id {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  display: block;
+}
+
+/* Profile Banner */
+.profile-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xl);
+}
+
+.profile-avatar {
+  width: 80px;
+  height: 80px;
+  border-radius: var(--radius-lg);
+  border: 2px solid var(--border-glow);
+  box-shadow: var(--shadow-glow-amber);
+}
+
+.profile-banner-info h2 {
+  margin-bottom: 4px;
+}
+
+.profile-steam-id {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  font-family: var(--font-display);
+}
+
+/* MMR History */
+.mmr-summary {
+  display: flex;
+  gap: var(--space-xl);
+  margin-bottom: var(--space-lg);
+  flex-wrap: wrap;
+}
+
+.mmr-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mmr-stat-label {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.mmr-stat-value {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.5rem;
+}
+
+.mmr-visual-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 120px;
+  padding: var(--space-sm);
+  background: var(--bg-tertiary);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+}
+
+.mmr-bar {
+  flex: 1;
+  min-width: 3px;
+  border-radius: 2px 2px 0 0;
+  transition: opacity var(--transition-fast);
+  cursor: pointer;
+}
+
+.mmr-bar:hover {
+  opacity: 1 !important;
+}
+
+.mmr-svg-chart {
+  background: var(--bg-tertiary);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  padding: var(--space-md);
+  overflow: hidden;
+}
+
+.mmr-line-chart {
+  width: 100%;
+  height: auto;
+  display: block;
+}

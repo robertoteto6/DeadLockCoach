@@ -1,0 +1,80 @@
+.stat-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  width: 100%;
+}
+
+.stat-bar-label {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  min-width: 80px;
+  white-space: nowrap;
+}
+
+.stat-bar-track {
+  flex: 1;
+  height: 6px;
+  background: var(--bg-tertiary);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+
+.stat-bar-fill {
+  height: 100%;
+  border-radius: var(--radius-full);
+  transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stat-bar-amber { background: linear-gradient(90deg, var(--accent-amber), #f7c44e); }
+.stat-bar-cyan { background: linear-gradient(90deg, var(--accent-cyan), #4de8ff); }
+.stat-bar-green { background: linear-gradient(90deg, var(--accent-green), #5ef09a); }
+.stat-bar-red { background: linear-gradient(90deg, var(--accent-red), #ff6b7a); }
+.stat-bar-purple { background: linear-gradient(90deg, var(--accent-purple), #c084fc); }
+.stat-bar-weapon { background: linear-gradient(90deg, var(--color-weapon), #fbbf24); }
+.stat-bar-vitality { background: linear-gradient(90deg, var(--color-vitality), #4ade80); }
+.stat-bar-spirit { background: linear-gradient(90deg, var(--color-spirit), #c084fc); }
+
+.stat-bar-value {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.88rem;
+  min-width: 48px;
+  text-align: right;
+  color: var(--text-primary);
+}
+
+/* Win Rate Indicator */
+.winrate-indicator {
+  font-family: var(--font-display);
+  font-weight: 700;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.winrate-sm {
+  font-size: 0.78rem;
+  padding: 1px 6px;
+}
+
+.winrate-md {
+  font-size: 0.95rem;
+  padding: 3px 10px;
+}
+
+.winrate-lg {
+  font-size: 1.3rem;
+  padding: 4px 14px;
+}
+
+.winrate-indicator.positive {
+  color: var(--accent-green);
+  background: var(--accent-green-dim);
+}
+
+.winrate-indicator.negative {
+  color: var(--accent-red);
+  background: var(--accent-red-dim);
+}

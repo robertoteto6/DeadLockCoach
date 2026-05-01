@@ -1,0 +1,26 @@
+.cache-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  background: var(--accent-green-dim);
+  border-radius: var(--radius-sm);
+  font-size: 0.7rem;
+  color: var(--accent-green);
+  border: 1px solid rgba(46, 213, 115, 0.25);
+}
+
+.cache-icon {
+  font-size: 0.8rem;
+}
+
+.cache-info {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cache-time,
+.cache-size {
+  font-weight: 500;
+}

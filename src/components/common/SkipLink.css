@@ -1,0 +1,28 @@
+.skip-link {
+  position: absolute;
+  top: -40px;
+  left: 0;
+  background: var(--accent-amber);
+  color: #0a0a0f;
+  padding: 8px 16px;
+  z-index: 9999;
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: 0 0 var(--radius-md) 0;
+  transition: top var(--transition-fast);
+}
+
+.skip-link:nth-of-type(2) {
+  left: 220px;
+}
+
+.skip-link:nth-of-type(3) {
+  left: 420px;
+}
+
+.skip-link:focus {
+  top: 0;
+  outline: 2px solid var(--accent-amber);
+  outline-offset: 2px;
+  box-shadow: 0 4px 12px rgba(245, 166, 35, 0.4);
+}
