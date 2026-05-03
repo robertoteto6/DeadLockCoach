@@ -136,6 +136,89 @@ export function getGeneralTips() {
   ];
 }
 
+// ── Team Composition Analysis ──
+export function analyzeTeamComposition(players, heroMap = {}) {
+  const roleCounts = { carries: 0, tanks: 0, supports: 0, assassins: 0, unknown: 0 };
+  const teamRoles = { amber: { ...roleCounts }, sapphire: { ...roleCounts } };
+
+  players.forEach(player => {
+    const hero = heroMap[player.hero_id];
+    const role = hero ? getHeroRole(hero.name) : 'unknown';
+    const team = player.team === 'amber' || player.team === 2 ? 'amber' : 'sapphire';
+    if (teamRoles[team]) teamRoles[team][role]++;
+  });
+
+  const insights = [];
+
+  // Detect imbalances
+  const totalAmber = Object.values(teamRoles.amber).reduce((a, b) => a + b, 0);
+  const totalSapphire = Object.values(teamRoles.sapphire).reduce((a, b) => a + b, 0);
+
+  if (totalAmber === 0 || totalSapphire === 0) return { teamRoles, insights };
+
+  const amberTanks = teamRoles.amber.tanks;
+  const sapphireTanks = teamRoles.sapphire.tanks;
+
+  if (sapphireTanks >= 3) {
+    insights.push({
+      type: 'warning',
+      text: 'El equipo enemigo tiene múltiples tanks. Considera items de penetración (Weapon/Spirit Damage).',
+    });
+  }
+
+  if (teamRoles.sapphire.supports >= 3) {
+    insights.push({
+      type: 'warning',
+      text: 'Mucho healing/support enemigo. Healbane o anti-heal pueden ser clave.',
+    });
+  }
+
+  if (teamRoles.amber.carries >= 3) {
+    insights.push({
+      type: 'info',
+      text: 'Tu equipo tiene mucho daño. Protege a tus carries y pelea en grupo.',
+    });
+  }
+
+  if (amberTanks < 1 && sapphireTanks >= 2) {
+    insights.push({
+      type: 'danger',
+      text: 'Tu equipo carece de frontline. Juega con cautela y no te expongas.',
+    });
+  }
+
+  return { teamRoles, insights };
+}
+
+// ── Phase-based Counters ──
+export function getPhaseCounterTips(heroName, enemyHeroes, gamePhase, heroMap = {}) {
+  const tips = [];
+  const myRole = getHeroRole(heroName);
+
+  enemyHeroes.forEach(enemyName => {
+    const enemyRole = getHeroRole(enemyName);
+
+    // Early game specific tips
+    if (gamePhase === 'early') {
+      if (myRole === 'carries' && enemyRole === 'assassins') {
+        tips.push({ type: 'danger', text: `Cuidado con ${enemyName} en early. No te expongas solo.` });
+      }
+      if (myRole === 'assassins' && enemyRole === 'carries') {
+        tips.push({ type: 'advantage', text: `${enemyName} es vulnerable en early. Aprovecha antes de que escale.` });
+      }
+    }
+
+    // Late game scaling warnings
+    if (gamePhase === 'late') {
+      if (enemyRole === 'carries') {
+        tips.push({ type: 'danger', text: `${enemyName} escala fuerte en late. Prioriza eliminarlo en teamfights.` });
+      }
+    }
+  });
+
+  return tips.slice(0, 4); // limit to avoid overflow
+}
+
 // ── Ability Order Analysis ──
 export function analyzeBestAbilityOrder(abilityData) {
   if (!abilityData || abilityData.length === 0) return null;

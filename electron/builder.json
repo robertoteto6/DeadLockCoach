@@ -1,0 +1,61 @@
+{
+  "appId": "com.deadlockcoach.app",
+  "productName": "DeadlockCoach",
+  "directories": {
+    "output": "dist-electron",
+    "buildResources": "build"
+  },
+  "files": [
+    "dist/**/*",
+    "electron/**/*",
+    "package.json"
+  ],
+  "extraResources": [
+    {
+      "from": "public",
+      "to": "public"
+    }
+  ],
+  "protocols": [
+    {
+      "name": "DeadlockCoach",
+      "schemes": ["deadlockcoach"]
+    }
+  ],
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      },
+      {
+        "target": "portable",
+        "arch": ["x64"]
+      }
+    ],
+    "icon": "build/icon.ico",
+    "publisherName": "DeadlockCoach"
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "DeadlockCoach",
+    "installerIcon": "build/icon.ico",
+    "uninstallerIcon": "build/icon.ico",
+    "installerHeaderIcon": "build/icon.ico",
+    "artifactName": "DeadlockCoach-Setup-${version}.exe"
+  },
+  "portable": {
+    "artifactName": "DeadlockCoach-Portable-${version}.exe"
+  },
+  "publish": {
+    "provider": "github",
+    "owner": "robertoteto6",
+    "repo": "DeadLockCoach",
+    "releaseType": "release"
+  },
+  "asar": true,
+  "compression": "maximum"
+}

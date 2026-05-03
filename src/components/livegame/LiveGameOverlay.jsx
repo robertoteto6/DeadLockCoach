@@ -1,0 +1,168 @@
+import { useMemo, useState } from 'react';
+import { getHeroImageUrl, getItemImageUrl } from '../../api/deadlockApi';
+import { getHeroRole } from '../../utils/coachingEngine';
+import { ActivityIcon, ClockIcon, ZapIcon, TrendingUpIcon, AlertTriangleIcon, Maximize2Icon, Minimize2Icon, XIcon } from '../common/Icon';
+import './LiveGameOverlay.css';
+
+export default function LiveGameOverlay({ 
+  matchData, 
+  playerHero, 
+  itemRecommendations, 
+  counterAnalysis, 
+  getElapsedTime, 
+  getGamePhase,
+  onExpand,
+  onClose 
+}) {
+  const [isMinimized, setIsMinimized] = useState(false);
+  const [showItems, setShowItems] = useState(true);
+
+  const gamePhase = getGamePhase();
+  const elapsedTime = getElapsedTime();
+
+  // Get top 3 items for current phase
+  const topItems = useMemo(() => {
+    return itemRecommendations?.slice(0, 3) || [];
+  }, [itemRecommendations]);
+
+  // Get overall counter status
+  const counterStatus = useMemo(() => {
+    if (!counterAnalysis || counterAnalysis.length === 0) return 'neutral';
+    const dangerCount = counterAnalysis.filter(c => c.threat === 'danger').length;
+    const advantageCount = counterAnalysis.filter(c => c.threat === 'advantage').length;
+    if (dangerCount > advantageCount) return 'danger';
+    if (advantageCount > dangerCount) return 'advantage';
+    return 'neutral';
+  }, [counterAnalysis]);
+
+  // Phase colors
+  const phaseColors = {
+    early: '#4ade80',
+    mid: '#fbbf24',
+    late: '#f87171'
+  };
+
+  if (isMinimized) {
+    return (
+      <div className="live-game-overlay minimized" onClick={() => setIsMinimized(false)}>
+        <ActivityIcon className="pulse-icon" />
+        {elapsedTime && <span className="mini-timer">{elapsedTime}</span>}
+        <div className={`counter-dot ${counterStatus}`} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="live-game-overlay">
+      {/* Header */}
+      <div className="overlay-header">
+        <div className="overlay-title">
+          <ActivityIcon className="pulse-icon" />
+          <span className="game-timer">{elapsedTime || '--:--'}</span>
+          <span 
+            className="phase-indicator" 
+            style={{ backgroundColor: phaseColors[gamePhase] }}
+          >
+            {gamePhase === 'early' ? 'E' : gamePhase === 'mid' ? 'M' : 'L'}
+          </span>
+        </div>
+        <div className="overlay-controls">
+          <button 
+            className="control-btn" 
+            onClick={() => setShowItems(!showItems)}
+            title={showItems ? 'Ocultar items' : 'Mostrar items'}
+          >
+            <ZapIcon size={14} />
+          </button>
+          <button 
+            className="control-btn" 
+            onClick={() => setIsMinimized(true)}
+            title="Minimizar"
+          >
+            <Minimize2Icon size={14} />
+          </button>
+          <button 
+            className="control-btn expand" 
+            onClick={onExpand}
+            title="Expandir vista completa"
+          >
+            <Maximize2Icon size={14} />
+          </button>
+          <button 
+            className="control-btn close" 
+            onClick={onClose}
+            title="Cerrar"
+          >
+            <XIcon size={14} />
+          </button>
+        </div>
+      </div>
+
+      {/* Hero Info */}
+      {playerHero && (
+        <div className="overlay-hero">
+          <img 
+            src={getHeroImageUrl(playerHero.id)} 
+            alt={playerHero.name}
+            className="overlay-hero-image"
+            onError={(e) => { e.target.style.display = 'none'; }}
+          />
+          <div className="overlay-hero-info">
+            <span className="hero-name">{playerHero.name}</span>
+            <span className={`role-badge ${getHeroRole(playerHero.name)}`}>
+              {getHeroRole(playerHero.name)}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Counter Status */}
+      {counterAnalysis && counterAnalysis.length > 0 && (
+        <div className={`overlay-counters ${counterStatus}`}>
+          <div className="counter-header">
+            {counterStatus === 'danger' && <AlertTriangleIcon size={14} />}
+            {counterStatus === 'advantage' && <TrendingUpIcon size={14} />}
+            {counterStatus === 'neutral' && <ActivityIcon size={14} />}
+            <span>
+              {counterStatus === 'danger' ? 'Counters desfavorables' :
+               counterStatus === 'advantage' ? 'Counters favorables' : 'Counters neutrales'}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Item Recommendations */}
+      {showItems && topItems.length > 0 && (
+        <div className="overlay-items">
+          <span className="items-label">Items recomendados:</span>
+          <div className="items-grid">
+            {topItems.map((rec, idx) => (
+              <div 
+                key={idx} 
+                className={`item-thumb ${rec.matchesPhase ? 'phase-match' : ''}`}
+                title={`${rec.item.name} - ${rec.winRate}% WR`}
+              >
+                <img
+                  src={getItemImageUrl(rec.item.id)}
+                  alt={rec.item.name}
+                  onError={(e) => { e.target.style.display = 'none'; }}
+                />
+                <span className="item-winrate">{rec.winRate}%</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Phase Tips */}
+      <div className="overlay-tips">
+        <span className="tips-label">Consejo:</span>
+        <p className="tip-text">
+          {gamePhase === 'early' && 'Prioriza movilidad y sustain'}
+          {gamePhase === 'mid' && 'Agrúpate y controla objetivos'}
+          {gamePhase === 'late' && 'Teamfights decisivas - no te separes'}
+        </p>
+      </div>
+    </div>
+  );
+}

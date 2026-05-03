@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useApi } from '../hooks/useApi';
 import { useFavorites } from '../hooks/useFavorites';
+import { useCustomTags } from '../hooks/useFilterPresets';
 import { useToast } from '../components/common/Toast';
 import useDebounce from '../hooks/useDebounce';
 import { getHeroes, getHeroStats } from '../api/deadlockApi';
@@ -22,6 +23,11 @@ export default function Heroes() {
   const { data: heroes, loading: heroesLoading, error: heroesError, refetch: refetchHeroes } = useApi(() => getHeroes());
   const { data: heroStats, loading: statsLoading, error: statsError, refetch: refetchStats } = useApi(() => getHeroStats());
   const { favorites } = useFavorites();
+  const { tags, addTag, removeTag, getItemTags, getAllTags, getItemsByTag } = useCustomTags();
+  const [tagFilter, setTagFilter] = useState('');
+  const [tagModalOpen, setTagModalOpen] = useState(false);
+  const [tagModalHeroId, setTagModalHeroId] = useState(null);
+  const [newTagName, setNewTagName] = useState('');
 
   // Read initial state from URL
   const [search, setSearch] = useState(searchParams.get('search') || '');
@@ -90,7 +96,15 @@ export default function Heroes() {
 
     // Filter by favorites
     if (favFilter) {
-      list = list.filter(h => favorites.heroes.includes(h.id));
+      list = list.filter(i => favorites.heroes.includes(i.id));
+    }
+
+    // Filter by custom tags
+    if (tagFilter) {
+      list = list.filter(i => {
+        const heroTags = getItemTags(i.id);
+        return heroTags.includes(tagFilter);
+      });
     }
 
     // Filter by search
@@ -218,6 +232,28 @@ export default function Heroes() {
     success(`Preset "${presetName}" guardado`);
   }, [search, sortBy, roleFilter, favFilter, minWinRate, maxWinRate, minPickRate, success]);
 
+  // Tag modal handlers
+  const handleOpenTagModal = (heroId) => {
+    setTagModalHeroId(heroId);
+    setNewTagName('');
+    setTagModalOpen(true);
+  };
+
+  const handleAddTag = () => {
+    if (tagModalHeroId && newTagName.trim()) {
+      addTag(tagModalHeroId, newTagName.trim());
+      success(`Tag "${newTagName}" añadido`);
+      setNewTagName('');
+    }
+  };
+
+  const handleRemoveTag = (heroId, tag) => {
+    removeTag(heroId, tag);
+    info(`Tag "${tag}" eliminado`);
+  };
+
+  const allTags = getAllTags();
+
   const loadFilterPreset = useCallback((preset) => {
     setSearch(preset.search);
     setSortBy(preset.sortBy);
@@ -240,6 +276,179 @@ export default function Heroes() {
       info('Preset eliminado');
     }
   }, [selectedPreset, info]);
+
+  const exportCSV = useCallback(() => {
+    if (!heroList.length) return;
+    const headers = ['ID', 'Nombre', 'Rol', 'Win Rate', 'Pick Rate', 'KDA', 'Matches'];
+    const rows = heroList.map(h => [
+      h.id,
+      h.name,
+      statsMap[h.id]?.role || 'Unknown',
+      statsMap[h.id] ? ((statsMap[h.id].wins / statsMap[h.id].matches) * 100).toFixed(2) + '%' : 'N/A',
+      statsMap[h.id] ? ((statsMap[h.id].matches / (heroStats?.reduce((acc, s) => acc + s.matches, 1)) * 100).toFixed(2)) + '%' : 'N/A',
+      statsMap[h.id] ? ((statsMap[h.id].total_kills + statsMap[h.id].total_assists) / Math.max(statsMap[h.id].total_deaths, 1)).toFixed(2) : 'N/A',
+      statsMap[h.id]?.matches || 'N/A'
+    ]);
+    const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'deadlockcoach-heroes.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    success('Datos exportados como CSV');
+  }, [heroList, statsMap, heroStats, success]);
+
+  const exportJSON = useCallback(() => {
+    if (!heroList.length) return;
+    const data = heroList.map(h => ({
+      id: h.id,
+      name: h.name,
+      stats: statsMap[h.id] || null
+    }));
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'deadlockcoach-heroes.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    success('Datos exportados como JSON');
+  }, [heroList, statsMap, success]);
+
+  const exportPNG = useCallback(() => {
+    if (!heroList.length) return;
+    // Create a simple HTML table for export
+    const table = document.createElement('table');
+    table.style.borderCollapse = 'collapse';
+    table.style.width = '100%';
+    table.style.backgroundColor = '#1a1a2e';
+    table.style.color = '#fff';
+    table.style.padding = '20px';
+
+    const headers = ['Nombre', 'Rol', 'Win Rate', 'Pick Rate', 'KDA', 'Matches'];
+    const headerRow = table.insertRow();
+    headers.forEach(h => {
+      const cell = headerRow.insertCell();
+      cell.textContent = h;
+      cell.style.border = '1px solid #333';
+      cell.style.padding = '10px';
+      cell.style.backgroundColor = '#16213e';
+      cell.style.fontWeight = 'bold';
+    });
+
+    heroList.forEach(h => {
+      const row = table.insertRow();
+      const stats = statsMap[h.id];
+      const totalMatches = heroStats?.reduce((acc, s) => acc + s.matches, 0) || 1;
+      const data = [
+        h.name,
+        stats?.role || 'Unknown',
+        stats ? ((stats.wins / stats.matches) * 100).toFixed(2) + '%' : 'N/A',
+        stats ? ((stats.matches / totalMatches) * 100).toFixed(2) + '%' : 'N/A',
+        stats ? ((stats.total_kills + stats.total_assists) / Math.max(stats.total_deaths, 1)).toFixed(2) : 'N/A',
+        stats?.matches?.toLocaleString() || 'N/A'
+      ];
+      data.forEach(d => {
+        const cell = row.insertCell();
+        cell.textContent = d;
+        cell.style.border = '1px solid #333';
+        cell.style.padding = '8px';
+      });
+    });
+
+    // Convert to image using canvas (simplified approach)
+    // Note: This is a basic implementation. For production, consider using html2canvas library
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = 800;
+    canvas.height = 400 + Math.min(heroList.length, 20) * 30;
+    ctx.fillStyle = '#1a1a2e';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#fff';
+    ctx.font = '16px Arial';
+    ctx.fillText('DeadlockCoach - Heroes Export', 20, 30);
+
+    let y = 60;
+    ctx.font = '14px Arial';
+    ctx.fillStyle = '#aaa';
+    headers.forEach((h, i) => {
+      ctx.fillText(h, 20 + i * 120, y);
+    });
+    y += 30;
+
+    heroList.slice(0, 20).forEach(h => {
+      const stats = statsMap[h.id];
+      const totalMatches = heroStats?.reduce((acc, s) => acc + s.matches, 0) || 1;
+      ctx.fillStyle = '#fff';
+      ctx.fillText(h.name.substring(0, 15), 20, y);
+      ctx.fillStyle = '#aaa';
+      ctx.fillText(stats?.role || 'Unknown', 140, y);
+      ctx.fillText(stats ? ((stats.wins / stats.matches) * 100).toFixed(2) + '%' : 'N/A', 260, y);
+      ctx.fillText(stats ? ((stats.matches / totalMatches) * 100).toFixed(2) + '%' : 'N/A', 380, y);
+      ctx.fillText(stats ? ((stats.total_kills + stats.total_assists) / Math.max(stats.total_deaths, 1)).toFixed(2) : 'N/A', 500, y);
+      ctx.fillText(stats?.matches?.toLocaleString() || 'N/A', 620, y);
+      y += 25;
+    });
+
+    const url = canvas.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'deadlockcoach-heroes.png';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    success('Datos exportados como PNG');
+  }, [heroList, statsMap, heroStats, success]);
+
+  const exportPresets = useCallback(() => {
+    const presetsToExport = JSON.parse(localStorage.getItem('heroFilterPresets') || '[]');
+    const blob = new Blob([JSON.stringify(presetsToExport, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'deadlockcoach-presets.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    success('Presets exportados correctamente');
+  }, [success]);
+
+  const importPresets = useCallback(() => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'application/json';
+    input.onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        try {
+          const importedPresets = JSON.parse(event.target.result);
+          if (!Array.isArray(importedPresets)) {
+            error('Formato de archivo inválido');
+            return;
+          }
+          const savedPresets = JSON.parse(localStorage.getItem('heroFilterPresets') || '[]');
+          const merged = [...savedPresets, ...importedPresets.filter(p => p.name && p.id)];
+          localStorage.setItem('heroFilterPresets', JSON.stringify(merged));
+          setFilterPresets(merged);
+          success(`${importedPresets.length} presets importados correctamente`);
+        } catch (err) {
+          error('Error al leer el archivo');
+        }
+      };
+      reader.readAsText(file);
+    };
+    input.click();
+  }, [success, error]);
 
   const toggleHeroSelection = useCallback((heroId) => {
     setSelectedHeroesForCompare(prev => {
@@ -287,6 +496,17 @@ export default function Heroes() {
       </div>
 
       {/* Controls */}
+      <div className="heroes-export-buttons">
+        <button className="btn btn-ghost btn-sm" onClick={exportCSV} aria-label="Exportar CSV">
+          📄 CSV
+        </button>
+        <button className="btn btn-ghost btn-sm" onClick={exportJSON} aria-label="Exportar JSON">
+          📄 JSON
+        </button>
+        <button className="btn btn-ghost btn-sm" onClick={exportPNG} aria-label="Exportar PNG">
+          🖼️ PNG
+        </button>
+      </div>
       <div className="heroes-controls">
         <button 
           className="btn btn-ghost btn-sm mobile-filters-toggle"
@@ -432,7 +652,7 @@ export default function Heroes() {
               ))}
             </div>
             {selectedPreset && (
-              <button 
+              <button
                 className="btn btn-ghost btn-sm"
                 onClick={() => deleteFilterPreset(selectedPreset)}
                 aria-label="Eliminar preset seleccionado"
@@ -440,6 +660,22 @@ export default function Heroes() {
                 🗑️
               </button>
             )}
+            <button
+              className="btn btn-ghost btn-sm"
+              onClick={exportPresets}
+              aria-label="Exportar presets"
+              title="Exportar presets"
+            >
+              📤 Exportar
+            </button>
+            <button
+              className="btn btn-ghost btn-sm"
+              onClick={importPresets}
+              aria-label="Importar presets"
+              title="Importar presets"
+            >
+              📥 Importar
+            </button>
           </div>
         )}
 
@@ -475,6 +711,18 @@ export default function Heroes() {
           </label>
         </div>
 
+        {allTags.length > 0 && (
+          <div className="heroes-tags-filter">
+            <span className="sort-label">Tags:</span>
+            <select className="input" value={tagFilter} onChange={(e) => setTagFilter(e.target.value)}>
+              <option value="">Todos</option>
+              {allTags.map(tag => (
+                <option key={tag} value={tag}>{tag}</option>
+              ))}
+            </select>
+          </div>
+        )}
+
         <div className="heroes-sort">
           <span className="sort-label">Ordenar por:</span>
           <select className="input" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
@@ -500,6 +748,26 @@ export default function Heroes() {
           >
             ☰
           </button>
+        </div>
+
+        <div className="heroes-compare-toggle">
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={compareMode}
+              onChange={(e) => setCompareMode(e.target.checked)}
+            />
+            <span>⚖️ Modo comparación</span>
+          </label>
+          {compareMode && selectedHeroesForCompare.length > 0 && (
+            <button
+              className="btn btn-ghost btn-sm"
+              onClick={clearCompareSelection}
+              aria-label="Limpiar selección"
+            >
+              Limpiar ({selectedHeroesForCompare.length})
+            </button>
+          )}
         </div>
       </div>
 
@@ -659,9 +927,27 @@ export default function Heroes() {
                 onClick={() => navigate(`/heroes/${hero.id}`)}
                 showFavorite
                 compact={viewMode === 'compact'}
+                selected={selectedHeroesForCompare.includes(hero.id)}
+                onCompareToggle={() => {
+                  if (compareMode) {
+                    toggleHeroSelection(hero.id);
+                  }
+                }}
+                compareMode={compareMode}
               />
             ))}
           </div>
+
+          {/* Floating compare button */}
+          {selectedHeroesForCompare.length >= 2 && (
+            <button
+              className="floating-compare-btn"
+              onClick={handleGoToCompare}
+              aria-label={`Comparar ${selectedHeroesForCompare.length} héroes seleccionados`}
+            >
+              ⚖️ Comparar ({selectedHeroesForCompare.length})
+            </button>
+          )}
 
           {totalPages > 1 && (
             <Pagination
@@ -671,6 +957,79 @@ export default function Heroes() {
             />
           )}
         </>
+      )}
+
+      {/* Tag Modal */}
+      {tagModalOpen && (
+        <div className="modal-overlay" onClick={() => setTagModalOpen(false)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3>🏷️ Gestionar Tags</h3>
+              <button className="modal-close" onClick={() => setTagModalOpen(false)}>✕</button>
+            </div>
+            <div className="modal-body">
+              <div className="tag-add-section">
+                <label>Añadir nuevo tag:</label>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <input
+                    type="text"
+                    className="input"
+                    placeholder="Ej: Meta, Offlane, Carry..."
+                    value={newTagName}
+                    onChange={(e) => setNewTagName(e.target.value)}
+                    autoFocus
+                  />
+                  <button className="btn btn-primary" onClick={handleAddTag}>
+                    Añadir
+                  </button>
+                </div>
+              </div>
+              {tagModalHeroId && getItemTags(tagModalHeroId).length > 0 && (
+                <div className="existing-tags-section">
+                  <label>Tags actuales:</label>
+                  <div className="tags-list">
+                    {getItemTags(tagModalHeroId).map(tag => (
+                      <span key={tag} className="tag-badge">
+                        {tag}
+                        <button 
+                          className="tag-remove" 
+                          onClick={() => handleRemoveTag(tagModalHeroId, tag)}
+                        >
+                          ✕
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {allTags.length > 0 && (
+                <div className="all-tags-section">
+                  <label>Tags disponibles:</label>
+                  <div className="tags-list">
+                    {allTags.map(tag => (
+                      <span 
+                        key={tag} 
+                        className={`tag-badge ${getItemTags(tagModalHeroId)?.includes(tag) ? 'active' : ''}`}
+                        onClick={() => {
+                          if (tagModalHeroId) {
+                            if (getItemTags(tagModalHeroId).includes(tag)) {
+                              handleRemoveTag(tagModalHeroId, tag);
+                            } else {
+                              addTag(tagModalHeroId, tag);
+                              success(`Tag "${tag}" añadido`);
+                            }
+                          }
+                        }}
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

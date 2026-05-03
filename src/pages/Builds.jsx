@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { useApi } from '../hooks/useApi';
 import { getHeroes, searchBuilds } from '../api/deadlockApi';
 import { PageLoader } from '../components/common/LoadingSkeleton';
@@ -10,6 +10,8 @@ export default function Builds() {
   const { data: heroes, loading: heroesLoading, error: heroesError, refetch: refetchHeroes } = useApi(() => getHeroes());
   const [selectedHero, setSelectedHero] = useState('');
   const [sortBy, setSortBy] = useState('weekly_favorites');
+  const [compareMode, setCompareMode] = useState(false);
+  const [selectedBuilds, setSelectedBuilds] = useState([]);
 
   const { data: builds, loading: buildsLoading } = useApi(
     () => searchBuilds({
@@ -33,6 +35,20 @@ export default function Builds() {
     if (!heroes) return [];
     return Object.values(heroes).filter(h => h.name).sort((a, b) => a.name.localeCompare(b.name));
   }, [heroes]);
+
+  const toggleBuildSelection = useCallback((buildIndex) => {
+    setSelectedBuilds(prev => {
+      if (prev.includes(buildIndex)) {
+        return prev.filter(i => i !== buildIndex);
+      }
+      if (prev.length >= 3) return prev;
+      return [...prev, buildIndex];
+    });
+  }, []);
+
+  const clearBuildSelection = useCallback(() => {
+    setSelectedBuilds([]);
+  }, []);
 
   if (heroesLoading) return <PageLoader />;
   if (heroesError) return (
@@ -68,7 +84,36 @@ export default function Builds() {
           <button className={`tab ${sortBy === 'favorites' ? 'active' : ''}`} onClick={() => setSortBy('favorites')}>⭐ Favoritos</button>
           <button className={`tab ${sortBy === 'updated_at' ? 'active' : ''}`} onClick={() => setSortBy('updated_at')}>🕐 Recientes</button>
         </div>
+
+        <button
+          className={`btn btn-ghost btn-sm ${compareMode ? 'active' : ''}`}
+          onClick={() => setCompareMode(!compareMode)}
+          title={compareMode ? 'Salir de modo comparación' : 'Activar modo comparación'}
+        >
+          ⚖️ Comparar
+        </button>
+
+        {compareMode && selectedBuilds.length > 0 && (
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={clearBuildSelection}
+            title="Limpiar selección"
+          >
+            🗑️ Limpiar ({selectedBuilds.length}/3)
+          </button>
+        )}
       </div>
+
+      {compareMode && selectedBuilds.length > 0 && (
+        <div className="builds-comparison-bar glass-card">
+          <span>Builds seleccionados para comparar: {selectedBuilds.length}/3</span>
+          {selectedBuilds.length >= 2 && (
+            <button className="btn btn-primary btn-sm">
+              Ver comparación
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Builds List */}
       {buildsLoading ? (
@@ -77,8 +122,18 @@ export default function Builds() {
         <div className="builds-grid stagger-children">
           {builds && builds.length > 0 ? builds.map((build, i) => {
             const hero = heroMap[build.hero_build?.hero_id];
+            const isSelected = selectedBuilds.includes(i);
             return (
-              <div key={i} className="glass-card build-card-full">
+              <div key={i} className={`glass-card build-card-full ${isSelected ? 'build-card-selected' : ''} ${compareMode ? 'build-card-compare-mode' : ''}`}>
+                {compareMode && (
+                  <button
+                    className="build-select-checkbox"
+                    onClick={() => toggleBuildSelection(i)}
+                    aria-label={isSelected ? 'Deseleccionar build' : 'Seleccionar build'}
+                  >
+                    {isSelected ? '✓' : '○'}
+                  </button>
+                )}
                 <div className="build-card-header">
                   <div>
                     <h3>{build.hero_build?.name || 'Build sin nombre'}</h3>

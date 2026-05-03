@@ -5,12 +5,13 @@ import { useToast } from '../components/common/Toast';
 import {
   getHeroes, getHeroStats, getHeroCounterStats, getHeroSynergyStats,
   getItemStats, getAbilityOrderStats, searchBuilds, getHeroImageUrl, getItems,
-  getHeroIconUrl, getItemImageUrl
+  getHeroIconUrl, getItemImageUrl, getHeroWinRateHistory,
+  getKillDeathStats
 } from '../api/deadlockApi';
 import { useRecentHeroes } from '../hooks/useRecentHeroes';
 import { analyzeWinRate, analyzeBestAbilityOrder, generateCounterTips } from '../utils/coachingEngine';
 import StatBar, { WinRateIndicator } from '../components/common/StatBar';
-import { PageLoader } from '../components/common/LoadingSkeleton';
+import { PageLoader, LoadingSpinner } from '../components/common/LoadingSkeleton';
 import Breadcrumb from '../components/common/Breadcrumb';
 import './HeroDetail.css';
 
@@ -26,6 +27,7 @@ export default function HeroDetail() {
   const [compareSearch, setCompareSearch] = useState('');
   const [selectedCompareHero, setSelectedCompareHero] = useState(null);
   const [tabTransition, setTabTransition] = useState(false);
+  const [showWinRateChart, setShowWinRateChart] = useState(false);
 
   const { data: heroes } = useApi(() => getHeroes());
   const { data: allItems } = useApi(() => getItems());
@@ -44,6 +46,9 @@ export default function HeroDetail() {
   );
   const { data: abilityOrder } = useApi(
     () => getAbilityOrderStats(heroId, { min_matches: 50 }), [heroId]
+  );
+  const { data: killDeathStats } = useApi(
+    () => getKillDeathStats({ hero_id: heroId }), [heroId]
   );
 
   const handleTabChange = (newTab) => {
@@ -132,8 +137,65 @@ export default function HeroDetail() {
     { id: 'synergies', label: 'Sinergias' },
     { id: 'items', label: 'Ítems' },
     { id: 'abilities', label: 'Ability Order' },
+    { id: 'killdeath', label: 'K/D' },
     { id: 'builds', label: 'Builds' },
   ];
+
+  // Fetch historical win rate data from API
+  const { data: winRateHistory, loading: historyLoading, error: historyError } = useApi(
+    () => getHeroWinRateHistory(heroId),
+    [heroId]
+  );
+
+  const WinRateChart = ({ data }) => {
+    if (!data || data.length === 0) return null;
+    
+    const maxWinRate = Math.max(...data.map(d => d.winRate));
+    const minWinRate = Math.min(...data.map(d => d.winRate));
+    const range = maxWinRate - minWinRate || 10;
+    const padding = 5;
+    
+    const points = data.map((d, i) => {
+      const x = (i / (data.length - 1)) * 100;
+      const y = 100 - ((d.winRate - minWinRate) / range * 100);
+      return `${x},${y}`;
+    }).join(' ');
+
+    const areaPoints = `0,100 ${points} 100,100`;
+
+    return (
+      <div className="win-rate-chart">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="chartGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="var(--accent-primary)" stopOpacity="0.3"/>
+              <stop offset="100%" stopColor="var(--accent-primary)" stopOpacity="0"/>
+            </linearGradient>
+          </defs>
+          <polygon points={areaPoints} fill="url(#chartGradient)" />
+          <polyline points={points} fill="none" stroke="var(--accent-primary)" strokeWidth="2" />
+          {data.map((d, i) => {
+            const x = (i / (data.length - 1)) * 100;
+            const y = 100 - ((d.winRate - minWinRate) / range * 100);
+            return (
+              <circle
+                key={i}
+                cx={x}
+                cy={y}
+                r="2"
+                fill="var(--accent-primary)"
+                className="chart-point"
+              />
+            );
+          })}
+        </svg>
+        <div className="chart-labels">
+          <span>{data[0].date}</span>
+          <span>{data[data.length - 1].date}</span>
+        </div>
+      </div>
+    );
+  };
 
   const handleCopyLink = async () => {
     try {
@@ -242,6 +304,48 @@ export default function HeroDetail() {
                 <StatBar label="Last Hits" value={stats ? Math.round(stats.total_last_hits / stats.matches) : 0} maxValue={300} color="cyan" suffix="" tooltip="Creeps de último hit promedio por partida" />
                 <StatBar label="Precisión" value={stats ? Math.round((stats.total_shots_hit / (stats.total_shots_hit + stats.total_shots_missed)) * 100) : 0} maxValue={100} color="amber" suffix="%" tooltip="Porcentaje de tiros acertados" />
               </div>
+            </div>
+            <div className="glass-card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-md)' }}>
+                <h3>📈 Evolución de Win Rate</h3>
+                <button
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setShowWinRateChart(!showWinRateChart)}
+                  title={showWinRateChart ? 'Ocultar gráfico' : 'Mostrar gráfico'}
+                >
+                  {showWinRateChart ? '🔽' : '🔼'}
+                </button>
+              </div>
+              {showWinRateChart && (
+                <div className="win-rate-chart-container">
+                  {historyLoading ? (
+                    <div className="chart-placeholder">
+                      <LoadingSpinner size={24} text="Cargando historial..." />
+                    </div>
+                  ) : historyError ? (
+                    <div className="chart-placeholder">
+                      <p style={{ color: 'var(--accent-red)' }}>No se pudo cargar el historial</p>
+                    </div>
+                  ) : winRateHistory && winRateHistory.length > 0 ? (
+                    <>
+                      <WinRateChart data={winRateHistory} />
+                      <div className="chart-legend">
+                        <span>Últimos 30 días</span>
+                        <span className="chart-current">Actual: {winRate}%</span>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="chart-placeholder">
+                      <p>No hay datos históricos disponibles para este héroe</p>
+                    </div>
+                  )}
+                </div>
+              )}
+              {!showWinRateChart && (
+                <div className="chart-placeholder">
+                  <p>Haz clic en el botón para ver la evolución del win rate en el tiempo</p>
+                </div>
+              )}
             </div>
             <div className="glass-card">
               <h3>💡 Consejos de Coaching</h3>
@@ -491,6 +595,97 @@ export default function HeroDetail() {
                 </div>
               );}) : <p style={{ color: 'var(--text-muted)' }}>Cargando builds...</p>}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Kill/Death Stats Tab */}
+      {activeTab === 'killdeath' && !tabLoading && (
+        <div className="hero-tab-content">
+          <div className="glass-card">
+            <h3>⚔️ Estadísticas de Kills/Deaths</h3>
+            <p style={{ marginBottom: 'var(--space-md)', fontSize: '0.85rem' }}>
+              Análisis de matchups de kills y deaths contra otros héroes.
+            </p>
+            {killDeathStats && killDeathStats.length > 0 ? (
+              <div className="kill-death-grid">
+                <div className="kd-section">
+                  <h4>🎯 Más Kills Contra</h4>
+                  <div className="kd-list">
+                    {killDeathStats
+                      .sort((a, b) => b.kills - a.kills)
+                      .slice(0, 10)
+                      .map((stat, i) => {
+                        const enemyHero = heroMap[stat.enemy_hero_id];
+                        return (
+                          <div key={i} className="kd-row">
+                            <img
+                              src={getHeroImageUrl(stat.enemy_hero_id)}
+                              alt={enemyHero?.name}
+                              className="kd-hero-img"
+                              onError={(e) => { e.target.style.display = 'none'; }}
+                            />
+                            <span className="kd-hero-name">{enemyHero?.name || `Hero #${stat.enemy_hero_id}`}</span>
+                            <span className="kd-value kills">{stat.kills} kills</span>
+                          </div>
+                        );
+                      })}
+                  </div>
+                </div>
+                <div className="kd-section">
+                  <h4>💀 Más Deaths Por</h4>
+                  <div className="kd-list">
+                    {killDeathStats
+                      .sort((a, b) => b.deaths - a.deaths)
+                      .slice(0, 10)
+                      .map((stat, i) => {
+                        const enemyHero = heroMap[stat.enemy_hero_id];
+                        return (
+                          <div key={i} className="kd-row">
+                            <img
+                              src={getHeroImageUrl(stat.enemy_hero_id)}
+                              alt={enemyHero?.name}
+                              className="kd-hero-img"
+                              onError={(e) => { e.target.style.display = 'none'; }}
+                            />
+                            <span className="kd-hero-name">{enemyHero?.name || `Hero #${stat.enemy_hero_id}`}</span>
+                            <span className="kd-value deaths">{stat.deaths} deaths</span>
+                          </div>
+                        );
+                      })}
+                  </div>
+                </div>
+                <div className="kd-section">
+                  <h4>📊 Ratio K/D</h4>
+                  <div className="kd-list">
+                    {killDeathStats
+                      .filter(s => s.deaths > 0)
+                      .map(s => ({ ...s, ratio: s.kills / s.deaths }))
+                      .sort((a, b) => b.ratio - a.ratio)
+                      .slice(0, 10)
+                      .map((stat, i) => {
+                        const enemyHero = heroMap[stat.enemy_hero_id];
+                        return (
+                          <div key={i} className="kd-row">
+                            <img
+                              src={getHeroImageUrl(stat.enemy_hero_id)}
+                              alt={enemyHero?.name}
+                              className="kd-hero-img"
+                              onError={(e) => { e.target.style.display = 'none'; }}
+                            />
+                            <span className="kd-hero-name">{enemyHero?.name || `Hero #${stat.enemy_hero_id}`}</span>
+                            <span className={`kd-value ${stat.ratio >= 1 ? 'positive' : 'negative'}`}>
+                              {stat.ratio.toFixed(2)} K/D
+                            </span>
+                          </div>
+                        );
+                      })}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <p style={{ color: 'var(--text-muted)' }}>No hay datos disponibles de kills/deaths.</p>
+            )}
           </div>
         </div>
       )}

@@ -69,3 +69,7 @@ La aplicación estará disponible en `http://localhost:5173`.
 | `npm run build` | Build de producción |
 | `npm run preview` | Preview del build de producción |
 | `npm run lint` | Linting con ESLint |
+| `npm run electron:dev` | Desarrollo con Electron + Vite |
+| `npm run electron:preview` | Preview de Electron con build actual |
+| `npm run electron:build` | Build del instalador Electron |
+| `npm run dist` | Build del instalador Windows (.exe) |

@@ -181,3 +181,49 @@
 .patch-notification strong {
   color: var(--accent-amber);
 }
+
+/* Meta Changes Notification */
+.meta-changes-notification {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-md);
+  margin-bottom: var(--space-lg);
+  background: var(--accent-cyan-dim);
+  border: 1px solid var(--border-glow);
+  animation: fadeIn 0.3s ease-out;
+}
+
+.meta-changes-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-top: var(--space-xs);
+}
+
+.meta-change-item {
+  font-size: 0.85rem;
+  color: var(--text-primary);
+}
+
+.meta-change-item .positive {
+  color: var(--accent-green);
+  font-weight: 600;
+}
+
+.meta-change-item .negative {
+  color: var(--accent-red);
+  font-weight: 600;
+}
+
+/* Tour Buttons */
+.tour-buttons {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+.page-header-actions {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
+}

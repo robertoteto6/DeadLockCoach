@@ -1,21 +1,31 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { useApi } from '../hooks/useApi';
 import { useLazyApi } from '../hooks/useApi';
+import { useFavorites } from '../hooks/useFavorites';
 import {
   searchSteamPlayer, getPlayerMatchHistory, getPlayerHeroStats,
-  getHeroes, getSteamProfiles, getPlayerMMRHistory
+  getHeroes, getSteamProfiles, getPlayerMMRHistory,
+  getMMRDistribution, getPlayerEnemyStats, getPlayerMateStats,
+  getHeroImageUrl
 } from '../api/deadlockApi';
 import { WinRateIndicator } from '../components/common/StatBar';
 import { LoadingSpinner } from '../components/common/LoadingSkeleton';
 import Breadcrumb from '../components/common/Breadcrumb';
 import { exportPlayerStats } from '../utils/exportData';
+import { useToast } from '../components/common/Toast';
 import './Profile.css';
 
 export default function Profile() {
   const { data: heroes } = useApi(() => getHeroes());
+  const { success, info } = useToast();
+  const { playerProfiles, addPlayerProfile, removePlayerProfile, isPlayerFavorite } = useFavorites();
   const [searchQuery, setSearchQuery] = useState('');
   const [accountId, setAccountId] = useState('');
   const [activeTab, setActiveTab] = useState('stats');
+  const [compareMode, setCompareMode] = useState(false);
+  const [compareAccountId, setCompareAccountId] = useState('');
+  const [compareProfile, setCompareProfile] = useState(null);
+  const [compareStats, setCompareStats] = useState(null);
   const { data: searchResults, loading: searchLoading, execute: doSearch } = useLazyApi(searchSteamPlayer);
   const { data: matchHistory, loading: historyLoading, execute: fetchHistory } = useLazyApi(getPlayerMatchHistory);
   const { data: playerStats, loading: statsLoading, execute: fetchStats } = useLazyApi(
@@ -26,6 +36,15 @@ export default function Profile() {
   );
   const { data: mmrHistory, loading: mmrLoading, execute: fetchMMR } = useLazyApi(
     (id) => getPlayerMMRHistory(id)
+  );
+  const { data: mmrDistribution, loading: mmrDistLoading, execute: fetchMMRDistribution } = useLazyApi(
+    () => getMMRDistribution()
+  );
+  const { data: enemyStats, loading: enemyLoading, execute: fetchEnemyStats } = useLazyApi(
+    (id) => getPlayerEnemyStats(id)
+  );
+  const { data: mateStats, loading: mateLoading, execute: fetchMateStats } = useLazyApi(
+    (id) => getPlayerMateStats(id)
   );
 
   const debounceRef = useRef(null);
@@ -59,6 +78,9 @@ export default function Profile() {
         fetchStats(id),
         fetchProfile(id),
         fetchMMR(id),
+        fetchMMRDistribution(),
+        fetchEnemyStats(id),
+        fetchMateStats(id),
       ]);
     } else {
       await doSearch(searchQuery.trim());
@@ -73,7 +95,44 @@ export default function Profile() {
       fetchStats(id),
       fetchProfile(id),
       fetchMMR(id),
+      fetchMMRDistribution(),
+      fetchEnemyStats(id),
+      fetchMateStats(id),
     ]);
+  };
+
+  const toggleFavorite = () => {
+    if (playerProfile && accountId) {
+      if (isPlayerFavorite(accountId)) {
+        removePlayerProfile(accountId);
+        info('Jugador eliminado de favoritos');
+      } else {
+        addPlayerProfile(accountId, playerProfile[0]?.personaname, playerProfile[0]?.avatarfull);
+        success('Jugador añadido a favoritos');
+      }
+    }
+  };
+
+  const startCompare = async () => {
+    if (!accountId || !compareAccountId || accountId === compareAccountId) {
+      info('Selecciona un jugador diferente para comparar');
+      return;
+    }
+    const [compProfile, compStats] = await Promise.all([
+      fetchProfile(compareAccountId),
+      fetchStats(compareAccountId)
+    ]);
+    setCompareProfile(compProfile);
+    setCompareStats(compStats);
+    setCompareMode(true);
+    success('Modo comparación activado');
+  };
+
+  const clearCompare = () => {
+    setCompareMode(false);
+    setCompareAccountId('');
+    setCompareProfile(null);
+    setCompareStats(null);
   };
 
   const handleKeyDown = (e) => {
@@ -149,6 +208,78 @@ export default function Profile() {
                 <h2>{playerProfile.personaname || `Jugador #${accountId}`}</h2>
                 <span className="profile-steam-id">SteamID3: {accountId}</span>
               </div>
+              <div className="profile-banner-actions">
+                <button
+                  className={`btn btn-ghost btn-sm ${isPlayerFavorite(accountId) ? 'active' : ''}`}
+                  onClick={toggleFavorite}
+                  aria-label={isPlayerFavorite(accountId) ? 'Eliminar de favoritos' : 'Añadir a favoritos'}
+                >
+                  {isPlayerFavorite(accountId) ? '⭐' : '☆'}
+                </button>
+                <button
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setCompareMode(!compareMode)}
+                  aria-label={compareMode ? 'Salir de modo comparación' : 'Activar modo comparación'}
+                >
+                  ⚖️ Comparar
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Compare Mode */}
+          {compareMode && (
+            <div className="glass-card profile-compare-section">
+              <h3>⚖️ Modo Comparación</h3>
+              <div className="compare-input-row">
+                <input
+                  type="text"
+                  className="input"
+                  placeholder="ID del jugador a comparar..."
+                  value={compareAccountId}
+                  onChange={(e) => setCompareAccountId(e.target.value)}
+                />
+                <button className="btn btn-primary" onClick={startCompare}>
+                  Comparar
+                </button>
+                <button className="btn btn-ghost" onClick={clearCompare}>
+                  ✕
+                </button>
+              </div>
+              {compareProfile && compareStats && (
+                <div className="compare-results">
+                  <div className="compare-player-card">
+                    <h4>{playerProfile[0]?.personaname || `Jugador #${accountId}`}</h4>
+                    <div className="compare-stats">
+                      <div className="compare-stat">
+                        <span className="compare-stat-label">MMR Actual</span>
+                        <span className="compare-stat-value">{mmrHistory?.[mmrHistory.length - 1]?.mmr || '—'}</span>
+                      </div>
+                      <div className="compare-stat">
+                        <span className="compare-stat-label">Win Rate Global</span>
+                        <span className="compare-stat-value">
+                          {playerStats ? ((playerStats.reduce((acc, s) => acc + s.wins, 0) / playerStats.reduce((acc, s) => acc + s.matches, 0) * 100).toFixed(1)) : '—'}%
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="compare-player-card">
+                    <h4>{compareProfile[0]?.personaname || `Jugador #${compareAccountId}`}</h4>
+                    <div className="compare-stats">
+                      <div className="compare-stat">
+                        <span className="compare-stat-label">MMR Actual</span>
+                        <span className="compare-stat-value">—</span>
+                      </div>
+                      <div className="compare-stat">
+                        <span className="compare-stat-label">Win Rate Global</span>
+                        <span className="compare-stat-value">
+                          {compareStats ? ((compareStats.reduce((acc, s) => acc + s.wins, 0) / compareStats.reduce((acc, s) => acc + s.matches, 0) * 100).toFixed(1)) : '—'}%
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -162,6 +293,9 @@ export default function Profile() {
             </button>
             <button className={`tab ${activeTab === 'mmr' ? 'active' : ''}`} onClick={() => setActiveTab('mmr')}>
               MMR
+            </button>
+            <button className={`tab ${activeTab === 'social' ? 'active' : ''}`} onClick={() => setActiveTab('social')}>
+              Social
             </button>
             {activeTab === 'stats' && playerStats && playerStats.length > 0 && (
               <button
@@ -344,6 +478,49 @@ export default function Profile() {
                   <p>No se encontró historial de MMR</p>
                 </div>
               )}
+              
+              {/* MMR Distribution */}
+              <div style={{ marginTop: 'var(--space-xl)' }}>
+                <h3>📊 Distribución de MMR</h3>
+                {mmrDistLoading ? (
+                  <LoadingSpinner text="Cargando distribución..." />
+                ) : mmrDistribution && mmrDistribution.length > 0 ? (
+                  <div className="mmr-distribution-chart">
+                    {(() => {
+                      const currentMMR = mmrHistory?.[mmrHistory.length - 1]?.mmr || 0;
+                      const maxCount = Math.max(...mmrDistribution.map(d => d.count));
+                      return (
+                        <div className="dist-bars">
+                          {mmrDistribution.map((bucket, i) => {
+                            const isPlayerRange = currentMMR >= bucket.min_mmr && currentMMR <= bucket.max_mmr;
+                            const height = (bucket.count / maxCount) * 150;
+                            return (
+                              <div key={i} className="dist-bar-wrapper">
+                                <div 
+                                  className={`dist-bar ${isPlayerRange ? 'player-range' : ''}`}
+                                  style={{ height: `${height}px` }}
+                                  title={`${bucket.min_mmr} - ${bucket.max_mmr}: ${bucket.count} jugadores`}
+                                >
+                                  {isPlayerRange && <span className="dist-marker">▼</span>}
+                                </div>
+                                <span className="dist-label">{bucket.min_mmr}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      );
+                    })()}
+                    <p className="dist-legend">
+                      🔷 Tu MMR actual: <strong>{mmrHistory?.[mmrHistory.length - 1]?.mmr || '?'}</strong>
+                    </p>
+                  </div>
+                ) : (
+                  <div className="empty-state">
+                    <span className="empty-icon">📊</span>
+                    <p>No se encontró datos de distribución de MMR</p>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
@@ -398,6 +575,81 @@ export default function Profile() {
                   <p>No se encontró historial de partidas</p>
                 </div>
               )}
+            </div>
+          )}
+
+          {/* Social Tab */}
+          {activeTab === 'social' && (
+            <div className="social-tabs-grid">
+              {/* Enemies */}
+              <div className="glass-card">
+                <h3>⚠️ Enemigos Frecuentes</h3>
+                {enemyLoading ? (
+                  <LoadingSpinner text="Cargando enemigos..." />
+                ) : enemyStats && enemyStats.length > 0 ? (
+                  <div className="social-list">
+                    {enemyStats.slice(0, 15).map((enemy, i) => {
+                      const hero = heroMap[enemy.hero_id];
+                      const wr = enemy.matches > 0 ? (enemy.wins / enemy.matches) * 100 : 0;
+                      return (
+                        <div key={i} className="social-row">
+                          <img 
+                            src={getHeroImageUrl(enemy.hero_id)} 
+                            alt={hero?.name}
+                            className="social-hero-img"
+                            onError={(e) => { e.target.style.display = 'none'; }}
+                          />
+                          <span className="social-hero-name">{hero?.name || `Hero #${enemy.hero_id}`}</span>
+                          <span className="social-matches">{enemy.matches} partidas</span>
+                          <span className={`social-winrate ${wr >= 50 ? 'positive' : 'negative'}`}>
+                            {wr.toFixed(1)}% WR
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="empty-state">
+                    <span className="empty-icon">⚠️</span>
+                    <p>No se encontraron datos de enemigos frecuentes</p>
+                  </div>
+                )}
+              </div>
+
+              {/* Mates */}
+              <div className="glass-card">
+                <h3>🤝 Compañeros Frecuentes</h3>
+                {mateLoading ? (
+                  <LoadingSpinner text="Cargando compañeros..." />
+                ) : mateStats && mateStats.length > 0 ? (
+                  <div className="social-list">
+                    {mateStats.slice(0, 15).map((mate, i) => {
+                      const hero = heroMap[mate.hero_id];
+                      const wr = mate.matches > 0 ? (mate.wins / mate.matches) * 100 : 0;
+                      return (
+                        <div key={i} className="social-row">
+                          <img 
+                            src={getHeroImageUrl(mate.hero_id)} 
+                            alt={hero?.name}
+                            className="social-hero-img"
+                            onError={(e) => { e.target.style.display = 'none'; }}
+                          />
+                          <span className="social-hero-name">{hero?.name || `Hero #${mate.hero_id}`}</span>
+                          <span className="social-matches">{mate.matches} partidas</span>
+                          <span className={`social-winrate ${wr >= 50 ? 'positive' : 'negative'}`}>
+                            {wr.toFixed(1)}% WR
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="empty-state">
+                    <span className="empty-icon">🤝</span>
+                    <p>No se encontraron datos de compañeros frecuentes</p>
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </>

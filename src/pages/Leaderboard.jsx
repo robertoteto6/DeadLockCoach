@@ -1,6 +1,11 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useApi } from '../hooks/useApi';
-import { getLeaderboard } from '../api/deadlockApi';
+import { 
+  getLeaderboard, 
+  getLeaderboardByHero, 
+  getHeroes,
+  getHeroImageUrl 
+} from '../api/deadlockApi';
 import { PageLoader } from '../components/common/LoadingSkeleton';
 import ErrorMessage from '../components/common/ErrorMessage';
 import Breadcrumb from '../components/common/Breadcrumb';
@@ -20,14 +25,34 @@ export default function Leaderboard() {
   const [region, setRegion] = useState('Europe');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  const [viewMode, setViewMode] = useState('global'); // 'global' or 'hero'
+  const [selectedHero, setSelectedHero] = useState('');
   const PAGE_SIZE = 25;
-  const { data: leaderboard, loading, error, refetch } = useApi(
+  
+  const { data: heroes, loading: heroesLoading } = useApi(() => getHeroes());
+  const { data: leaderboard, loading: globalLoading, error: globalError, refetch: refetchGlobal } = useApi(
     () => getLeaderboard(region),
-    [region]
+    [region],
+    { enabled: viewMode === 'global' }
+  );
+  const { data: heroLeaderboard, loading: heroLoading, error: heroError, refetch: refetchHero } = useApi(
+    () => selectedHero ? getLeaderboardByHero(region, selectedHero) : null,
+    [region, selectedHero],
+    { enabled: viewMode === 'hero' && !!selectedHero }
   );
 
-  const filteredLeaderboard = leaderboard
-    ? leaderboard.filter(entry => {
+  const heroList = useMemo(() => {
+    if (!heroes) return [];
+    return Object.values(heroes).filter(h => h.name).sort((a, b) => a.name.localeCompare(b.name));
+  }, [heroes]);
+
+  const currentLeaderboard = viewMode === 'hero' ? heroLeaderboard : leaderboard;
+  const loading = viewMode === 'hero' ? heroLoading || heroesLoading : globalLoading;
+  const error = viewMode === 'hero' ? heroError : globalError;
+  const refetch = viewMode === 'hero' ? refetchHero : refetchGlobal;
+
+  const filteredLeaderboard = currentLeaderboard
+    ? currentLeaderboard.filter(entry => {
         if (!search) return true;
         const q = search.toLowerCase();
         const name = (entry.steam_name || entry.name || '').toLowerCase();
@@ -46,6 +71,48 @@ export default function Leaderboard() {
         <p>Clasificación global de los mejores jugadores de Deadlock.</p>
       </div>
 
+      {/* View Mode Tabs */}
+      <div className="tabs" style={{ marginBottom: 'var(--space-md)' }}>
+        <button
+          className={`tab ${viewMode === 'global' ? 'active' : ''}`}
+          onClick={() => { setViewMode('global'); setSelectedHero(''); setPage(1); }}
+        >
+          🌍 Global
+        </button>
+        <button
+          className={`tab ${viewMode === 'hero' ? 'active' : ''}`}
+          onClick={() => { setViewMode('hero'); setPage(1); }}
+        >
+          🦸 Por Héroe
+        </button>
+      </div>
+
+      {/* Hero Selector (when in hero mode) */}
+      {viewMode === 'hero' && (
+        <div className="glass-card hero-selector" style={{ marginBottom: 'var(--space-md)' }}>
+          <label style={{ display: 'block', marginBottom: 'var(--space-sm)', color: 'var(--text-secondary)' }}>
+            Selecciona un héroe para ver su leaderboard específico:
+          </label>
+          <div className="hero-select-grid">
+            {heroList.map(hero => (
+              <button
+                key={hero.id}
+                className={`hero-select-btn ${selectedHero === hero.id ? 'active' : ''}`}
+                onClick={() => setSelectedHero(hero.id)}
+              >
+                <img 
+                  src={getHeroImageUrl(hero.id)} 
+                  alt={hero.name}
+                  className="hero-select-img"
+                  onError={(e) => { e.target.style.display = 'none'; }}
+                />
+                <span>{hero.name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Region Selector */}
       <div className="leaderboard-controls">
         <div className="tabs">
@@ -61,8 +128,8 @@ export default function Leaderboard() {
         </div>
         <button
           className="btn btn-ghost btn-sm"
-          onClick={() => exportLeaderboard(leaderboard, region)}
-          disabled={!leaderboard}
+          onClick={() => exportLeaderboard(currentLeaderboard, region)}
+          disabled={!currentLeaderboard}
           aria-label="Exportar leaderboard a CSV"
         >
           📥 Exportar CSV

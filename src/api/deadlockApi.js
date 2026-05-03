@@ -81,7 +81,10 @@ export function getCacheTimestamp(url) {
   }
 }
 
-async function apiFetch(url, options = {}) {
+async function apiFetch(url, options = {}, retryCount = 0) {
+  const MAX_RETRIES = 3;
+  const RETRY_DELAY_BASE = 1000; // 1 second
+
   const cacheKey = getCacheKey(url);
   const cached = getCachedData(cacheKey);
   if (cached) return cached;
@@ -96,6 +99,14 @@ async function apiFetch(url, options = {}) {
     });
 
     if (!response.ok) {
+      // Retry on server errors (500+) and rate limits (429)
+      if ((response.status >= 500 || response.status === 429) && retryCount < MAX_RETRIES) {
+        const delay = RETRY_DELAY_BASE * Math.pow(2, retryCount);
+        console.warn(`Retry ${retryCount + 1}/${MAX_RETRIES} for ${url} after ${delay}ms`);
+        await new Promise(resolve => setTimeout(resolve, delay));
+        return apiFetch(url, options, retryCount + 1);
+      }
+
       let errorMessage = 'Error al conectar con la API';
       
       if (response.status === 404) {
@@ -117,6 +128,19 @@ async function apiFetch(url, options = {}) {
     setCachedData(cacheKey, data);
     return data;
   } catch (error) {
+    // Don't retry if it was manually aborted
+    if (error.name === 'AbortError') {
+      throw error;
+    }
+
+    // Retry on network errors
+    if (retryCount < MAX_RETRIES && (error.name === 'TypeError' || error.message === 'Failed to fetch')) {
+      const delay = RETRY_DELAY_BASE * Math.pow(2, retryCount);
+      console.warn(`Network retry ${retryCount + 1}/${MAX_RETRIES} for ${url} after ${delay}ms`);
+      await new Promise(resolve => setTimeout(resolve, delay));
+      return apiFetch(url, options, retryCount + 1);
+    }
+
     console.error(`Failed to fetch ${url}:`, error);
     
     // Provide more specific error messages for network errors
@@ -194,6 +218,25 @@ export function getHeroIconUrl(heroId) {
 
 export function getItemImageUrl(itemId) {
   return `${ASSETS_BASE}/v2/items/${itemId}/image`;
+}
+
+// ── Hero History API ──
+
+export async function getHeroWinRateHistory(heroId) {
+  // Production endpoint placeholder for hero win rate history over time
+  // The deadlock-api.com does not currently expose per-hero historical win rate series.
+  // When the endpoint becomes available, replace the fallback below with:
+  // return apiFetch(`${API_BASE}/v1/analytics/hero-stats/history?hero_id=${heroId}`);
+  try {
+    const response = await apiFetch(`${API_BASE}/v1/analytics/hero-stats/history?hero_id=${heroId}`);
+    if (Array.isArray(response)) return response;
+    return [];
+  } catch (e) {
+    // Gracefully degrade: return empty history so the UI shows a "no data" placeholder
+    // instead of crashing or showing fake random data.
+    console.warn('Hero win rate history endpoint unavailable, returning empty:', e.message);
+    return [];
+  }
 }
 
 // ── Analytics API ──
@@ -291,4 +334,159 @@ export async function getPatches() {
 
 export async function getLeaderboard(region = 'Europe') {
   return apiFetch(`${API_BASE}/v1/leaderboard/${region}`);
+}
+
+export async function getLeaderboardRaw(region = 'Europe') {
+  return apiFetch(`${API_BASE}/v1/leaderboard/${region}/raw`);
+}
+
+export async function getLeaderboardByHero(region = 'Europe', heroId) {
+  return apiFetch(`${API_BASE}/v1/leaderboard/${region}/${heroId}`);
+}
+
+export async function getLeaderboardByHeroRaw(region = 'Europe', heroId) {
+  return apiFetch(`${API_BASE}/v1/leaderboard/${region}/${heroId}/raw`);
+}
+
+// ── Analytics Extended ──
+
+export async function getBuildItemStats(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return apiFetch(`${API_BASE}/v1/analytics/build-item-stats${query ? '?' + query : ''}`);
+}
+
+export async function getHeroBuildStats(heroId, params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return apiFetch(`${API_BASE}/v1/analytics/hero-build-stats/${heroId}${query ? '?' + query : ''}`);
+}
+
+export async function getHeroCombStats(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return apiFetch(`${API_BASE}/v1/analytics/hero-comb-stats${query ? '?' + query : ''}`);
+}
+
+export async function getItemPermutationStats(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return apiFetch(`${API_BASE}/v1/analytics/item-permutation-stats${query ? '?' + query : ''}`);
+}
+
+export async function getKillDeathStats(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return apiFetch(`${API_BASE}/v1/analytics/kill-death-stats${query ? '?' + query : ''}`);
+}
+
+export async function getPlayerPerformanceCurve(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return apiFetch(`${API_BASE}/v1/analytics/player-performance-curve${query ? '?' + query : ''}`);
+}
+
+export async function getPlayerStatsMetrics(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return apiFetch(`${API_BASE}/v1/analytics/player-stats/metrics${query ? '?' + query : ''}`);
+}
+
+export async function getScoreboardHeroes(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return apiFetch(`${API_BASE}/v1/analytics/scoreboards/heroes${query ? '?' + query : ''}`);
+}
+
+export async function getScoreboardPlayers(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return apiFetch(`${API_BASE}/v1/analytics/scoreboards/players${query ? '?' + query : ''}`);
+}
+
+// ── Matches Extended ──
+
+export async function getActiveMatches() {
+  return apiFetch(`${API_BASE}/v1/matches/active`);
+}
+
+export async function getActiveMatchesRaw() {
+  return apiFetch(`${API_BASE}/v1/matches/active/raw`);
+}
+
+export async function getRecentlyFetchedMatches() {
+  return apiFetch(`${API_BASE}/v1/matches/recently-fetched`);
+}
+
+export async function getMatchMetadataRaw(matchId) {
+  return apiFetch(`${API_BASE}/v1/matches/${matchId}/metadata/raw`);
+}
+
+export async function getMatchSalts(matchId) {
+  return apiFetch(`${API_BASE}/v1/matches/${matchId}/salts`);
+}
+
+export async function getMatchLiveUrl(matchId) {
+  return apiFetch(`${API_BASE}/v1/matches/${matchId}/live/url`);
+}
+
+// ── Players Extended ──
+
+export async function getPlayerMMR(accountId) {
+  return apiFetch(`${API_BASE}/v1/players/${accountId}/mmr`);
+}
+
+export async function getPlayerMMRByHero(accountId, heroId) {
+  return apiFetch(`${API_BASE}/v1/players/${accountId}/mmr/${heroId}`);
+}
+
+export async function getMMRDistribution() {
+  return apiFetch(`${API_BASE}/v1/players/mmr/distribution`);
+}
+
+export async function getMMRDistributionByHero(heroId) {
+  return apiFetch(`${API_BASE}/v1/players/mmr/distribution/${heroId}`);
+}
+
+export async function getPlayerAccountStats(accountId) {
+  return apiFetch(`${API_BASE}/v1/players/${accountId}/account-stats`);
+}
+
+export async function getPlayerCard(accountId) {
+  return apiFetch(`${API_BASE}/v1/players/${accountId}/card`);
+}
+
+export async function getPlayerEnemyStats(accountId) {
+  return apiFetch(`${API_BASE}/v1/players/${accountId}/enemy-stats`);
+}
+
+export async function getPlayerMateStats(accountId) {
+  return apiFetch(`${API_BASE}/v1/players/${accountId}/mate-stats`);
+}
+
+export async function getPlayerMMRHistoryByHero(accountId, heroId) {
+  return apiFetch(`${API_BASE}/v1/players/${accountId}/mmr-history/${heroId}`);
+}
+
+// ── Info & System ──
+
+export async function getApiInfo() {
+  return apiFetch(`${API_BASE}/v1/info`);
+}
+
+export async function getApiHealth() {
+  return apiFetch(`${API_BASE}/v1/info/health`);
+}
+
+export async function getPatchBigDays() {
+  return apiFetch(`${API_BASE}/v1/patches/big-days`);
+}
+
+// ── Commands ──
+
+export async function resolveCommand(text) {
+  return apiFetch(`${API_BASE}/v1/commands/resolve?command=${encodeURIComponent(text)}`);
+}
+
+export async function getAvailableVariables() {
+  return apiFetch(`${API_BASE}/v1/commands/variables/available`);
+}
+
+export async function resolveVariable(text) {
+  return apiFetch(`${API_BASE}/v1/commands/variables/resolve?text=${encodeURIComponent(text)}`);
+}
+
+export async function getWidgetVersions() {
+  return apiFetch(`${API_BASE}/v1/commands/widgets/versions`);
 }

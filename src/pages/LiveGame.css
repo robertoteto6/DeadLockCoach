@@ -1,0 +1,1113 @@
+/* Live Game Page Styles */
+
+.live-game-page {
+  padding: 24px;
+  max-width: 1600px;
+  margin: 0 auto;
+}
+
+/* Header */
+.live-game-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.header-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.header-title h1 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.pulse-icon {
+  color: var(--accent-green);
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.7; transform: scale(1.1); }
+}
+
+/* Steam ID Section */
+.steam-id-section {
+  display: flex;
+  align-items: center;
+}
+
+.steam-id-form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.input-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  padding: 8px 12px;
+  color: var(--text-secondary);
+}
+
+.steam-id-input {
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  width: 200px;
+}
+
+.steam-id-input::placeholder {
+  color: var(--text-muted);
+}
+
+.btn-save {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  background: var(--accent-green);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-save:hover {
+  background: var(--accent-green-hover, #45a049);
+}
+
+.steam-id-display {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-secondary);
+}
+
+.steam-id-text {
+  font-family: monospace;
+  font-size: 0.9rem;
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+
+.btn-edit,
+.btn-refresh {
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.btn-edit {
+  background: transparent;
+  border: 1px solid var(--border-default);
+  color: var(--text-secondary);
+}
+
+.btn-edit:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.btn-refresh {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
+}
+
+.btn-refresh:hover:not(:disabled) {
+  background: var(--bg-secondary);
+}
+
+.btn-refresh:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Status Cards */
+.status-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 24px;
+  border-radius: 12px;
+  margin-bottom: 24px;
+}
+
+.status-card svg {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+}
+
+.status-card h3 {
+  margin: 0 0 4px 0;
+  font-size: 1.1rem;
+}
+
+.status-card p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+.status-card.idle {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  color: var(--text-secondary);
+}
+
+.status-card.searching {
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.1), rgba(59, 130, 246, 0.05));
+  border: 1px solid rgba(59, 130, 246, 0.3);
+  color: var(--accent-blue, #3b82f6);
+}
+
+.status-card.error {
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.1), rgba(239, 68, 68, 0.05));
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: var(--accent-red, #ef4444);
+}
+
+.spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid rgba(59, 130, 246, 0.3);
+  border-top-color: var(--accent-blue, #3b82f6);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Live Game Content */
+.live-game-content {
+  animation: fadeIn 0.3s ease-out;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Match Header */
+.match-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.match-timer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: monospace;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--accent-green);
+}
+
+.timer-text {
+  min-width: 80px;
+}
+
+.phase-badge {
+  font-size: 0.75rem;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.phase-badge[data-phase="early"] {
+  background: rgba(34, 197, 94, 0.2);
+  color: var(--accent-green);
+}
+
+.phase-badge[data-phase="mid"] {
+  background: rgba(234, 179, 8, 0.2);
+  color: var(--accent-amber, #eab308);
+}
+
+.phase-badge[data-phase="late"] {
+  background: rgba(239, 68, 68, 0.2);
+  color: var(--accent-red);
+}
+
+.match-id {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-family: monospace;
+}
+
+.last-updated {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+/* Game Layout */
+.game-layout {
+  display: grid;
+  grid-template-columns: 280px 1fr 320px;
+  gap: 24px;
+}
+
+@media (max-width: 1200px) {
+  .game-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Sections */
+.hero-section,
+.teams-section,
+.recommendations-section {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.hero-section h2,
+.teams-section h2,
+.recommendations-section h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0 0 16px 0;
+  color: var(--text-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* Hero Card */
+.hero-card-large {
+  text-align: center;
+  padding: 16px;
+  background: var(--bg-secondary);
+  border-radius: 12px;
+}
+
+.hero-image-large {
+  width: 100%;
+  max-width: 200px;
+  height: auto;
+  border-radius: 12px;
+  margin-bottom: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.hero-info h3 {
+  margin: 0 0 8px 0;
+  font-size: 1.25rem;
+}
+
+.role-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.role-badge.carries {
+  background: rgba(239, 68, 68, 0.2);
+  color: #ef4444;
+}
+
+.role-badge.tanks {
+  background: rgba(34, 197, 94, 0.2);
+  color: #22c55e;
+}
+
+.role-badge.supports {
+  background: rgba(59, 130, 246, 0.2);
+  color: #3b82f6;
+}
+
+.role-badge.assassins {
+  background: rgba(168, 85, 247, 0.2);
+  color: #a855f7;
+}
+
+/* Teams Grid */
+.teams-grid {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.team-column {
+  padding: 16px;
+  border-radius: 8px;
+  background: var(--bg-secondary);
+}
+
+.team-column.player-team {
+  border: 1px solid var(--accent-green);
+  box-shadow: 0 0 0 1px var(--accent-green);
+}
+
+.team-column.enemy-team {
+  border: 1px solid var(--accent-red);
+}
+
+.team-name {
+  text-align: center;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin: 0 0 12px 0;
+  padding-bottom: 8px;
+  border-bottom: 2px solid;
+}
+
+.team-name.amber {
+  color: #f59e0b;
+  border-color: #f59e0b;
+}
+
+.team-name.sapphire {
+  color: #3b82f6;
+  border-color: #3b82f6;
+}
+
+.vs-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  padding: 8px;
+}
+
+.team-players {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.team-player {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  background: var(--bg-elevated);
+  border-radius: 6px;
+}
+
+.team-player-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.player-hero-name {
+  font-size: 0.85rem;
+  font-weight: 500;
+  flex: 1;
+}
+
+.you-badge {
+  font-size: 0.65rem;
+  padding: 2px 6px;
+  background: var(--accent-green);
+  color: white;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+/* Recommendations */
+.items-recommendations {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.item-recommendation {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: var(--bg-secondary);
+  border-radius: 8px;
+  transition: all 0.2s;
+}
+
+.item-recommendation:hover {
+  background: var(--bg-hover, rgba(255, 255, 255, 0.05));
+}
+
+.item-image-wrapper {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+}
+
+.item-image {
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.win-rate-badge {
+  position: absolute;
+  bottom: -4px;
+  right: -4px;
+  font-size: 0.6rem;
+  padding: 2px 4px;
+  background: var(--accent-green);
+  color: white;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+.item-details {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+}
+
+.item-name {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.item-reason {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+/* Phase Tips */
+.phase-tips {
+  padding: 16px;
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.1), rgba(59, 130, 246, 0.05));
+  border: 1px solid rgba(59, 130, 246, 0.3);
+  border-radius: 8px;
+}
+
+.phase-tips h4 {
+  margin: 0 0 12px 0;
+  font-size: 0.9rem;
+  color: var(--accent-blue, #3b82f6);
+}
+
+.phase-tips ul {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.phase-tips li {
+  margin-bottom: 6px;
+}
+
+.phase-tips li:last-child {
+  margin-bottom: 0;
+}
+
+/* No Recommendations */
+.no-recommendations {
+  text-align: center;
+  padding: 24px;
+  color: var(--text-muted);
+}
+
+.no-recommendations p {
+  margin: 0 0 8px 0;
+  font-size: 0.9rem;
+}
+
+/* Empty State */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 64px 24px;
+  color: var(--text-secondary);
+}
+
+.empty-icon {
+  width: 64px;
+  height: 64px;
+  margin-bottom: 16px;
+  color: var(--text-muted);
+}
+
+.empty-state h2 {
+  margin: 0 0 8px 0;
+  color: var(--text-primary);
+}
+
+.empty-state p {
+  margin: 0 0 24px 0;
+  max-width: 400px;
+}
+
+.btn-primary {
+  padding: 12px 24px;
+  background: var(--accent-green);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-primary:hover {
+  background: var(--accent-green-hover, #45a049);
+  transform: translateY(-1px);
+}
+
+/* Role Tags */
+.role-tag {
+  font-size: 0.6rem;
+  padding: 2px 6px;
+  border-radius: 4px;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.role-tag.carries {
+  background: rgba(239, 68, 68, 0.2);
+  color: #ef4444;
+}
+
+.role-tag.tanks {
+  background: rgba(34, 197, 94, 0.2);
+  color: #22c55e;
+}
+
+.role-tag.supports {
+  background: rgba(59, 130, 246, 0.2);
+  color: #3b82f6;
+}
+
+.role-tag.assassins {
+  background: rgba(168, 85, 247, 0.2);
+  color: #a855f7;
+}
+
+.role-tag.unknown {
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+}
+
+/* Team Analysis */
+.team-analysis {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border-default);
+}
+
+.team-analysis h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin: 0 0 12px 0;
+  color: var(--text-primary);
+}
+
+.team-insights {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.insight-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+
+.insight-badge.danger {
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: #ef4444;
+}
+
+.insight-badge.warning {
+  background: rgba(234, 179, 8, 0.1);
+  border: 1px solid rgba(234, 179, 8, 0.3);
+  color: #eab308;
+}
+
+.insight-badge.info {
+  background: rgba(59, 130, 246, 0.1);
+  border: 1px solid rgba(59, 130, 246, 0.3);
+  color: #3b82f6;
+}
+
+.insight-badge svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+/* Counter Analysis */
+.counter-analysis {
+  margin-bottom: 24px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border-default);
+}
+
+.counter-analysis h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0 0 16px 0;
+  color: var(--text-primary);
+}
+
+.counter-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.counter-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--bg-secondary);
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+
+.counter-hero {
+  font-weight: 500;
+  flex: 1;
+  color: var(--text-primary);
+}
+
+.counter-winrate {
+  font-family: monospace;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.counter-winrate.danger {
+  background: rgba(239, 68, 68, 0.2);
+  color: #ef4444;
+}
+
+.counter-winrate.advantage {
+  background: rgba(34, 197, 94, 0.2);
+  color: #22c55e;
+}
+
+.counter-winrate.neutral {
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+}
+
+.counter-badge {
+  font-size: 0.75rem;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+}
+
+.phase-counters {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.phase-tip {
+  font-size: 0.8rem;
+  padding: 8px 12px;
+  border-radius: 6px;
+}
+
+.phase-tip.danger {
+  background: rgba(239, 68, 68, 0.1);
+  border-left: 3px solid #ef4444;
+  color: #ef4444;
+}
+
+.phase-tip.advantage {
+  background: rgba(34, 197, 94, 0.1);
+  border-left: 3px solid #22c55e;
+  color: #22c55e;
+}
+
+/* Ability Order Section */
+.ability-order-section {
+  margin-bottom: 24px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border-default);
+}
+
+.ability-order-section h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0 0 16px 0;
+  color: var(--text-primary);
+}
+
+.ability-order-card {
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.1), rgba(59, 130, 246, 0.05));
+  border: 1px solid rgba(59, 130, 246, 0.3);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.ability-sequence {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.ability-slot {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--text-primary);
+}
+
+.ability-stats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+
+.ability-winrate {
+  color: var(--accent-green);
+  font-weight: 600;
+}
+
+.ability-matches {
+  color: var(--text-muted);
+}
+
+/* Enhanced Item Recommendations */
+.item-recommendation.phase-match {
+  background: linear-gradient(135deg, rgba(234, 179, 8, 0.1), rgba(234, 179, 8, 0.05));
+  border: 1px solid rgba(234, 179, 8, 0.3);
+}
+
+.phase-tag {
+  font-size: 0.7rem;
+  padding: 2px 6px;
+  background: rgba(234, 179, 8, 0.2);
+  color: #eab308;
+  border-radius: 4px;
+  margin-top: 4px;
+}
+
+/* Game Phase Progress Bar */
+.phase-progress {
+  display: flex;
+  gap: 4px;
+  margin: 16px 0;
+  padding: 0 20px;
+}
+
+.phase-bar {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--bg-secondary);
+}
+
+.phase-bar.active {
+  background: var(--accent-green);
+}
+
+/* Enhanced glow effects for teams */
+.team-column.player-team {
+  border: 1px solid var(--accent-green);
+  box-shadow: 0 0 20px rgba(34, 197, 94, 0.1), inset 0 0 20px rgba(34, 197, 94, 0.05);
+}
+
+.team-column.enemy-team {
+  border: 1px solid var(--accent-red);
+  box-shadow: 0 0 20px rgba(239, 68, 68, 0.1), inset 0 0 20px rgba(239, 68, 68, 0.05);
+}
+
+/* Responsive */
+@media (max-width: 1200px) {
+  .game-layout {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .hero-section,
+  .teams-section,
+  .recommendations-section {
+    max-width: 800px;
+    margin: 0 auto;
+    width: 100%;
+  }
+}
+
+@media (max-width: 768px) {
+  .live-game-page {
+    padding: 16px;
+  }
+
+  .live-game-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .header-title h1 {
+    font-size: 1.25rem;
+  }
+
+  .steam-id-form {
+    flex-direction: column;
+  }
+
+  .steam-id-display {
+    flex-wrap: wrap;
+  }
+
+  .teams-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .vs-divider {
+    padding: 8px 0;
+  }
+
+  .match-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .last-updated {
+    margin-left: 0;
+  }
+
+  .team-analysis {
+    margin-top: 16px;
+    padding-top: 16px;
+  }
+
+  .counter-analysis,
+  .ability-order-section {
+    margin-bottom: 20px;
+    padding-bottom: 16px;
+  }
+
+  .ability-sequence {
+    justify-content: center;
+  }
+}
+
+/* Audio Toggle Button */
+.btn-audio {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 8px 12px;
+  cursor: pointer;
+  font-size: 1.2rem;
+  transition: all 0.2s;
+  margin-left: 8px;
+}
+
+.btn-audio:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.btn-audio.disabled {
+  opacity: 0.5;
+}
+
+/* Overlay Toggle Button */
+.btn-overlay-toggle {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+  border: none;
+  border-radius: 50px;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 15px rgba(99, 102, 241, 0.4);
+  transition: all 0.3s ease;
+  z-index: 100;
+}
+
+.btn-overlay-toggle:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(99, 102, 241, 0.5);
+}
+
+/* Recent Matches Section */
+.btn-toggle-recent {
+  margin: 20px auto;
+  display: block;
+  padding: 10px 20px;
+  background: rgba(99, 102, 241, 0.1);
+  border: 1px solid var(--accent-primary);
+  border-radius: 8px;
+  color: var(--accent-primary);
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-toggle-recent:hover {
+  background: rgba(99, 102, 241, 0.2);
+}
+
+.recent-matches {
+  margin: 20px auto;
+  max-width: 600px;
+  padding: 20px;
+  background: var(--card-bg);
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+}
+
+.recent-matches h3 {
+  margin: 0 0 16px 0;
+  font-size: 1.1rem;
+  color: var(--text-primary);
+}
+
+.recent-matches-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.recent-match-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
+.recent-match-id {
+  font-family: monospace;
+  color: var(--text-muted);
+}
+
+.recent-match-hero {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.recent-match-time {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.no-recent {
+  color: var(--text-muted);
+  text-align: center;
+  padding: 20px;
+}
+
+/* Game Ended State */
+.status-card.game-ended {
+  background: linear-gradient(135deg, rgba(34, 197, 94, 0.1), rgba(34, 197, 94, 0.05));
+  border: 1px solid rgba(34, 197, 94, 0.3);
+  border-left: 4px solid #22c55e;
+}
+
+.status-card.game-ended svg {
+  color: #22c55e;
+}
+
+/* Animation for status cards */
+.status-card {
+  animation: fadeInUp 0.4s ease-out;
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

@@ -10,15 +10,25 @@ import Tour from '../components/common/Tour';
 import { useNavigate } from 'react-router-dom';
 import { useState, useMemo, useEffect } from 'react';
 import { getHeroRole } from '../utils/coachingEngine';
+import { getHeroImageUrl } from '../api/deadlockApi';
 import './Dashboard.css';
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const { hasNewPatch, latestPatch, dismissPatch } = useMetaNotifications();
+  const { hasNewPatch, latestPatch, dismissPatch, metaChanges, dismissMetaChanges } = useMetaNotifications();
   const { data: heroes, loading: heroesLoading, error: heroesError, refetch: refetchHeroes } = useApi(() => getHeroes());
   const { data: heroStats, loading: statsLoading, error: statsError, refetch: refetchStats } = useApi(() => getHeroStats());
   const { data: patches, error: patchesError, refetch: refetchPatches } = useApi(() => getPatches());
   const [tourActive, setTourActive] = useState(false);
+  const [tourStep, setTourStep] = useState(0);
+  const [tourExercise, setTourExercise] = useState(null);
+  const [tourCompleted, setTourCompleted] = useState(localStorage.getItem('tourCompleted') === 'true');
+  const [tourMode, setTourMode] = useState(localStorage.getItem('tourMode') || 'full'); // 'full' or 'simple'
+  const [customizeMode, setCustomizeMode] = useState(false);
+  const [widgetOrder, setWidgetOrder] = useState(() => {
+    const saved = localStorage.getItem('dashboardWidgetOrder');
+    return saved ? JSON.parse(saved) : ['tierList', 'tips', 'patches'];
+  });
 
   // Sync tour state with window.tourState from Sidebar
   useEffect(() => {
@@ -51,18 +61,6 @@ export default function Dashboard() {
 
   const tips = getGeneralTips();
 
-  const handleTourComplete = () => {
-    if (window.tourState) {
-      window.tourState.setTourActive(false);
-    }
-  };
-
-  const handleTourSkip = () => {
-    if (window.tourState) {
-      window.tourState.setTourActive(false);
-    }
-  };
-
   const [tierListExpanded, setTierListExpanded] = useState(false);
   const [tierListFilter, setTierListFilter] = useState('all');
 
@@ -76,31 +74,135 @@ export default function Dashboard() {
 
   const tourSteps = [
     {
+      id: 'search',
       title: '🔍 Búsqueda Global',
-      content: 'Presiona ⌘K (o Ctrl+K) para buscar héroes, ítems y páginas rápidamente desde cualquier lugar de la aplicación. Al hacer hover verás estadísticas del héroe.',
-      position: { top: '80px', right: '20px' }
+      content: 'Presiona ⌘K (o Ctrl+K) para buscar héroes, ítems y páginas rápidamente. Ejercicio: Presiona ⌘K ahora y busca "Haze".',
+      position: { top: '80px', right: '20px' },
+      exercise: 'search',
+      exerciseTarget: 'Haze'
     },
     {
+      id: 'shortcuts',
       title: '⌨️ Atajos de Teclado',
-      content: 'Usa atajos rápidos: Presiona G luego H para ir a Héroes, G luego D para Dashboard, G luego I para Ítems. Presiona ? para ver todos los atajos.',
-      position: { top: '80px', left: '20px' }
+      content: 'Usa atajos rápidos: G+H para Héroes, G+D para Dashboard, G+I para Ítems. Ejercicio: Presiona ? para ver todos los atajos.',
+      position: { top: '80px', left: '20px' },
+      exercise: 'shortcuts',
+      exerciseTarget: '?'
     },
     {
+      id: 'favorites',
       title: '⭐ Favoritos',
-      content: 'Marca tus héroes favoritos con la estrella para acceder rápidamente a ellos desde la sidebar. Verás una animación al añadirlos.',
-      position: { top: '300px', left: '20px' }
+      content: 'Marca tus héroes favoritos con la estrella. Ejercicio: Haz clic en un héroe de la tier list y añádelo a favoritos.',
+      position: { top: '300px', left: '20px' },
+      exercise: 'favorite',
+      exerciseTarget: 'tier-list'
     },
     {
+      id: 'filters',
       title: '💾 Guardar Vistas',
-      content: 'En la página de Héroes, usa el botón "💾 Guardar Vista" para guardar tus filtros favoritos y accederlos rápidamente.',
-      position: { top: '200px', left: '50%' }
+      content: 'Guarda filtros como presets. Ejercicio: Navega a Héroes, aplica un filtro y guárdalo como preset.',
+      position: { top: '200px', left: '50%' },
+      exercise: 'navigate',
+      exerciseTarget: '/heroes'
     },
     {
+      id: 'theme',
       title: '🎨 Tema y Accesibilidad',
-      content: 'Cambia entre modo claro/oscuro y activa el modo daltónico desde los botones en la parte inferior de la sidebar. También puedes ajustar el tamaño de fuente.',
-      position: { bottom: '100px', left: '20px' }
+      content: 'Cambia tema y accesibilidad desde la sidebar. Ejercicio: Cambia el tema de la aplicación.',
+      position: { bottom: '100px', left: '20px' },
+      exercise: 'theme',
+      exerciseTarget: 'toggle'
     }
   ];
+
+  const startTour = useCallback(() => {
+    setTourActive(true);
+    setTourStep(0);
+    setTourExercise(null);
+    window.tourState = { tourActive: true, tourStep: 0, tourExercise: null };
+  }, []);
+
+  const startSimpleTour = useCallback(() => {
+    setTourMode('simple');
+    setTourActive(true);
+    setTourStep(0);
+    setTourExercise(null);
+    window.tourState = { tourActive: true, tourStep: 0, tourExercise: null, tourMode: 'simple' };
+    localStorage.setItem('tourMode', 'simple');
+  }, []);
+
+  const nextTourStep = useCallback(() => {
+    if (tourExercise) {
+      const correct = tourExercise === 'filter' || tourExercise === 'sort' || tourExercise === 'toggle';
+      if (correct) {
+        setTourExercise(null);
+        setTourStep(tourStep + 1);
+        window.tourState = { ...window.tourState, tourStep: tourStep + 1, tourExercise: null };
+      } else {
+        alert('Inténtalo de nuevo');
+      }
+    } else {
+      if (tourMode === 'simple' && tourStep >= 2) {
+        // Simple tour only has 3 steps
+        completeTour();
+        return;
+      }
+      if (tourStep < tourSteps.length - 1) {
+        setTourStep(tourStep + 1);
+        window.tourState = { ...window.tourState, tourStep: tourStep + 1 };
+      } else {
+        completeTour();
+      }
+    }
+  }, [tourStep, tourExercise, tourSteps.length, tourMode]);
+
+  const completeTour = useCallback(() => {
+    setTourActive(false);
+    setTourStep(0);
+    setTourExercise(null);
+    setTourCompleted(true);
+    localStorage.setItem('tourCompleted', 'true');
+    window.tourState = { tourActive: false, tourStep: 0, tourExercise: null };
+  }, []);
+
+  const skipTour = useCallback(() => {
+    setTourActive(false);
+    setTourStep(0);
+    setTourExercise(null);
+    setTourCompleted(true);
+    localStorage.setItem('tourCompleted', 'true');
+    window.tourState = { tourActive: false, tourStep: 0, tourExercise: null };
+  }, []);
+
+  const startTourExercise = (step) => {
+    if (step.exercise === 'search') {
+      setTourExercise({ [step.id]: false });
+      // Trigger search modal via window event
+      window.dispatchEvent(new KeyboardEvent('keydown', { metaKey: true, key: 'k' }));
+    } else if (step.exercise === 'navigate') {
+      navigate(step.exerciseTarget);
+    } else if (step.exercise === 'shortcuts') {
+      setTourExercise({ [step.id]: false });
+      window.dispatchEvent(new KeyboardEvent('keydown', { ctrlKey: true, key: '?' }));
+    }
+  };
+
+  // Dashboard customization functions
+  const moveWidget = useCallback((fromIndex, toIndex) => {
+    setWidgetOrder(prev => {
+      const newOrder = [...prev];
+      const [removed] = newOrder.splice(fromIndex, 1);
+      newOrder.splice(toIndex, 0, removed);
+      localStorage.setItem('dashboardWidgetOrder', JSON.stringify(newOrder));
+      return newOrder;
+    });
+  }, []);
+
+  const resetWidgetOrder = useCallback(() => {
+    const defaultOrder = ['tierList', 'tips', 'patches'];
+    setWidgetOrder(defaultOrder);
+    localStorage.setItem('dashboardWidgetOrder', JSON.stringify(defaultOrder));
+  }, []);
 
   if (loading) return <PageLoader />;
   if (error) return (
@@ -122,12 +224,65 @@ export default function Dashboard() {
           </button>
         </div>
       )}
+      {metaChanges.length > 0 && (
+        <div className="meta-changes-notification glass-card">
+          <span className="patch-notification-icon">📊</span>
+          <div className="patch-notification-content">
+            <strong>Cambios significativos en el meta:</strong>
+            <div className="meta-changes-list">
+              {metaChanges.slice(0, 3).map((change, i) => {
+                const hero = heroMap[change.heroId];
+                return (
+                  <span key={i} className="meta-change-item">
+                    {hero?.name || `Hero #${change.heroId}`}{' '}
+                    <span className={change.type === 'buff' ? 'positive' : 'negative'}>
+                      {change.diff > 0 ? '+' : ''}{change.diff.toFixed(1)}%
+                    </span>
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+          <button className="btn btn-ghost btn-sm" onClick={dismissMetaChanges}>
+            ✕
+          </button>
+        </div>
+      )}
       <Breadcrumb items={[{ label: 'Dashboard' }]} />
       <div className="page-header">
-        <h1>⚡ Dashboard</h1>
-        <p>Tu centro de mando para dominar Deadlock. Datos actualizados del meta actual.</p>
-        <DataFreshness timestamp={getCacheTimestamp('https://api.deadlock-api.com/v1/analytics/hero-stats')} />
+        <div>
+          <h1>📊 Dashboard</h1>
+          <p>Resumen general del meta y estadísticas de Deadlock</p>
+        </div>
+        <div className="page-header-actions">
+          {!tourCompleted && (
+            <div className="tour-buttons">
+              <button className="btn btn-primary btn-sm" onClick={startTour}>
+                🎯 Tour Completo
+              </button>
+              <button className="btn btn-ghost btn-sm" onClick={startSimpleTour}>
+                ⚡ Tour Rápido
+              </button>
+            </div>
+          )}
+          <button
+            className={`btn btn-ghost btn-sm ${customizeMode ? 'active' : ''}`}
+            onClick={() => setCustomizeMode(!customizeMode)}
+            title={customizeMode ? 'Salir de modo personalización' : 'Personalizar dashboard'}
+          >
+            {customizeMode ? '✓ Guardar' : '⚙️ Personalizar'}
+          </button>
+        </div>
       </div>
+
+      {customizeMode && (
+        <div className="dashboard-customization-bar glass-card">
+          <span>Modo de personalización: Arrastra las secciones para reordenarlas</span>
+          <button className="btn btn-ghost btn-sm" onClick={resetWidgetOrder}>
+            🔄 Restablecer orden
+          </button>
+        </div>
+      )}
 
       {/* Quick Stats Row */}
       <div className="grid-stats stagger-children" style={{ marginBottom: 'var(--space-xl)' }}>
@@ -150,121 +305,136 @@ export default function Dashboard() {
 
       {/* Main Grid */}
       <div className="dashboard-grid">
-        {/* Tier List */}
-        <div className="glass-card dashboard-tier-list">
-          <div className="section-title">
-            <h2>🏆 Tier List del Meta</h2>
-            <button 
-              className="btn btn-ghost btn-sm" 
-              onClick={() => setTierListExpanded(!tierListExpanded)}
-              aria-label={tierListExpanded ? 'Colapsar tier list' : 'Expandir tier list'}
-              title={tierListExpanded ? 'Mostrar menos héroes' : 'Mostrar más héroes'}
-            >
-              {tierListExpanded ? '◀' : '▶'}
-            </button>
-          </div>
-          <div className="tier-list-filters">
-            <button 
-              className={`tab ${tierListFilter === 'all' ? 'active' : ''}`}
-              onClick={() => setTierListFilter('all')}
-            >
-              Todos
-            </button>
-            <button 
-              className={`tab ${tierListFilter === 'carries' ? 'active' : ''}`}
-              onClick={() => setTierListFilter('carries')}
-            >
-              ⚔️ Carry
-            </button>
-            <button 
-              className={`tab ${tierListFilter === 'tanks' ? 'active' : ''}`}
-              onClick={() => setTierListFilter('tanks')}
-            >
-              🛡️ Tank
-            </button>
-            <button 
-              className={`tab ${tierListFilter === 'supports' ? 'active' : ''}`}
-              onClick={() => setTierListFilter('supports')}
-            >
-              💚 Support
-            </button>
-          </div>
-          <div className="tier-list-content">
-            {filteredTierList.slice(0, tierListExpanded ? 50 : 15).map((entry, i) => (
-              <div
-                key={entry.hero_id}
-                className="tier-row"
-                onClick={() => navigate(`/heroes/${entry.hero_id}`)}
+        {widgetOrder.map((widgetId, index) => {
+          if (widgetId === 'tierList') {
+            return (
+              <div 
+                key="tierList" 
+                className={`glass-card dashboard-tier-list ${customizeMode ? 'dashboard-widget-draggable' : ''}`}
+                draggable={customizeMode}
+                onDragStart={(e) => customizeMode && e.dataTransfer.setData('widgetIndex', index)}
+                onDragOver={(e) => customizeMode && e.preventDefault()}
+                onDrop={(e) => customizeMode && moveWidget(parseInt(e.dataTransfer.getData('widgetIndex')), index)}
               >
-                <span className="tier-rank">#{i + 1}</span>
-                <div className="tier-badge" style={{ background: entry.tier.color, color: '#0a0a0f' }}>
-                  {entry.tier.tier}
+                {customizeMode && <div className="widget-drag-handle">⋮⋮</div>}
+                <div className="section-title">
+                  <h2>🏆 Tier List del Meta</h2>
+                  <button 
+                    className="btn btn-ghost btn-sm" 
+                    onClick={() => setTierListExpanded(!tierListExpanded)}
+                    aria-label={tierListExpanded ? 'Colapsar tier list' : 'Expandir tier list'}
+                    title={tierListExpanded ? 'Mostrar menos héroes' : 'Mostrar más héroes'}
+                  >
+                    {tierListExpanded ? '◀' : '▶'}
+                  </button>
                 </div>
-                <span className="tier-hero-name">{entry.hero.name}</span>
-                <span className={`tier-winrate ${entry.winRate >= 50 ? 'positive' : 'negative'}`}>
-                  {entry.winRate.toFixed(1)}%
-                </span>
-                <span className="tier-matches">{entry.matches.toLocaleString()}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Coaching Tips */}
-        <div className="glass-card dashboard-tips">
-          <div className="section-title">
-            <h2>💡 Tips de Coaching</h2>
-          </div>
-          <div className="tips-list">
-            {tips.map((tip, i) => (
-              <div key={i} className="tip-card">
-                <span className="tip-icon">{tip.icon}</span>
-                <div className="tip-content">
-                  <h5>{tip.title}</h5>
-                  <p>{tip.text}</p>
+                <div className="tier-list-filters">
+                  <button 
+                    className={`tab ${tierListFilter === 'all' ? 'active' : ''}`}
+                    onClick={() => setTierListFilter('all')}
+                  >
+                    Todos
+                  </button>
+                  <button 
+                    className={`tab ${tierListFilter === 'carries' ? 'active' : ''}`}
+                    onClick={() => setTierListFilter('carries')}
+                  >
+                    ⚔️ Carry
+                  </button>
+                  <button 
+                    className={`tab ${tierListFilter === 'tanks' ? 'active' : ''}`}
+                    onClick={() => setTierListFilter('tanks')}
+                  >
+                    🛡️ Tank
+                  </button>
+                  <button 
+                    className={`tab ${tierListFilter === 'supports' ? 'active' : ''}`}
+                    onClick={() => setTierListFilter('supports')}
+                  >
+                    💚 Support
+                  </button>
+                </div>
+                <div className="tier-list-content">
+                  {filteredTierList.slice(0, tierListExpanded ? 50 : 15).map((entry, i) => (
+                    <div
+                      key={entry.hero_id}
+                      className="tier-row"
+                      onClick={() => navigate(`/heroes/${entry.hero_id}`)}
+                    >
+                      <span className="tier-rank">#{i + 1}</span>
+                      <div className="tier-badge" style={{ background: entry.tier.color, color: '#0a0a0f' }}>
+                        {entry.tier.tier}
+                      </div>
+                      <span className="tier-hero-name">{entry.hero.name}</span>
+                      <span className={`tier-winrate ${entry.winRate >= 50 ? 'positive' : 'negative'}`}>
+                        {entry.winRate.toFixed(1)}%
+                      </span>
+                      <span className="tier-matches">{entry.matches.toLocaleString()}</span>
+                    </div>
+                  ))}
                 </div>
               </div>
-            ))}
-          </div>
-        </div>
+            );
+          } else if (widgetId === 'tips') {
+            return (
+              <div 
+                key="tips" 
+                className={`glass-card dashboard-tips ${customizeMode ? 'dashboard-widget-draggable' : ''}`}
+                draggable={customizeMode}
+                onDragStart={(e) => customizeMode && e.dataTransfer.setData('widgetIndex', index)}
+                onDragOver={(e) => customizeMode && e.preventDefault()}
+                onDrop={(e) => customizeMode && moveWidget(parseInt(e.dataTransfer.getData('widgetIndex')), index)}
+              >
+                {customizeMode && <div className="widget-drag-handle">⋮⋮</div>}
+                <div className="section-title">
+                  <h2>💡 Tips de Coaching</h2>
+                </div>
+                <div className="tips-list">
+                  {tips.map((tip, i) => (
+                    <div key={i} className="tip-card">
+                      <span className="tip-icon">{tip.icon}</span>
+                      <div className="tip-content">
+                        <h5>{tip.title}</h5>
+                        <p>{tip.text}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          } else if (widgetId === 'patches') {
+            return (
+              <div 
+                key="patches" 
+                className={`glass-card dashboard-patches ${customizeMode ? 'dashboard-widget-draggable' : ''}`}
+                draggable={customizeMode}
+                onDragStart={(e) => customizeMode && e.dataTransfer.setData('widgetIndex', index)}
+                onDragOver={(e) => customizeMode && e.preventDefault()}
+                onDrop={(e) => customizeMode && moveWidget(parseInt(e.dataTransfer.getData('widgetIndex')), index)}
+              >
+                {customizeMode && <div className="widget-drag-handle">⋮⋮</div>}
+                <div className="section-title">
+                  <h2>📰 Últimos Parches</h2>
+                </div>
+                <div className="patches-list">
+                  {patches && patches.length > 0 ? patches.slice(0, 5).map((patch, i) => (
+                    <div key={i} className="patch-item">
+                      <span className="patch-date">{new Date(patch.created_at * 1000).toLocaleDateString('es-ES')}</span>
+                      <span className="patch-title">{patch.title}</span>
+                    </div>
+                  )) : <p style={{ color: 'var(--text-muted)' }}>No hay parches disponibles</p>}
+                </div>
+              </div>
+            );
+          }
+          return null;
+        })}
       </div>
-
-      {/* Recent Patches */}
-      {patches && patches.length > 0 && (
-        <div className="glass-card" style={{ marginTop: 'var(--space-xl)' }}>
-          <div className="section-title">
-            <h2>📰 Últimos Parches</h2>
-          </div>
-          <div className="patches-list">
-            {patches.slice(0, 5).map((patch, i) => (
-              <a
-                key={i}
-                href={patch.url || patch.link}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="patch-item"
-              >
-                <div className="patch-info">
-                  <h4>{patch.title}</h4>
-                  {patch.pub_date && (
-                    <span className="patch-date">
-                      {new Date(patch.pub_date).toLocaleDateString('es-ES', {
-                        year: 'numeric', month: 'short', day: 'numeric'
-                      })}
-                    </span>
-                  )}
-                </div>
-                <span className="patch-arrow">→</span>
-              </a>
-            ))}
-          </div>
-        </div>
-      )}
       <Tour 
         steps={tourSteps} 
         isActive={tourActive}
-        onComplete={handleTourComplete}
-        onSkip={handleTourSkip}
+        onComplete={completeTour}
+        onSkip={skipTour}
       />
     </div>
   );

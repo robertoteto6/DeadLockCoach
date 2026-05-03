@@ -12,7 +12,7 @@ import './Compare.css';
 
 export default function Compare() {
   const navigate = useNavigate();
-  const { success } = useToast();
+  const { success, error: showError } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const { data: heroes, loading: heroesLoading, error: heroesError, refetch: refetchHeroes } = useApi(() => getHeroes());
   const { data: heroStats, loading: statsLoading, error: statsError, refetch: refetchStats } = useApi(() => getHeroStats());
@@ -87,6 +87,59 @@ export default function Compare() {
     }).catch(() => {
       success('Enlace de comparación copiado al portapapeles');
     });
+  };
+
+  const exportComparisonAsImage = async () => {
+    try {
+      const tableElement = document.querySelector('.compare-table-container');
+      if (!tableElement) {
+        showError('No se encontró la tabla de comparación');
+        return;
+      }
+
+      // Use html2canvas if available, otherwise try basic canvas approach
+      if (typeof html2canvas !== 'undefined') {
+        const canvas = await html2canvas(tableElement, {
+          backgroundColor: '#1a1a2e',
+          scale: 2
+        });
+        const link = document.createElement('a');
+        link.download = `deadlock-comparison-${Date.now()}.png`;
+        link.href = canvas.toDataURL();
+        link.click();
+        success('Comparación exportada como imagen');
+      } else {
+        // Fallback: try to use browser's print to PDF
+        const printWindow = window.open('', '', 'width=800,height=600');
+        const content = tableElement.innerHTML;
+        printWindow.document.write(`
+          <html>
+            <head>
+              <title>Comparación de Héroes - DeadlockCoach</title>
+              <style>
+                body { font-family: Arial, sans-serif; background: #1a1a2e; color: white; padding: 20px; }
+                .compare-table { width: 100%; border-collapse: collapse; }
+                .compare-row { display: flex; border-bottom: 1px solid #333; }
+                .compare-cell { flex: 1; padding: 10px; }
+                .compare-header { font-weight: bold; background: #2a2a4e; }
+                .compare-best { color: #4ade80; font-weight: bold; }
+                .compare-worst { color: #f87171; font-weight: bold; }
+              </style>
+            </head>
+            <body>
+              <h2>Comparación de Héroes - DeadlockCoach</h2>
+              ${content}
+            </body>
+          </html>
+        `);
+        printWindow.document.close();
+        printWindow.print();
+        success('Ventana de impresión abierta. Guarda como PDF.');
+      }
+    } catch (err) {
+      showError('Error al exportar la comparación');
+      console.error(err);
+    }
   };
 
   const getBestValue = (values, higherIsBetter = true) => {
@@ -204,9 +257,14 @@ export default function Compare() {
         <div className="glass-card compare-table-container">
           <div className="compare-table-header">
             <h3>Comparación de Estadísticas</h3>
-            <button className="btn btn-ghost btn-sm" onClick={shareComparison}>
-              📋 Compartir
-            </button>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button className="btn btn-ghost btn-sm" onClick={exportComparisonAsImage}>
+                📷 Exportar Imagen
+              </button>
+              <button className="btn btn-ghost btn-sm" onClick={shareComparison}>
+                📋 Compartir
+              </button>
+            </div>
           </div>
           <div className="compare-table">
             <div className="compare-row compare-header">

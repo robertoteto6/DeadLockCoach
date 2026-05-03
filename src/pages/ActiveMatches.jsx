@@ -1,0 +1,260 @@
+import { useState } from 'react';
+import { useApi } from '../hooks/useApi';
+import { 
+  getActiveMatches, 
+  getHeroes, 
+  getHeroImageUrl,
+  getMatchLiveUrl 
+} from '../api/deadlockApi';
+import { PageLoader } from '../components/common/LoadingSkeleton';
+import ErrorMessage from '../components/common/ErrorMessage';
+import Breadcrumb from '../components/common/Breadcrumb';
+import { useToast } from '../components/common/Toast';
+import './ActiveMatches.css';
+
+export default function ActiveMatches() {
+  const { success } = useToast();
+  const [expandedMatch, setExpandedMatch] = useState(null);
+  
+  const { data: matches, loading: matchesLoading, error: matchesError, refetch: refetchMatches } = useApi(
+    () => getActiveMatches()
+  );
+  
+  const { data: heroes, loading: heroesLoading } = useApi(() => getHeroes());
+
+  const loading = matchesLoading || heroesLoading;
+
+  // Build hero map
+  const heroMap = {};
+  if (heroes) {
+    Object.values(heroes).forEach(h => { heroMap[h.id] = h; });
+  }
+
+  const handleWatchMatch = async (matchId) => {
+    try {
+      const liveUrl = await getMatchLiveUrl(matchId);
+      if (liveUrl?.url) {
+        window.open(liveUrl.url, '_blank');
+      } else {
+        success('URL de espectador no disponible para esta partida');
+      }
+    } catch (err) {
+      success('No se pudo obtener el enlace de espectador');
+    }
+  };
+
+  const toggleExpand = (matchId) => {
+    setExpandedMatch(expandedMatch === matchId ? null : matchId);
+  };
+
+  const formatDuration = (seconds) => {
+    if (!seconds && seconds !== 0) return '—';
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  };
+
+  const getGamePhase = (durationSeconds) => {
+    if (!durationSeconds) return 'early';
+    if (durationSeconds < 300) return 'early';
+    if (durationSeconds < 900) return 'mid';
+    return 'late';
+  };
+
+  const getPhaseLabel = (phase) => ({
+    early: '🌅 Early Game',
+    mid: '☀️ Mid Game', 
+    late: '🌙 Late Game'
+  }[phase]);
+
+  const getPhaseClass = (phase) => `phase-${phase}`;
+
+  if (loading) return <PageLoader />;
+
+  return (
+    <div className="page-content animate-in">
+      <Breadcrumb items={[{ label: 'Partidas Activas' }]} />
+      
+      <div className="page-header">
+        <h1>🔴 Partidas en Vivo</h1>
+        <p>Observa las partidas que se están jugando ahora mismo en Deadlock.</p>
+      </div>
+
+      {matchesError && (
+        <ErrorMessage error={matchesError} onRetry={refetchMatches} />
+      )}
+
+      {/* Stats Summary */}
+      {matches && matches.length > 0 && (
+        <div className="glass-card matches-summary">
+          <div className="summary-grid">
+            <div className="summary-stat">
+              <span className="summary-value">{matches.length}</span>
+              <span className="summary-label">Partidas Activas</span>
+            </div>
+            <div className="summary-stat">
+              <span className="summary-value">
+                {matches.filter(m => getGamePhase(m.duration_seconds) === 'early').length}
+              </span>
+              <span className="summary-label">Early Game</span>
+            </div>
+            <div className="summary-stat">
+              <span className="summary-value">
+                {matches.filter(m => getGamePhase(m.duration_seconds) === 'mid').length}
+              </span>
+              <span className="summary-label">Mid Game</span>
+            </div>
+            <div className="summary-stat">
+              <span className="summary-value">
+                {matches.filter(m => getGamePhase(m.duration_seconds) === 'late').length}
+              </span>
+              <span className="summary-label">Late Game</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Matches List */}
+      <div className="matches-list">
+        {matches && matches.length > 0 ? (
+          matches.map((match) => {
+            const phase = getGamePhase(match.duration_seconds);
+            const isExpanded = expandedMatch === match.match_id;
+            
+            return (
+              <div 
+                key={match.match_id} 
+                className={`glass-card match-card ${getPhaseClass(phase)}`}
+              >
+                {/* Match Header */}
+                <div className="match-header-row" onClick={() => toggleExpand(match.match_id)}>
+                  <div className="match-info">
+                    <span className="live-indicator">
+                      <span className="pulse"></span>
+                      EN VIVO
+                    </span>
+                    <span className="match-id">Partida #{match.match_id}</span>
+                    <span className={`phase-badge ${getPhaseClass(phase)}`}>
+                      {getPhaseLabel(phase)}
+                    </span>
+                  </div>
+                  
+                  <div className="match-timer">
+                    <span className="timer-icon">⏱️</span>
+                    <span className="timer-value">{formatDuration(match.duration_seconds)}</span>
+                  </div>
+                  
+                  <button className="expand-btn">
+                    {isExpanded ? '▼' : '▶'}
+                  </button>
+                </div>
+
+                {/* Quick Team Preview */}
+                <div className="match-teams-preview">
+                  <div className="team-preview amber">
+                    {match.players?.filter(p => p.team === 2).slice(0, 3).map((player, i) => (
+                      <img 
+                        key={i}
+                        src={getHeroImageUrl(player.hero_id)} 
+                        alt={heroMap[player.hero_id]?.name || 'Hero'}
+                        className="hero-thumb"
+                        title={heroMap[player.hero_id]?.name}
+                        onError={(e) => { e.target.style.display = 'none'; }}
+                      />
+                    ))}
+                    <span className="team-name">Ámbar</span>
+                  </div>
+                  
+                  <div className="vs-divider">VS</div>
+                  
+                  <div className="team-preview sapphire">
+                    <span className="team-name">Zafiro</span>
+                    {match.players?.filter(p => p.team === 3).slice(0, 3).map((player, i) => (
+                      <img 
+                        key={i}
+                        src={getHeroImageUrl(player.hero_id)} 
+                        alt={heroMap[player.hero_id]?.name || 'Hero'}
+                        className="hero-thumb"
+                        title={heroMap[player.hero_id]?.name}
+                        onError={(e) => { e.target.style.display = 'none'; }}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                {/* Expanded Match Details */}
+                {isExpanded && (
+                  <div className="match-details-expanded">
+                    <div className="teams-detailed">
+                      {/* Amber Team */}
+                      <div className="team-detail amber">
+                        <h4>🔶 Equipo Ámbar</h4>
+                        <div className="players-list">
+                          {match.players?.filter(p => p.team === 2).map((player, i) => (
+                            <div key={i} className="player-row">
+                              <img 
+                                src={getHeroImageUrl(player.hero_id)} 
+                                alt={heroMap[player.hero_id]?.name}
+                                className="player-hero-img"
+                                onError={(e) => { e.target.style.display = 'none'; }}
+                              />
+                              <span className="player-hero-name">
+                                {heroMap[player.hero_id]?.name || `Hero #${player.hero_id}`}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Sapphire Team */}
+                      <div className="team-detail sapphire">
+                        <h4>🔷 Equipo Zafiro</h4>
+                        <div className="players-list">
+                          {match.players?.filter(p => p.team === 3).map((player, i) => (
+                            <div key={i} className="player-row">
+                              <img 
+                                src={getHeroImageUrl(player.hero_id)} 
+                                alt={heroMap[player.hero_id]?.name}
+                                className="player-hero-img"
+                                onError={(e) => { e.target.style.display = 'none'; }}
+                              />
+                              <span className="player-hero-name">
+                                {heroMap[player.hero_id]?.name || `Hero #${player.hero_id}`}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="match-actions">
+                      <button 
+                        className="btn btn-primary"
+                        onClick={() => handleWatchMatch(match.match_id)}
+                      >
+                        👁️ Ver Partida
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })
+        ) : (
+          <div className="empty-state">
+            <span className="empty-icon">🔴</span>
+            <p>No hay partidas activas en este momento</p>
+            <span className="empty-hint">Las partidas aparecerán cuando haya juegos en curso</span>
+          </div>
+        )}
+      </div>
+
+      {/* Auto-refresh hint */}
+      {matches && matches.length > 0 && (
+        <div className="refresh-hint">
+          <span>🔄 Los datos se actualizan automáticamente cada 30 segundos</span>
+        </div>
+      )}
+    </div>
+  );
+}

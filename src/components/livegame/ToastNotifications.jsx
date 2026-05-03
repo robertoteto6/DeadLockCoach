@@ -1,0 +1,56 @@
+import { useEffect } from 'react';
+import { CheckCircleIcon, AlertCircleIcon, InfoIcon, XIcon } from '../common/Icon';
+import './ToastNotifications.css';
+
+export default function ToastNotifications({ notifications, onDismiss }) {
+  if (!notifications || notifications.length === 0) return null;
+
+  return (
+    <div className="toast-notifications">
+      {notifications.map((notification) => (
+        <ToastNotification 
+          key={notification.id} 
+          notification={notification} 
+          onDismiss={onDismiss}
+        />
+      ))}
+    </div>
+  );
+}
+
+function ToastNotification({ notification, onDismiss }) {
+  const { id, type, title, message } = notification;
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      onDismiss(id);
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [id, onDismiss]);
+
+  const icons = {
+    success: <CheckCircleIcon size={20} />,
+    error: <AlertCircleIcon size={20} />,
+    warning: <AlertTriangleIcon size={20} />,
+    info: <InfoIcon size={20} />,
+  };
+
+  return (
+    <div className={`toast-notification ${type}`}>
+      <div className="toast-icon">{icons[type] || icons.info}</div>
+      <div className="toast-content">
+        {title && <span className="toast-title">{title}</span>}
+        {message && <span className="toast-message">{message}</span>}
+      </div>
+      <button 
+        className="toast-close"
+        onClick={() => onDismiss(id)}
+        aria-label="Cerrar notificación"
+      >
+        <XIcon size={16} />
+      </button>
+      <div className="toast-progress" />
+    </div>
+  );
+}
+

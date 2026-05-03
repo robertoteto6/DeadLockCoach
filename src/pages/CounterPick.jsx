@@ -1,23 +1,59 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useApi } from '../hooks/useApi';
 import { useNavigate } from 'react-router-dom';
-import { getHeroes, getHeroCounterStats } from '../api/deadlockApi';
+import { getHeroes, getHeroCounterStats, getHeroImageUrl } from '../api/deadlockApi';
 import { analyzeWinRate } from '../utils/coachingEngine';
 import { WinRateIndicator } from '../components/common/StatBar';
 import { PageLoader } from '../components/common/LoadingSkeleton';
 import ErrorMessage from '../components/common/ErrorMessage';
 import Breadcrumb from '../components/common/Breadcrumb';
-import { getHeroImageUrl } from '../api/deadlockApi';
+import { useToast } from '../components/common/Toast';
 import './CounterPick.css';
 
 export default function CounterPick() {
   const navigate = useNavigate();
+  const { success } = useToast();
   const { data: heroes, loading: heroesLoading, error: heroesError, refetch: refetchHeroes } = useApi(() => getHeroes());
   const { data: counters, loading: countersLoading, error: countersError, refetch: refetchCounters } = useApi(
     () => getHeroCounterStats({ same_lane_filter: false, min_matches: 50 })
   );
   const [selectedEnemies, setSelectedEnemies] = useState([]);
   const [search, setSearch] = useState('');
+  const [history, setHistory] = useState(() => {
+    try {
+      const saved = localStorage.getItem('counterPickHistory');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [showHistory, setShowHistory] = useState(false);
+
+  // Save history to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem('counterPickHistory', JSON.stringify(history));
+    } catch (e) {
+      console.error('Failed to save counter-pick history:', e);
+    }
+  }, [history]);
+
+  // Save current selection to history
+  const saveToHistory = useCallback(() => {
+    if (selectedEnemies.length === 0) return;
+    const entry = {
+      id: Date.now(),
+      enemies: selectedEnemies.map(id => ({ id, name: heroMap[id]?.name || `Hero #${id}` })),
+      savedAt: new Date().toISOString(),
+      recommendations: recommendations.slice(0, 5).map(r => ({
+        heroId: r.heroId,
+        name: r.hero.name,
+        avgWinRate: r.avgWinRate
+      }))
+    };
+    setHistory(prev => [entry, ...prev].slice(0, 20)); // Keep last 20 entries
+    success('Composición guardada en historial');
+  }, [selectedEnemies, heroMap, recommendations, success]);
 
   const heroMap = useMemo(() => {
     if (!heroes) return {};
@@ -70,6 +106,16 @@ export default function CounterPick() {
     });
   };
 
+  const loadFromHistory = useCallback((entry) => {
+    setSelectedEnemies(entry.enemies.map(e => e.id));
+    setShowHistory(false);
+    success('Composición cargada del historial');
+  }, [success]);
+
+  const deleteFromHistory = useCallback((entryId) => {
+    setHistory(prev => prev.filter(h => h.id !== entryId));
+  }, []);
+
   const filteredHeroes = useMemo(() => {
     if (!search) return heroList;
     const q = search.toLowerCase();
@@ -111,11 +157,80 @@ export default function CounterPick() {
           )}
         </div>
         {selectedEnemies.length > 0 && (
-          <button className="btn btn-ghost btn-sm" onClick={() => setSelectedEnemies([])}>
-            Limpiar selección
+          <>
+            <button className="btn btn-ghost btn-sm" onClick={() => setSelectedEnemies([])}>
+              Limpiar selección
+            </button>
+            <button className="btn btn-primary btn-sm" onClick={saveToHistory}>
+              💾 Guardar en historial
+            </button>
+          </>
+        )}
+        {history.length > 0 && (
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={() => setShowHistory(!showHistory)}
+            aria-label={showHistory ? 'Ocultar historial' : 'Mostrar historial'}
+          >
+            📜 Historial ({history.length})
           </button>
         )}
       </div>
+
+      {/* History Panel */}
+      {showHistory && history.length > 0 && (
+        <div className="glass-card cp-history-panel">
+          <h3>📜 Historial de Composiciones</h3>
+          <div className="cp-history-list">
+            {history.map((entry, i) => (
+              <div key={entry.id} className="cp-history-entry">
+                <div className="cp-history-header">
+                  <span className="cp-history-date">
+                    {new Date(entry.savedAt).toLocaleDateString('es-ES', {
+                      day: '2-digit',
+                      month: 'short',
+                      hour: '2-digit',
+                      minute: '2-digit'
+                    })}
+                  </span>
+                  <button
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => deleteFromHistory(entry.id)}
+                    aria-label="Eliminar del historial"
+                  >
+                    🗑️
+                  </button>
+                </div>
+                <div className="cp-history-enemies">
+                  {entry.enemies.map(e => (
+                    <img
+                      key={e.id}
+                      src={getHeroImageUrl(e.id)}
+                      alt={e.name}
+                      title={e.name}
+                      className="cp-history-hero-img"
+                    />
+                  ))}
+                </div>
+                <div className="cp-history-recommendations">
+                  <span className="cp-history-rec-label">Top counters:</span>
+                  {entry.recommendations.slice(0, 3).map((rec, j) => (
+                    <span key={j} className="cp-history-rec">
+                      {rec.name} ({rec.avgWinRate.toFixed(1)}%)
+                    </span>
+                  ))}
+                </div>
+                <button
+                  className="btn btn-secondary btn-sm cp-history-load"
+                  onClick={() => loadFromHistory(entry)}
+                >
+                  Cargar composición
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="cp-grid">
         {/* Hero Picker */}

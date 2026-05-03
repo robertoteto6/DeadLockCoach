@@ -26,11 +26,16 @@ async function retryWithBackoff(fn, maxRetries = 3, delay = 1000, onProgress) {
  * Custom hook for API data fetching with loading/error states, retry logic, and progress indicators.
  * @param {Function} fetchFn - Async function that returns data
  * @param {Array} deps - Dependency array for re-fetching
- * @param {string} loadingContext - Context message for loading state
+ * @param {Object|string} optionsOrLoadingContext - Options object or loading context message
  */
-export function useApi(fetchFn, deps = [], loadingContext = 'Cargando datos...') {
+export function useApi(fetchFn, deps = [], optionsOrLoadingContext = 'Cargando datos...') {
+  // Normalize arguments: if third arg is a string it's loadingContext, if object it's options
+  const options = typeof optionsOrLoadingContext === 'object' ? optionsOrLoadingContext : {};
+  const loadingContext = typeof optionsOrLoadingContext === 'string' ? optionsOrLoadingContext : (options.loadingContext || 'Cargando datos...');
+  const enabled = options.enabled !== false; // default true
+
   const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState(null);
   const [retryCount, setRetryCount] = useState(0);
   const [loadingStage, setLoadingStage] = useState(loadingContext);
@@ -65,6 +70,11 @@ export function useApi(fetchFn, deps = [], loadingContext = 'Cargando datos...')
   }, [loadingContext]);
 
   useEffect(() => {
+    if (!enabled) {
+      setLoading(false);
+      return;
+    }
+
     let cancelled = false;
     (async () => {
       setLoading(true);
@@ -98,7 +108,7 @@ export function useApi(fetchFn, deps = [], loadingContext = 'Cargando datos...')
     })();
     return () => { cancelled = true; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
+  }, [...deps, enabled]);
 
   return { data, loading, error, refetch, retryCount, loadingStage, loadingProgress };
 }

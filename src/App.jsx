@@ -1,9 +1,11 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, HashRouter, Routes, Route } from 'react-router-dom';
 import { lazy, Suspense } from 'react';
 import Layout from './components/layout/Layout';
 import ErrorBoundary from './components/common/ErrorBoundary';
 import { ToastProvider } from './components/common/Toast';
 import { PageLoader } from './components/common/LoadingSkeleton';
+
+const Router = typeof window !== 'undefined' && window.isElectron ? HashRouter : BrowserRouter;
 
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Heroes = lazy(() => import('./pages/Heroes'));
@@ -14,13 +16,15 @@ const CounterPick = lazy(() => import('./pages/CounterPick'));
 const Profile = lazy(() => import('./pages/Profile'));
 const Leaderboard = lazy(() => import('./pages/Leaderboard'));
 const Compare = lazy(() => import('./pages/Compare'));
+const LiveGame = lazy(() => import('./pages/LiveGame'));
+const ActiveMatches = lazy(() => import('./pages/ActiveMatches'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
 function App() {
   return (
     <ErrorBoundary>
       <ToastProvider>
-        <BrowserRouter>
+        <Router>
           <Routes>
             <Route element={<Layout />}>
               <Route path="/" element={<Suspense fallback={<PageLoader />}><Dashboard /></Suspense>} />
@@ -32,10 +36,12 @@ function App() {
               <Route path="/leaderboard" element={<Suspense fallback={<PageLoader />}><Leaderboard /></Suspense>} />
               <Route path="/profile" element={<Suspense fallback={<PageLoader />}><Profile /></Suspense>} />
               <Route path="/compare" element={<Suspense fallback={<PageLoader />}><Compare /></Suspense>} />
+              <Route path="/live-game" element={<Suspense fallback={<PageLoader />}><LiveGame /></Suspense>} />
+              <Route path="/active-matches" element={<Suspense fallback={<PageLoader />}><ActiveMatches /></Suspense>} />
               <Route path="*" element={<Suspense fallback={<PageLoader />}><NotFound /></Suspense>} />
             </Route>
           </Routes>
-        </BrowserRouter>
+        </Router>
       </ToastProvider>
     </ErrorBoundary>
   );

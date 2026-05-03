@@ -190,3 +190,82 @@
   justify-content: center;
   border-radius: var(--radius-sm);
 }
+
+/* History Panel */
+.cp-history-panel {
+  margin-bottom: var(--space-xl);
+}
+
+.cp-history-panel h3 {
+  margin-bottom: var(--space-md);
+}
+
+.cp-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.cp-history-entry {
+  padding: var(--space-md);
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  transition: all var(--transition-fast);
+}
+
+.cp-history-entry:hover {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: var(--border-muted);
+}
+
+.cp-history-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--space-sm);
+}
+
+.cp-history-date {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  font-family: var(--font-display);
+}
+
+.cp-history-enemies {
+  display: flex;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-sm);
+}
+
+.cp-history-hero-img {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  border: 1px solid var(--border-subtle);
+}
+
+.cp-history-recommendations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-sm);
+  font-size: 0.82rem;
+}
+
+.cp-history-rec-label {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.cp-history-rec {
+  color: var(--accent-green);
+  font-weight: 600;
+}
+
+.cp-history-load {
+  width: 100%;
+}

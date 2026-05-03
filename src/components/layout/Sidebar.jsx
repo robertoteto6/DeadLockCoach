@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { HomeIcon, SwordIcon, ShoppingIcon, ClipboardIcon, TargetIcon, TrophyIcon, UserIcon, LightningIcon } from '../common/Icon';
+import { HomeIcon, SwordIcon, ShoppingIcon, ClipboardIcon, TargetIcon, TrophyIcon, UserIcon, LightningIcon, ActivityIcon, RadioIcon } from '../common/Icon';
 import { useApi } from '../../hooks/useApi';
 import { useTheme } from '../../hooks/useTheme';
 import { useColorblind } from '../../hooks/useColorblind';
@@ -18,6 +18,8 @@ import './Sidebar.css';
 
 const navItems = [
   { path: '/', icon: <HomeIcon />, label: 'Dashboard', keywords: 'inicio home principal' },
+  { path: '/live-game', icon: <ActivityIcon />, label: 'Juego en Directo', keywords: 'live directo partida activa en vivo' },
+  { path: '/active-matches', icon: <RadioIcon />, label: 'Partidas Activas', keywords: 'partidas en vivo espectador active matches' },
   { path: '/heroes', icon: <SwordIcon />, label: 'Héroes', keywords: 'heroes personajes campeones' },
   { path: '/items', icon: <ShoppingIcon />, label: 'Ítems', keywords: 'items objetos equipo' },
   { path: '/builds', icon: <ClipboardIcon />, label: 'Builds', keywords: 'builds configuraciones' },
@@ -32,6 +34,7 @@ export default function Sidebar() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const debouncedSearchQuery = useDebounce(searchQuery, 300);
+  const [searchFilterType, setSearchFilterType] = useState('all');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [fontSize, setFontSize] = useState(localStorage.getItem('fontSize') || 'normal');
   const [highContrast, setHighContrast] = useState(localStorage.getItem('highContrast') === 'true');
@@ -48,6 +51,13 @@ export default function Sidebar() {
   const { history: searchHistory, addToHistory, clearHistory, removeFromHistory } = useSearchHistory();
   const { theme, toggleTheme } = useTheme();
   const { colorblindMode, setColorblind } = useColorblind();
+  const { favorites, setCategory, getCategory, getAllCategories, getFavoritesByCategory } = useFavorites();
+  const [heroCategoryFilter, setHeroCategoryFilter] = useState('all');
+  const [itemCategoryFilter, setItemCategoryFilter] = useState('all');
+  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
+  const [categoryModalType, setCategoryModalType] = useState(null);
+  const [categoryModalId, setCategoryModalId] = useState(null);
+  const [newCategoryName, setNewCategoryName] = useState('');
   const navigate = useNavigate();
   const location = useLocation();
   const searchModalRef = useFocusTrap(searchOpen);
@@ -58,6 +68,32 @@ export default function Sidebar() {
 
   const heroList = heroes ? Object.values(heroes).filter(h => h.name).sort((a, b) => a.name.localeCompare(b.name)) : [];
   const itemList = items ? Object.values(items).filter(i => i.name).sort((a, b) => a.name.localeCompare(b.name)) : [];
+  
+  const heroCategories = getAllCategories('heroes');
+  const itemCategories = getAllCategories('items');
+
+  const handleOpenCategoryModal = (type, id) => {
+    setCategoryModalType(type);
+    setCategoryModalId(id);
+    setNewCategoryName(getCategory(type, id) || '');
+    setCategoryModalOpen(true);
+  };
+
+  const handleSaveCategory = () => {
+    if (categoryModalType && categoryModalId) {
+      setCategory(categoryModalType, categoryModalId, newCategoryName);
+      setCategoryModalOpen(false);
+      setNewCategoryName('');
+    }
+  };
+
+  const filteredRecentHeroes = heroCategoryFilter === 'all' 
+    ? recentHeroes 
+    : recentHeroes.filter(h => getCategory('heroes', h.id) === heroCategoryFilter);
+
+  const filteredRecentItems = itemCategoryFilter === 'all'
+    ? recentItems
+    : recentItems.filter(i => getCategory('items', i.id) === itemCategoryFilter);
   
   const statsMap = useMemo(() => {
     const map = {};
@@ -72,46 +108,80 @@ export default function Sidebar() {
     const q = debouncedSearchQuery.toLowerCase().trim();
     const results = [];
 
-    const pageResults = fuzzySearch(q, navItems, (item) => `${item.label} ${item.keywords}`);
-    pageResults.forEach(item => {
-      results.push({ type: 'page', item, priority: item._matchScore > 0.9 ? 1 : 2, _matchScore: item._matchScore });
-    });
+    // Apply type filter
+    if (searchFilterType === 'all' || searchFilterType === 'page') {
+      const pageResults = fuzzySearch(q, navItems, (item) => `${item.label} ${item.keywords}`);
+      pageResults.forEach(item => {
+        results.push({ type: 'page', item, priority: item._matchScore > 0.9 ? 1 : 2, _matchScore: item._matchScore });
+      });
+    }
 
-    const heroResults = fuzzySearch(q, heroList, (hero) => hero.name);
-    heroResults.forEach(hero => {
-      results.push({ type: 'hero', hero, priority: hero._matchScore > 0.9 ? 1 : 3, _matchScore: hero._matchScore });
-    });
+    if (searchFilterType === 'all' || searchFilterType === 'hero') {
+      const heroResults = fuzzySearch(q, heroList, (hero) => hero.name);
+      heroResults.forEach(hero => {
+        results.push({ type: 'hero', hero, priority: hero._matchScore > 0.9 ? 1 : 3, _matchScore: hero._matchScore });
+      });
+    }
 
-    const itemResults = fuzzySearch(q, itemList, (item) => item.name);
-    itemResults.forEach(item => {
-      results.push({ type: 'item', item, priority: item._matchScore > 0.9 ? 2 : 4, _matchScore: item._matchScore });
-    });
+    if (searchFilterType === 'all' || searchFilterType === 'item') {
+      const itemResults = fuzzySearch(q, itemList, (item) => item.name);
+      itemResults.forEach(item => {
+        results.push({ type: 'item', item, priority: item._matchScore > 0.9 ? 2 : 4, _matchScore: item._matchScore });
+      });
+    }
 
     return results.sort((a, b) => {
       if (a.priority !== b.priority) return a.priority - b.priority;
       return (b._matchScore || 0) - (a._matchScore || 0);
     }).slice(0, 12);
-  }, [debouncedSearchQuery, heroList, itemList]);
+  }, [debouncedSearchQuery, heroList, itemList, searchFilterType]);
 
   const searchSuggestions = useMemo(() => {
     if (!debouncedSearchQuery.trim() || debouncedSearchQuery.length < 2) return [];
     const q = debouncedSearchQuery.toLowerCase().trim();
-    const suggestions = new Set();
+    const suggestions = [];
 
-    heroList.forEach(hero => {
-      if (hero.name.toLowerCase().startsWith(q) && suggestions.size < 5) {
-        suggestions.add(hero.name);
+    // Priority 1: Search history matches
+    searchHistory.forEach(h => {
+      if (h.query.toLowerCase().startsWith(q) && !suggestions.includes(h.query)) {
+        suggestions.push({ text: h.query, type: 'history', icon: '🕐' });
       }
     });
 
+    // Priority 2: Recent heroes/items matches
+    recentHeroes.forEach(hero => {
+      if (hero.name.toLowerCase().startsWith(q) && !suggestions.find(s => s.text === hero.name)) {
+        suggestions.push({ text: hero.name, type: 'recent', icon: '⭐', heroId: hero.id });
+      }
+    });
+
+    recentItems.forEach(item => {
+      if (item.name.toLowerCase().startsWith(q) && !suggestions.find(s => s.text === item.name)) {
+        suggestions.push({ text: item.name, type: 'recent', icon: '⭐', itemId: item.id });
+      }
+    });
+
+    // Priority 3: All heroes (sorted by win rate if available)
+    const heroesWithStats = heroList.map(hero => ({
+      ...hero,
+      winRate: statsMap[hero.id] ? (statsMap[hero.id].wins / statsMap[hero.id].matches) * 100 : 0
+    })).sort((a, b) => b.winRate - a.winRate);
+
+    heroesWithStats.forEach(hero => {
+      if (hero.name.toLowerCase().startsWith(q) && !suggestions.find(s => s.text === hero.name) && suggestions.length < 8) {
+        suggestions.push({ text: hero.name, type: 'hero', icon: '⚔️', heroId: hero.id, winRate: hero.winRate });
+      }
+    });
+
+    // Priority 4: All items
     itemList.forEach(item => {
-      if (item.name.toLowerCase().startsWith(q) && suggestions.size < 8) {
-        suggestions.add(item.name);
+      if (item.name.toLowerCase().startsWith(q) && !suggestions.find(s => s.text === item.name) && suggestions.length < 12) {
+        suggestions.push({ text: item.name, type: 'item', icon: '🛒', itemId: item.id });
       }
     });
 
-    return Array.from(suggestions);
-  }, [debouncedSearchQuery, heroList, itemList]);
+    return suggestions.slice(0, 10);
+  }, [debouncedSearchQuery, heroList, itemList, searchHistory, recentHeroes, recentItems, statsMap]);
 
   useEffect(() => {
     setSelectedIndex(-1);
@@ -292,9 +362,41 @@ export default function Sidebar() {
             <input type="text" className="input search-modal-input" placeholder="Buscar héroes, ítems o páginas..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} autoFocus aria-label="Buscar héroes, ítems o páginas" list="search-suggestions" />
             <datalist id="search-suggestions">
               {searchSuggestions.map((suggestion, i) => (
-                <option key={i} value={suggestion} />
+                <option key={i} value={typeof suggestion === 'string' ? suggestion : suggestion.text}>
+                  {typeof suggestion === 'string' ? suggestion : `${suggestion.icon} ${suggestion.text}${suggestion.winRate ? ` (${suggestion.winRate.toFixed(1)}%)` : ''}`}
+                </option>
               ))}
             </datalist>
+            <div className="search-type-filters">
+              <button
+                className={`search-type-filter ${searchFilterType === 'all' ? 'active' : ''}`}
+                onClick={() => setSearchFilterType('all')}
+                aria-label="Mostrar todos los resultados"
+              >
+                Todos
+              </button>
+              <button
+                className={`search-type-filter ${searchFilterType === 'hero' ? 'active' : ''}`}
+                onClick={() => setSearchFilterType('hero')}
+                aria-label="Mostrar solo héroes"
+              >
+                ⚔️ Héroes
+              </button>
+              <button
+                className={`search-type-filter ${searchFilterType === 'item' ? 'active' : ''}`}
+                onClick={() => setSearchFilterType('item')}
+                aria-label="Mostrar solo ítems"
+              >
+                🛒 Ítems
+              </button>
+              <button
+                className={`search-type-filter ${searchFilterType === 'page' ? 'active' : ''}`}
+                onClick={() => setSearchFilterType('page')}
+                aria-label="Mostrar solo páginas"
+              >
+                📄 Páginas
+              </button>
+            </div>
             <div className="search-results">
               {!searchQuery.trim() && (
                 <>
@@ -437,16 +539,51 @@ export default function Sidebar() {
           <div className="sidebar-recent">
             <div className="sidebar-recent-header">
               <span className="sidebar-recent-title">Héroes recientes</span>
+              <button 
+                className="sidebar-category-filter-btn" 
+                onClick={() => setHeroCategoryFilter(heroCategoryFilter === 'all' ? '' : 'all')}
+                title="Filtrar por categoría"
+              >
+                🏷️
+              </button>
             </div>
+            {heroCategoryFilter !== 'all' && (
+              <div className="sidebar-category-filters">
+                <button 
+                  className={`sidebar-category-tab ${heroCategoryFilter === 'all' ? 'active' : ''}`}
+                  onClick={() => setHeroCategoryFilter('all')}
+                >
+                  Todos
+                </button>
+                {heroCategories.map(cat => (
+                  <button 
+                    key={cat}
+                    className={`sidebar-category-tab ${heroCategoryFilter === cat ? 'active' : ''}`}
+                    onClick={() => setHeroCategoryFilter(cat)}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            )}
             <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-              {recentHeroes.length} héroes vistos recientemente
+              {filteredRecentHeroes.length} héroes vistos recientemente
             </div>
           <div className="sidebar-recent-list">
-            {recentHeroes.map(hero => (
-              <NavLink key={`recent-${hero.id}`} to={`/heroes/${hero.id}`} className={({ isActive }) => `sidebar-recent-item ${isActive ? 'active' : ''}`} onClick={closeMobile} title={hero.name}>
-                <img src={getHeroImageUrl(hero.id)} alt={hero.name} className="sidebar-recent-img" />
-                <span className="sidebar-recent-name">{hero.name}</span>
-              </NavLink>
+            {filteredRecentHeroes.map(hero => (
+              <div key={`recent-${hero.id}`} className="sidebar-recent-item-with-category">
+                <NavLink to={`/heroes/${hero.id}`} className={({ isActive }) => `sidebar-recent-item ${isActive ? 'active' : ''}`} onClick={closeMobile} title={hero.name}>
+                  <img src={getHeroImageUrl(hero.id)} alt={hero.name} className="sidebar-recent-img" />
+                  <span className="sidebar-recent-name">{hero.name}</span>
+                </NavLink>
+                <button 
+                  className="sidebar-set-category-btn"
+                  onClick={() => handleOpenCategoryModal('heroes', hero.id)}
+                  title={getCategory('heroes', hero.id) || 'Asignar categoría'}
+                >
+                  {getCategory('heroes', hero.id) || '🏷️'}
+                </button>
+              </div>
             ))}
           </div>
         </div>
@@ -456,13 +593,48 @@ export default function Sidebar() {
         <div className="sidebar-recent">
           <div className="sidebar-recent-header">
             <span className="sidebar-recent-title">Ítems recientes</span>
+            <button 
+              className="sidebar-category-filter-btn" 
+              onClick={() => setItemCategoryFilter(itemCategoryFilter === 'all' ? '' : 'all')}
+              title="Filtrar por categoría"
+            >
+              🏷️
+            </button>
           </div>
+          {itemCategoryFilter !== 'all' && (
+            <div className="sidebar-category-filters">
+              <button 
+                className={`sidebar-category-tab ${itemCategoryFilter === 'all' ? 'active' : ''}`}
+                onClick={() => setItemCategoryFilter('all')}
+              >
+                Todos
+              </button>
+              {itemCategories.map(cat => (
+                <button 
+                  key={cat}
+                  className={`sidebar-category-tab ${itemCategoryFilter === cat ? 'active' : ''}`}
+                  onClick={() => setItemCategoryFilter(cat)}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="sidebar-recent-list">
-            {recentItems.map(item => (
-              <NavLink key={`recent-item-${item.id}`} to={`/items?search=${encodeURIComponent(item.name)}`} className={({ isActive }) => `sidebar-recent-item ${isActive ? 'active' : ''}`} onClick={closeMobile} title={item.name}>
-                <img src={getItemImageUrl(item.id)} alt={item.name} className="sidebar-recent-img" />
-                <span className="sidebar-recent-name">{item.name}</span>
-              </NavLink>
+            {filteredRecentItems.map(item => (
+              <div key={`recent-item-${item.id}`} className="sidebar-recent-item-with-category">
+                <NavLink to={`/items?search=${encodeURIComponent(item.name)}`} className={({ isActive }) => `sidebar-recent-item ${isActive ? 'active' : ''}`} onClick={closeMobile} title={item.name}>
+                  <img src={getItemImageUrl(item.id)} alt={item.name} className="sidebar-recent-img" />
+                  <span className="sidebar-recent-name">{item.name}</span>
+                </NavLink>
+                <button 
+                  className="sidebar-set-category-btn"
+                  onClick={() => handleOpenCategoryModal('items', item.id)}
+                  title={getCategory('items', item.id) || 'Asignar categoría'}
+                >
+                  {getCategory('items', item.id) || '🏷️'}
+                </button>
+              </div>
             ))}
           </div>
         </div>
@@ -558,6 +730,43 @@ export default function Sidebar() {
       )}
 
       <KeyboardShortcuts isOpen={shortcutsOpen} onClose={() => setShortcutsOpen(false)} modalRef={shortcutsRef} />
+
+      {/* Category Modal */}
+      {categoryModalOpen && (
+        <div className="modal-overlay" onClick={() => setCategoryModalOpen(false)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3>🏷️ Asignar Categoría</h3>
+              <button className="modal-close" onClick={() => setCategoryModalOpen(false)}>✕</button>
+            </div>
+            <div className="modal-body">
+              <label>Nombre de la categoría:</label>
+              <input
+                type="text"
+                className="input"
+                placeholder="Ej: Meta, Para probar, Favoritos..."
+                value={newCategoryName}
+                onChange={(e) => setNewCategoryName(e.target.value)}
+                autoFocus
+                list="existing-categories"
+              />
+              <datalist id="existing-categories">
+                {(categoryModalType === 'heroes' ? heroCategories : itemCategories).map(cat => (
+                  <option key={cat} value={cat} />
+                ))}
+              </datalist>
+              <div className="modal-actions">
+                <button className="btn btn-secondary" onClick={() => setCategoryModalOpen(false)}>
+                  Cancelar
+                </button>
+                <button className="btn btn-primary" onClick={handleSaveCategory}>
+                  Guardar
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </aside>
     </>
   );
