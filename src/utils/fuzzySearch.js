@@ -78,20 +78,38 @@ export function fuzzySearch(query, items, getKey = (item) => item.name || item) 
 }
 
 /**
- * Highlight matched parts in text
+ * Escape HTML special characters to prevent XSS
+ */
+function escapeHtml(str) {
+  if (!str) return str;
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
+ * Highlight matched parts in text — returns an array of React-safe fragments
+ * Use with: {highlightMatch(query, text).map((f, i) => f.highlight ? <mark key={i}>{f.text}</mark> : <span key={i}>{f.text}</span>)}
  */
 export function highlightMatch(query, text) {
-  if (!query || !text) return text;
-  
+  if (!query || !text) return [{ text: escapeHtml(text), highlight: false }];
+
   const q = query.toLowerCase();
   const t = text.toLowerCase();
   const index = t.indexOf(q);
-  
-  if (index === -1) return text;
-  
+
+  if (index === -1) return [{ text: escapeHtml(text), highlight: false }];
+
   const before = text.slice(0, index);
   const match = text.slice(index, index + q.length);
   const after = text.slice(index + q.length);
-  
-  return `${before}<mark>${match}</mark>${after}`;
+
+  return [
+    { text: escapeHtml(before), highlight: false },
+    { text: escapeHtml(match), highlight: true },
+    { text: escapeHtml(after), highlight: false },
+  ].filter(f => f.text);
 }

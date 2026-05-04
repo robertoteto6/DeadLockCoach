@@ -101,8 +101,8 @@ export default function LiveGameOverlay({
       {/* Hero Info */}
       {playerHero && (
         <div className="overlay-hero">
-          <img 
-            src={getHeroImageUrl(playerHero.id)} 
+          <img
+            src={getHeroImageUrl(playerHero)}
             alt={playerHero.name}
             className="overlay-hero-image"
             onError={(e) => { e.target.style.display = 'none'; }}
@@ -143,7 +143,7 @@ export default function LiveGameOverlay({
                 title={`${rec.item.name} - ${rec.winRate}% WR`}
               >
                 <img
-                  src={getItemImageUrl(rec.item.id)}
+                  src={getItemImageUrl(rec.item)}
                   alt={rec.item.name}
                   onError={(e) => { e.target.style.display = 'none'; }}
                 />

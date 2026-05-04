@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 
-const STORAGE_KEY = 'deadlock_filter_presets';
+const STORAGE_KEY = 'deadlockcoach_filter_presets';
 
 /**
  * Hook for managing filter presets
@@ -58,7 +58,7 @@ export function useFilterPresets() {
   };
 }
 
-const TAGS_STORAGE_KEY = 'deadlock_custom_tags';
+const TAGS_STORAGE_KEY = 'deadlockcoach_custom_tags';
 
 /**
  * Hook for managing custom tags on heroes/items

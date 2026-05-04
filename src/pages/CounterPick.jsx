@@ -13,9 +13,9 @@ import './CounterPick.css';
 export default function CounterPick() {
   const navigate = useNavigate();
   const { success } = useToast();
-  const { data: heroes, loading: heroesLoading, error: heroesError, refetch: refetchHeroes } = useApi(() => getHeroes());
+  const { data: heroes, loading: heroesLoading, error: heroesError, refetch: refetchHeroes } = useApi((opts) => getHeroes(opts));
   const { data: counters, loading: countersLoading, error: countersError, refetch: refetchCounters } = useApi(
-    () => getHeroCounterStats({ same_lane_filter: false, min_matches: 50 })
+    (opts) => getHeroCounterStats({ same_lane_filter: false, min_matches: 50 }, opts)
   );
   const [selectedEnemies, setSelectedEnemies] = useState([]);
   const [search, setSearch] = useState('');
@@ -37,23 +37,6 @@ export default function CounterPick() {
       console.error('Failed to save counter-pick history:', e);
     }
   }, [history]);
-
-  // Save current selection to history
-  const saveToHistory = useCallback(() => {
-    if (selectedEnemies.length === 0) return;
-    const entry = {
-      id: Date.now(),
-      enemies: selectedEnemies.map(id => ({ id, name: heroMap[id]?.name || `Hero #${id}` })),
-      savedAt: new Date().toISOString(),
-      recommendations: recommendations.slice(0, 5).map(r => ({
-        heroId: r.heroId,
-        name: r.hero.name,
-        avgWinRate: r.avgWinRate
-      }))
-    };
-    setHistory(prev => [entry, ...prev].slice(0, 20)); // Keep last 20 entries
-    success('Composición guardada en historial');
-  }, [selectedEnemies, heroMap, recommendations, success]);
 
   const heroMap = useMemo(() => {
     if (!heroes) return {};
@@ -97,6 +80,23 @@ export default function CounterPick() {
       .sort((a, b) => b.avgWinRate - a.avgWinRate)
       .slice(0, 12);
   }, [counters, selectedEnemies, heroMap]);
+
+  // Save current selection to history
+  const saveToHistory = useCallback(() => {
+    if (selectedEnemies.length === 0) return;
+    const entry = {
+      id: Date.now(),
+      enemies: selectedEnemies.map(id => ({ id, name: heroMap[id]?.name || `Hero #${id}` })),
+      savedAt: new Date().toISOString(),
+      recommendations: recommendations.slice(0, 5).map(r => ({
+        heroId: r.heroId,
+        name: r.hero.name,
+        avgWinRate: r.avgWinRate
+      }))
+    };
+    setHistory(prev => [entry, ...prev].slice(0, 20)); // Keep last 20 entries
+    success('Composición guardada en historial');
+  }, [selectedEnemies, heroMap, recommendations, success]);
 
   const toggleEnemy = (heroId) => {
     setSelectedEnemies(prev => {
@@ -148,7 +148,7 @@ export default function CounterPick() {
               const hero = heroMap[id];
               return (
                 <div key={id} className="cp-selected-hero" onClick={() => toggleEnemy(id)}>
-                  <img src={getHeroImageUrl(id)} alt={hero?.name} />
+                  <img src={getHeroImageUrl(hero)} alt={hero?.name} />
                   <span>{hero?.name || `#${id}`}</span>
                   <button className="cp-remove" aria-label={`Eliminar ${hero?.name || 'héroe'} de la selección`} onClick={(e) => { e.stopPropagation(); toggleEnemy(id); }}>✕</button>
                 </div>
@@ -205,7 +205,7 @@ export default function CounterPick() {
                   {entry.enemies.map(e => (
                     <img
                       key={e.id}
-                      src={getHeroImageUrl(e.id)}
+                      src={getHeroImageUrl(e)}
                       alt={e.name}
                       title={e.name}
                       className="cp-history-hero-img"
@@ -256,7 +256,7 @@ export default function CounterPick() {
                 aria-label={`${selectedEnemies.includes(hero.id) ? 'Deseleccionar' : 'Seleccionar'} ${hero.name}`}
                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleEnemy(hero.id); } }}
               >
-                <img src={getHeroImageUrl(hero.id)} alt={hero.name} />
+                <img src={getHeroImageUrl(hero)} alt={hero.name} />
                 <span>{hero.name}</span>
                 {selectedEnemies.includes(hero.id) && <span className="cp-check" aria-hidden="true">✓</span>}
               </div>
@@ -289,7 +289,7 @@ export default function CounterPick() {
                   return (
                     <div key={rec.heroId} className="cp-result-row" onClick={() => navigate(`/heroes/${rec.heroId}`)} style={{ cursor: 'pointer' }}>
                       <span className="cp-result-rank">#{i + 1}</span>
-                      <img src={getHeroImageUrl(rec.heroId)} alt={rec.hero.name} className="cp-result-img" />
+                      <img src={getHeroImageUrl(rec.hero)} alt={rec.hero.name} className="cp-result-img" />
                       <div className="cp-result-info">
                         <span className="cp-result-name">{rec.hero.name}</span>
                         <span className="cp-result-meta">

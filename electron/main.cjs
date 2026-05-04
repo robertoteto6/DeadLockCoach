@@ -17,7 +17,7 @@ function createWindow() {
       nodeIntegration: false,
       contextIsolation: true,
       preload: path.join(__dirname, 'preload.cjs'),
-      webSecurity: true,
+      webSecurity: !isDev, // Disable in dev to avoid CORS issues
       additionalArguments: [`--app-path=${__dirname}`],
     },
     icon: path.join(__dirname, '../build/icon.png'),
@@ -36,19 +36,27 @@ function createWindow() {
   }
 
   // Set CSP headers for security
+  const cspDev = isDev
+    ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' http://localhost:5173; connect-src 'self' http://localhost:5173 https:; "
+    : "script-src 'self' 'unsafe-inline' 'unsafe-eval'; connect-src 'self' https:; ";
+
   mainWindow.webContents.session.webRequest.onHeadersReceived((details, callback) => {
-    callback({
-      responseHeaders: {
-        ...details.responseHeaders,
-        'Content-Security-Policy': [
-          "default-src 'self'; " +
-          "script-src 'self' 'unsafe-inline' 'unsafe-eval' http://localhost:5173; " +
-          "style-src 'self' 'unsafe-inline'; " +
-          "img-src 'self' data: https:; " +
-          "connect-src 'self' http://localhost:5173 https:;"
-        ]
+    const headers = { ...details.responseHeaders };
+    // Remove any existing CSP headers to avoid conflicts
+    Object.keys(headers).forEach(key => {
+      if (key.toLowerCase() === 'content-security-policy') {
+        delete headers[key];
       }
     });
+    headers['content-security-policy'] = [
+      "default-src 'self'; " +
+      cspDev +
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+      "style-src-elem 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+      "font-src 'self' https://fonts.gstatic.com; " +
+      "img-src 'self' data: https:; "
+    ];
+    callback({ responseHeaders: headers });
   });
 
   // Show window when ready to prevent visual flash
@@ -71,16 +79,25 @@ autoUpdater.on('checking-for-update', () => {
   console.log('Checking for update...');
 });
 
-autoUpdater.on('update-available', () => {
-  console.log('Update available.');
+autoUpdater.on('update-available', (info) => {
+  console.log('Update available.', info);
+  if (mainWindow) {
+    mainWindow.webContents.send('update-available', info);
+  }
 });
 
-autoUpdater.on('update-not-available', () => {
-  console.log('Update not available.');
+autoUpdater.on('update-not-available', (info) => {
+  console.log('Update not available.', info);
+  if (mainWindow) {
+    mainWindow.webContents.send('update-not-available', info);
+  }
 });
 
 autoUpdater.on('error', (err) => {
   console.log('Error in auto-updater. ' + err);
+  if (mainWindow) {
+    mainWindow.webContents.send('update-error', err);
+  }
 });
 
 autoUpdater.on('download-progress', (progressObj) => {
@@ -88,11 +105,16 @@ autoUpdater.on('download-progress', (progressObj) => {
   log_message = log_message + ' - Downloaded ' + progressObj.percent + '%';
   log_message = log_message + ' (' + progressObj.transferred + "/" + progressObj.total + ')';
   console.log(log_message);
+  if (mainWindow) {
+    mainWindow.webContents.send('download-progress', progressObj);
+  }
 });
 
-autoUpdater.on('update-downloaded', () => {
-  console.log('Update downloaded');
-  autoUpdater.quitAndInstall();
+autoUpdater.on('update-downloaded', (info) => {
+  console.log('Update downloaded', info);
+  if (mainWindow) {
+    mainWindow.webContents.send('update-downloaded', info);
+  }
 });
 
 // App event handlers
@@ -119,4 +141,17 @@ ipcMain.handle('open-external', async (event, url) => {
 // Get app version
 ipcMain.handle('get-app-version', () => {
   return app.getVersion();
+});
+
+// Auto-updater IPC handlers
+ipcMain.handle('check-for-updates', async () => {
+  return await autoUpdater.checkForUpdates();
+});
+
+ipcMain.handle('download-update', async () => {
+  return await autoUpdater.downloadUpdate();
+});
+
+ipcMain.handle('install-update', () => {
+  autoUpdater.quitAndInstall();
 });

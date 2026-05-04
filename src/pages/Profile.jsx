@@ -16,7 +16,7 @@ import { useToast } from '../components/common/Toast';
 import './Profile.css';
 
 export default function Profile() {
-  const { data: heroes } = useApi(() => getHeroes());
+  const { data: heroes } = useApi((opts) => getHeroes(opts));
   const { success, info } = useToast();
   const { playerProfiles, addPlayerProfile, removePlayerProfile, isPlayerFavorite } = useFavorites();
   const [searchQuery, setSearchQuery] = useState('');
@@ -142,7 +142,7 @@ export default function Profile() {
   // Sort player hero stats by matches
   const sortedStats = useMemo(() => {
     if (!playerStats) return [];
-    return [...playerStats].sort((a, b) => b.matches - a.matches);
+    return [...playerStats].sort((a, b) => (b.matches_played || 0) - (a.matches_played || 0));
   }, [playerStats]);
 
   // Sort match history
@@ -258,7 +258,7 @@ export default function Profile() {
                       <div className="compare-stat">
                         <span className="compare-stat-label">Win Rate Global</span>
                         <span className="compare-stat-value">
-                          {playerStats ? ((playerStats.reduce((acc, s) => acc + s.wins, 0) / playerStats.reduce((acc, s) => acc + s.matches, 0) * 100).toFixed(1)) : '—'}%
+                          {playerStats ? ((playerStats.reduce((acc, s) => acc + s.wins, 0) / playerStats.reduce((acc, s) => acc + (s.matches_played || 0), 0) * 100).toFixed(1)) : '—'}%
                         </span>
                       </div>
                     </div>
@@ -273,7 +273,7 @@ export default function Profile() {
                       <div className="compare-stat">
                         <span className="compare-stat-label">Win Rate Global</span>
                         <span className="compare-stat-value">
-                          {compareStats ? ((compareStats.reduce((acc, s) => acc + s.wins, 0) / compareStats.reduce((acc, s) => acc + s.matches, 0) * 100).toFixed(1)) : '—'}%
+                          {compareStats ? ((compareStats.reduce((acc, s) => acc + s.wins, 0) / compareStats.reduce((acc, s) => acc + (s.matches_played || 0), 0) * 100).toFixed(1)) : '—'}%
                         </span>
                       </div>
                     </div>
@@ -330,15 +330,16 @@ export default function Profile() {
                   <tbody>
                     {sortedStats.map((stat, i) => {
                       const hero = heroMap[stat.hero_id];
-                      const wr = stat.matches > 0 ? (stat.wins / stat.matches) * 100 : 0;
+                      const matches = stat.matches_played ?? 0;
+                      const wr = matches > 0 ? (stat.wins / matches) * 100 : 0;
                       return (
                         <tr key={i}>
                           <td style={{ fontWeight: 600 }}>{hero?.name || `Hero #${stat.hero_id}`}</td>
-                          <td>{stat.matches}</td>
+                          <td>{matches}</td>
                           <td><WinRateIndicator winRate={wr} size="sm" /></td>
-                          <td>{(stat.total_kills / stat.matches).toFixed(1)}</td>
-                          <td>{(stat.total_deaths / stat.matches).toFixed(1)}</td>
-                          <td>{(stat.total_assists / stat.matches).toFixed(1)}</td>
+                          <td>{matches > 0 ? (stat.kills / matches).toFixed(1) : '—'}</td>
+                          <td>{matches > 0 ? (stat.deaths / matches).toFixed(1) : '—'}</td>
+                          <td>{matches > 0 ? (stat.assists / matches).toFixed(1) : '—'}</td>
                         </tr>
                       );
                     })}
@@ -544,9 +545,9 @@ export default function Profile() {
                   <tbody>
                     {sortedHistory.slice(0, 50).map((match, i) => {
                       const hero = heroMap[match.hero_id];
-                      const isWin = match.player_team === match.winner;
-                      const duration = match.duration_s 
-                        ? `${Math.floor(match.duration_s / 60)}:${String(match.duration_s % 60).padStart(2, '0')}`
+                      const isWin = match.player_team === match.match_result;
+                      const duration = match.match_duration_s 
+                        ? `${Math.floor(match.match_duration_s / 60)}:${String(match.match_duration_s % 60).padStart(2, '0')}`
                         : '—';
                       const date = match.start_time
                         ? new Date(match.start_time * 1000).toLocaleDateString('es-ES')
@@ -560,7 +561,7 @@ export default function Profile() {
                             </span>
                           </td>
                           <td style={{ fontFamily: 'var(--font-display)', fontWeight: 600 }}>
-                            {match.kills ?? '?'}/{match.deaths ?? '?'}/{match.assists ?? '?'}
+                            {match.player_kills ?? '?'}/{match.player_deaths ?? '?'}/{match.player_assists ?? '?'}
                           </td>
                           <td style={{ color: 'var(--text-muted)' }}>{duration}</td>
                           <td style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>{date}</td>
@@ -590,17 +591,18 @@ export default function Profile() {
                   <div className="social-list">
                     {enemyStats.slice(0, 15).map((enemy, i) => {
                       const hero = heroMap[enemy.hero_id];
-                      const wr = enemy.matches > 0 ? (enemy.wins / enemy.matches) * 100 : 0;
+                      const matches = enemy.matches_played || 0;
+                      const wr = matches > 0 ? (enemy.wins / matches) * 100 : 0;
                       return (
                         <div key={i} className="social-row">
-                          <img 
-                            src={getHeroImageUrl(enemy.hero_id)} 
+                          <img
+                            src={getHeroImageUrl(hero)}
                             alt={hero?.name}
                             className="social-hero-img"
                             onError={(e) => { e.target.style.display = 'none'; }}
                           />
                           <span className="social-hero-name">{hero?.name || `Hero #${enemy.hero_id}`}</span>
-                          <span className="social-matches">{enemy.matches} partidas</span>
+                          <span className="social-matches">{matches} partidas</span>
                           <span className={`social-winrate ${wr >= 50 ? 'positive' : 'negative'}`}>
                             {wr.toFixed(1)}% WR
                           </span>
@@ -625,17 +627,18 @@ export default function Profile() {
                   <div className="social-list">
                     {mateStats.slice(0, 15).map((mate, i) => {
                       const hero = heroMap[mate.hero_id];
-                      const wr = mate.matches > 0 ? (mate.wins / mate.matches) * 100 : 0;
+                      const matches = mate.matches_played || 0;
+                      const wr = matches > 0 ? (mate.wins / matches) * 100 : 0;
                       return (
                         <div key={i} className="social-row">
-                          <img 
-                            src={getHeroImageUrl(mate.hero_id)} 
+                          <img
+                            src={getHeroImageUrl(hero)}
                             alt={hero?.name}
                             className="social-hero-img"
                             onError={(e) => { e.target.style.display = 'none'; }}
                           />
                           <span className="social-hero-name">{hero?.name || `Hero #${mate.hero_id}`}</span>
-                          <span className="social-matches">{mate.matches} partidas</span>
+                          <span className="social-matches">{matches} partidas</span>
                           <span className={`social-winrate ${wr >= 50 ? 'positive' : 'negative'}`}>
                             {wr.toFixed(1)}% WR
                           </span>

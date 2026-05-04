@@ -214,7 +214,7 @@ export function useAchievements() {
   // Check for new achievements
   useEffect(() => {
     const newAchievements = [];
-    ACHIEVEMENT_DEFINITIONS.forEach(def => {
+    ACHIEVEMENTS.forEach(def => {
       if (!achievements.includes(def.id) && def.condition(stats)) {
         newAchievements.push(def);
       }

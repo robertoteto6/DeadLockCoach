@@ -17,10 +17,10 @@ export default function ActiveMatches() {
   const [expandedMatch, setExpandedMatch] = useState(null);
   
   const { data: matches, loading: matchesLoading, error: matchesError, refetch: refetchMatches } = useApi(
-    () => getActiveMatches()
+    (opts) => getActiveMatches(opts)
   );
   
-  const { data: heroes, loading: heroesLoading } = useApi(() => getHeroes());
+  const { data: heroes, loading: heroesLoading } = useApi((opts) => getHeroes(opts));
 
   const loading = matchesLoading || heroesLoading;
 
@@ -153,9 +153,9 @@ export default function ActiveMatches() {
                 <div className="match-teams-preview">
                   <div className="team-preview amber">
                     {match.players?.filter(p => p.team === 2).slice(0, 3).map((player, i) => (
-                      <img 
+                      <img
                         key={i}
-                        src={getHeroImageUrl(player.hero_id)} 
+                        src={getHeroImageUrl(heroMap[player.hero_id])}
                         alt={heroMap[player.hero_id]?.name || 'Hero'}
                         className="hero-thumb"
                         title={heroMap[player.hero_id]?.name}
@@ -170,9 +170,9 @@ export default function ActiveMatches() {
                   <div className="team-preview sapphire">
                     <span className="team-name">Zafiro</span>
                     {match.players?.filter(p => p.team === 3).slice(0, 3).map((player, i) => (
-                      <img 
+                      <img
                         key={i}
-                        src={getHeroImageUrl(player.hero_id)} 
+                        src={getHeroImageUrl(heroMap[player.hero_id])}
                         alt={heroMap[player.hero_id]?.name || 'Hero'}
                         className="hero-thumb"
                         title={heroMap[player.hero_id]?.name}
@@ -192,8 +192,8 @@ export default function ActiveMatches() {
                         <div className="players-list">
                           {match.players?.filter(p => p.team === 2).map((player, i) => (
                             <div key={i} className="player-row">
-                              <img 
-                                src={getHeroImageUrl(player.hero_id)} 
+                              <img
+                                src={getHeroImageUrl(heroMap[player.hero_id])}
                                 alt={heroMap[player.hero_id]?.name}
                                 className="player-hero-img"
                                 onError={(e) => { e.target.style.display = 'none'; }}
@@ -212,8 +212,8 @@ export default function ActiveMatches() {
                         <div className="players-list">
                           {match.players?.filter(p => p.team === 3).map((player, i) => (
                             <div key={i} className="player-row">
-                              <img 
-                                src={getHeroImageUrl(player.hero_id)} 
+                              <img
+                                src={getHeroImageUrl(heroMap[player.hero_id])}
                                 alt={heroMap[player.hero_id]?.name}
                                 className="player-hero-img"
                                 onError={(e) => { e.target.style.display = 'none'; }}

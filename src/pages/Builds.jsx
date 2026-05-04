@@ -1,20 +1,78 @@
 import { useState, useMemo, useCallback } from 'react';
 import { useApi } from '../hooks/useApi';
-import { getHeroes, searchBuilds } from '../api/deadlockApi';
+import { getHeroes, searchBuilds, getItems, getHeroImageUrl, getItemImageUrl } from '../api/deadlockApi';
+import { getHeroRole } from '../utils/coachingEngine';
+import ImageWithFallback from '../components/common/ImageWithFallback';
 import { PageLoader } from '../components/common/LoadingSkeleton';
 import ErrorMessage from '../components/common/ErrorMessage';
 import Breadcrumb from '../components/common/Breadcrumb';
 import './Builds.css';
 
+const ROLE_MAP = {
+  carries: { label: 'Carry', badge: 'badge-weapon', color: 'var(--color-weapon)', icon: '⚔️' },
+  tanks: { label: 'Tank', badge: 'badge-vitality', color: 'var(--color-vitality)', icon: '🛡️' },
+  supports: { label: 'Support', badge: 'badge-spirit', color: 'var(--color-spirit)', icon: '💚' },
+};
+
+function BuildIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="48" height="48">
+      <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+    </svg>
+  );
+}
+
+function GridIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="16" height="16">
+      <rect x="3" y="3" width="7" height="7" />
+      <rect x="14" y="3" width="7" height="7" />
+      <rect x="3" y="14" width="7" height="7" />
+      <rect x="14" y="14" width="7" height="7" />
+    </svg>
+  );
+}
+
+function ListIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="16" height="16">
+      <line x1="3" y1="6" x2="21" y2="6" />
+      <line x1="3" y1="12" x2="21" y2="12" />
+      <line x1="3" y1="18" x2="21" y2="18" />
+    </svg>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" width="14" height="14">
+      <polyline points="20 6 9 17 4 12" />
+    </svg>
+  );
+}
+
+function CompareIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="16" height="16">
+      <line x1="18" y1="20" x2="18" y2="10" />
+      <line x1="12" y1="20" x2="12" y2="4" />
+      <line x1="6" y1="20" x2="6" y2="14" />
+    </svg>
+  );
+}
+
 export default function Builds() {
-  const { data: heroes, loading: heroesLoading, error: heroesError, refetch: refetchHeroes } = useApi(() => getHeroes());
+  const { data: heroes, loading: heroesLoading, error: heroesError, refetch: refetchHeroes } = useApi((opts) => getHeroes(opts));
   const [selectedHero, setSelectedHero] = useState('');
   const [sortBy, setSortBy] = useState('weekly_favorites');
   const [compareMode, setCompareMode] = useState(false);
   const [selectedBuilds, setSelectedBuilds] = useState([]);
+  const [viewMode, setViewMode] = useState('grid');
+
+  const { data: items, loading: itemsLoading } = useApi((opts) => getItems(opts));
 
   const { data: builds, loading: buildsLoading } = useApi(
-    () => searchBuilds({
+    (opts) => searchBuilds({
       ...(selectedHero ? { hero_id: selectedHero } : {}),
       sort_by: sortBy,
       sort_direction: 'desc',
@@ -36,6 +94,13 @@ export default function Builds() {
     return Object.values(heroes).filter(h => h.name).sort((a, b) => a.name.localeCompare(b.name));
   }, [heroes]);
 
+  const itemMap = useMemo(() => {
+    if (!items) return {};
+    const map = {};
+    Object.values(items).forEach(i => { if (i.id) map[i.id] = i; });
+    return map;
+  }, [items]);
+
   const toggleBuildSelection = useCallback((buildIndex) => {
     setSelectedBuilds(prev => {
       if (prev.includes(buildIndex)) {
@@ -50,7 +115,8 @@ export default function Builds() {
     setSelectedBuilds([]);
   }, []);
 
-  if (heroesLoading) return <PageLoader />;
+  const loading = heroesLoading || itemsLoading;
+  if (loading) return <PageLoader />;
   if (heroesError) return (
     <div className="page-content animate-in">
       <ErrorMessage error={heroesError} onRetry={refetchHeroes} />
@@ -60,53 +126,94 @@ export default function Builds() {
   return (
     <div className="page-content animate-in">
       <Breadcrumb items={[{ label: 'Builds' }]} />
-      <div className="page-header">
-        <h1>📋 Builds</h1>
-        <p>Explora builds creados por la comunidad para cada héroe.</p>
+      <div className="builds-page-header">
+        <div className="builds-header-icon">
+          <BuildIcon />
+        </div>
+        <div className="builds-header-content">
+          <h1>Builds</h1>
+          <p>Explora builds creados por la comunidad para cada héroe.</p>
+        </div>
       </div>
 
       {/* Controls */}
       <div className="builds-controls">
-        <select
-          className="input builds-hero-select"
-          value={selectedHero}
-          onChange={(e) => setSelectedHero(e.target.value)}
-          id="build-hero-select"
-        >
-          <option value="">Todos los héroes</option>
-          {heroList.map(h => (
-            <option key={h.id} value={h.id}>{h.name}</option>
-          ))}
-        </select>
+        <div className="builds-controls-left">
+          <select
+            className="input builds-hero-select"
+            value={selectedHero}
+            onChange={(e) => setSelectedHero(e.target.value)}
+            id="build-hero-select"
+          >
+            <option value="">Todos los héroes</option>
+            {heroList.map(h => (
+              <option key={h.id} value={h.id}>{h.name}</option>
+            ))}
+          </select>
 
-        <div className="tabs">
-          <button className={`tab ${sortBy === 'weekly_favorites' ? 'active' : ''}`} onClick={() => setSortBy('weekly_favorites')}>🔥 Trending</button>
-          <button className={`tab ${sortBy === 'favorites' ? 'active' : ''}`} onClick={() => setSortBy('favorites')}>⭐ Favoritos</button>
-          <button className={`tab ${sortBy === 'updated_at' ? 'active' : ''}`} onClick={() => setSortBy('updated_at')}>🕐 Recientes</button>
+          <div className="builds-tabs">
+            <button className={`tab ${sortBy === 'weekly_favorites' ? 'active' : ''}`} onClick={() => setSortBy('weekly_favorites')}>
+              <span className="tab-icon">🔥</span>
+              <span className="tab-label">Trending</span>
+            </button>
+            <button className={`tab ${sortBy === 'favorites' ? 'active' : ''}`} onClick={() => setSortBy('favorites')}>
+              <span className="tab-icon">⭐</span>
+              <span className="tab-label">Favoritos</span>
+            </button>
+            <button className={`tab ${sortBy === 'updated_at' ? 'active' : ''}`} onClick={() => setSortBy('updated_at')}>
+              <span className="tab-icon">🕐</span>
+              <span className="tab-label">Recientes</span>
+            </button>
+          </div>
         </div>
 
-        <button
-          className={`btn btn-ghost btn-sm ${compareMode ? 'active' : ''}`}
-          onClick={() => setCompareMode(!compareMode)}
-          title={compareMode ? 'Salir de modo comparación' : 'Activar modo comparación'}
-        >
-          ⚖️ Comparar
-        </button>
+        <div className="builds-controls-right">
+          <div className="builds-view-toggle">
+            <button
+              className={`btn btn-ghost btn-sm ${viewMode === 'grid' ? 'active' : ''}`}
+              onClick={() => setViewMode('grid')}
+              aria-label="Vista de cuadrícula"
+              title="Vista de cuadrícula"
+            >
+              <GridIcon />
+            </button>
+            <button
+              className={`btn btn-ghost btn-sm ${viewMode === 'list' ? 'active' : ''}`}
+              onClick={() => setViewMode('list')}
+              aria-label="Vista de lista"
+              title="Vista de lista"
+            >
+              <ListIcon />
+            </button>
+          </div>
 
-        {compareMode && selectedBuilds.length > 0 && (
           <button
-            className="btn btn-ghost btn-sm"
-            onClick={clearBuildSelection}
-            title="Limpiar selección"
+            className={`btn btn-ghost btn-sm builds-compare-btn ${compareMode ? 'active' : ''}`}
+            onClick={() => setCompareMode(!compareMode)}
+            title={compareMode ? 'Salir de modo comparación' : 'Activar modo comparación'}
           >
-            🗑️ Limpiar ({selectedBuilds.length}/3)
+            <CompareIcon />
+            <span>Comparar</span>
           </button>
-        )}
+
+          {compareMode && selectedBuilds.length > 0 && (
+            <button
+              className="btn btn-ghost btn-sm"
+              onClick={clearBuildSelection}
+              title="Limpiar selección"
+            >
+              Limpiar ({selectedBuilds.length}/3)
+            </button>
+          )}
+        </div>
       </div>
 
       {compareMode && selectedBuilds.length > 0 && (
-        <div className="builds-comparison-bar glass-card">
-          <span>Builds seleccionados para comparar: {selectedBuilds.length}/3</span>
+        <div className="builds-comparison-bar">
+          <span className="compare-count">
+            <CompareIcon />
+            {selectedBuilds.length}/3 seleccionados
+          </span>
           {selectedBuilds.length >= 2 && (
             <button className="btn btn-primary btn-sm">
               Ver comparación
@@ -119,45 +226,193 @@ export default function Builds() {
       {buildsLoading ? (
         <PageLoader />
       ) : (
-        <div className="builds-grid stagger-children">
+        <div className={`builds-container ${viewMode === 'grid' ? 'builds-grid' : 'builds-list'} stagger-children`}>
           {builds && builds.length > 0 ? builds.map((build, i) => {
             const hero = heroMap[build.hero_build?.hero_id];
             const isSelected = selectedBuilds.includes(i);
-            return (
-              <div key={i} className={`glass-card build-card-full ${isSelected ? 'build-card-selected' : ''} ${compareMode ? 'build-card-compare-mode' : ''}`}>
-                {compareMode && (
-                  <button
-                    className="build-select-checkbox"
-                    onClick={() => toggleBuildSelection(i)}
-                    aria-label={isSelected ? 'Deseleccionar build' : 'Seleccionar build'}
-                  >
-                    {isSelected ? '✓' : '○'}
-                  </button>
-                )}
-                <div className="build-card-header">
-                  <div>
-                    <h3>{build.hero_build?.name || 'Build sin nombre'}</h3>
-                    {hero && <span className="build-hero-tag">{hero.name}</span>}
+            const heroRole = hero ? getHeroRole(hero.name) : null;
+            const roleInfo = heroRole ? ROLE_MAP[heroRole] : null;
+            const buildSlots = build.hero_build?.slots || [];
+            const buildItems = buildSlots
+              .map(s => itemMap[s.item_id])
+              .filter(Boolean)
+              .slice(0, 6);
+
+            if (viewMode === 'grid') {
+              return (
+                <div
+                  key={i}
+                  className={`glass-card build-card ${isSelected ? 'build-card-selected' : ''} ${compareMode ? 'build-card-compare' : ''}`}
+                >
+                  {compareMode && (
+                    <button
+                      className={`build-select-toggle ${isSelected ? 'checked' : ''}`}
+                      onClick={() => toggleBuildSelection(i)}
+                      aria-label={isSelected ? 'Deseleccionar build' : 'Seleccionar build'}
+                      type="button"
+                    >
+                      {isSelected && <CheckIcon />}
+                    </button>
+                  )}
+
+                  <div className="build-card-hero">
+                    {hero && (
+                      <ImageWithFallback
+                        src={getHeroImageUrl(hero)}
+                        alt={hero.name}
+                        fallbackIcon="⚔️"
+                        className="build-hero-img"
+                        loading="lazy"
+                      />
+                    )}
+                    {roleInfo && (
+                      <span className={`build-role-badge ${roleInfo.badge}`} title={roleInfo.label}>
+                        {roleInfo.icon}
+                      </span>
+                    )}
                   </div>
-                  <div className="build-card-badges">
-                    {build.num_weekly_favorites > 0 && (
-                      <span className="badge badge-weapon">🔥 {build.num_weekly_favorites}</span>
+
+                  <div className="build-card-body">
+                    <div className="build-card-header">
+                      <div className="build-card-titles">
+                        <h3 className="build-name">{build.hero_build?.name || 'Build sin nombre'}</h3>
+                        {hero && (
+                          <span className="build-hero-tag" style={roleInfo ? { color: roleInfo.color } : undefined}>
+                            {hero.name}
+                          </span>
+                        )}
+                      </div>
+                      <div className="build-card-badges">
+                        {build.num_weekly_favorites > 0 && (
+                          <span className="badge badge-trending">
+                            <span className="badge-icon">🔥</span>
+                            {build.num_weekly_favorites}
+                          </span>
+                        )}
+                        {build.num_favorites > 0 && (
+                          <span className="badge badge-fav">
+                            <span className="badge-icon">⭐</span>
+                            {build.num_favorites}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {build.hero_build?.description && (
+                      <p className="build-card-desc">{build.hero_build.description}</p>
                     )}
-                    {build.num_favorites > 0 && (
-                      <span className="badge badge-spirit">⭐ {build.num_favorites}</span>
+
+                    {buildItems.length > 0 && (
+                      <div className="build-items-row">
+                        {buildItems.map((slotItem, idx) => (
+                          <div key={idx} className="build-item-thumb" title={slotItem.name}>
+                            <img
+                              src={getItemImageUrl(slotItem)}
+                              alt={slotItem.name}
+                              loading="lazy"
+                              onError={(e) => { e.target.style.display = 'none'; }}
+                            />
+                          </div>
+                        ))}
+                      </div>
                     )}
+
+                    <div className="build-card-footer">
+                      {build.hero_build?.last_updated_timestamp && (
+                        <span className="build-date">
+                          {new Date(build.hero_build.last_updated_timestamp * 1000).toLocaleDateString('es-ES')}
+                        </span>
+                      )}
+                      <span className="build-version">v{build.hero_build?.version || '?'}</span>
+                    </div>
                   </div>
                 </div>
-                {build.hero_build?.description && (
-                  <p className="build-card-desc">{build.hero_build.description}</p>
+              );
+            }
+
+            // List view
+            return (
+              <div
+                key={i}
+                className={`glass-card build-list-item ${isSelected ? 'build-card-selected' : ''} ${compareMode ? 'build-card-compare' : ''}`}
+              >
+                {compareMode && (
+                  <button
+                    className={`build-select-toggle ${isSelected ? 'checked' : ''}`}
+                    onClick={() => toggleBuildSelection(i)}
+                    aria-label={isSelected ? 'Deseleccionar build' : 'Seleccionar build'}
+                    type="button"
+                  >
+                    {isSelected && <CheckIcon />}
+                  </button>
                 )}
-                <div className="build-card-footer">
-                  {build.hero_build?.last_updated_timestamp && (
-                    <span className="build-date">
-                      Actualizado: {new Date(build.hero_build.last_updated_timestamp * 1000).toLocaleDateString('es-ES')}
-                    </span>
+
+                <div className="build-list-hero">
+                  {hero && (
+                    <ImageWithFallback
+                      src={getHeroImageUrl(hero)}
+                      alt={hero.name}
+                      fallbackIcon="⚔️"
+                      className="build-list-hero-img"
+                      loading="lazy"
+                    />
                   )}
-                  <span className="build-version">v{build.hero_build?.version || '?'}</span>
+                </div>
+
+                <div className="build-list-content">
+                  <div className="build-list-main">
+                    <div className="build-list-titles">
+                      <h3 className="build-name">{build.hero_build?.name || 'Build sin nombre'}</h3>
+                      {hero && (
+                        <span className="build-hero-tag" style={roleInfo ? { color: roleInfo.color } : undefined}>
+                          {hero.name}
+                        </span>
+                      )}
+                    </div>
+                    {build.hero_build?.description && (
+                      <p className="build-list-desc">{build.hero_build.description}</p>
+                    )}
+                  </div>
+
+                  {buildItems.length > 0 && (
+                    <div className="build-list-items">
+                      {buildItems.map((slotItem, idx) => (
+                        <div key={idx} className="build-item-thumb" title={slotItem.name}>
+                          <img
+                            src={getItemImageUrl(slotItem)}
+                            alt={slotItem.name}
+                            loading="lazy"
+                            onError={(e) => { e.target.style.display = 'none'; }}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="build-list-meta">
+                    <div className="build-list-badges">
+                      {build.num_weekly_favorites > 0 && (
+                        <span className="badge badge-trending">
+                          <span className="badge-icon">🔥</span>
+                          {build.num_weekly_favorites}
+                        </span>
+                      )}
+                      {build.num_favorites > 0 && (
+                        <span className="badge badge-fav">
+                          <span className="badge-icon">⭐</span>
+                          {build.num_favorites}
+                        </span>
+                      )}
+                    </div>
+                    <div className="build-list-date">
+                      {build.hero_build?.last_updated_timestamp && (
+                        <span className="build-date">
+                          {new Date(build.hero_build.last_updated_timestamp * 1000).toLocaleDateString('es-ES')}
+                        </span>
+                      )}
+                      <span className="build-version">v{build.hero_build?.version || '?'}</span>
+                    </div>
+                  </div>
                 </div>
               </div>
             );

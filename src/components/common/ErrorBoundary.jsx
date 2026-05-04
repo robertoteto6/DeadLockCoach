@@ -20,7 +20,7 @@ export default class ErrorBoundary extends Component {
       return (
         <div className="error-boundary">
           <div className="error-boundary-content">
-            <span className="error-icon">⚠️</span>
+            <span className="error-icon" aria-label="Error">!</span>
             <h2>Algo salió mal</h2>
             <p>Ha ocurrido un error inesperado. Intenta recargar la página.</p>
             <button

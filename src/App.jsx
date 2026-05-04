@@ -3,7 +3,9 @@ import { lazy, Suspense } from 'react';
 import Layout from './components/layout/Layout';
 import ErrorBoundary from './components/common/ErrorBoundary';
 import { ToastProvider } from './components/common/Toast';
+import { TourProvider } from './components/common/TourContext';
 import { PageLoader } from './components/common/LoadingSkeleton';
+import { UpdateNotifier } from './components/common/UpdateNotifier';
 
 const Router = typeof window !== 'undefined' && window.isElectron ? HashRouter : BrowserRouter;
 
@@ -23,8 +25,9 @@ const NotFound = lazy(() => import('./pages/NotFound'));
 function App() {
   return (
     <ErrorBoundary>
-      <ToastProvider>
-        <Router>
+      <TourProvider>
+        <ToastProvider>
+          <Router>
           <Routes>
             <Route element={<Layout />}>
               <Route path="/" element={<Suspense fallback={<PageLoader />}><Dashboard /></Suspense>} />
@@ -41,8 +44,10 @@ function App() {
               <Route path="*" element={<Suspense fallback={<PageLoader />}><NotFound /></Suspense>} />
             </Route>
           </Routes>
-        </Router>
-      </ToastProvider>
+          </Router>
+          <UpdateNotifier />
+        </ToastProvider>
+      </TourProvider>
     </ErrorBoundary>
   );
 }

@@ -22,7 +22,7 @@ import './LiveGame.css';
 
 // Icons
 function SteamIcon() {
-  return <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20"><path d="M12 2C6.48 2 2 6.48 2 12c0 4.84 3.44 8.87 8 9.8V15h-2v-3h2V9.5C10 7.57 11.57 6 13.5 6H16v3h-2c-.55 0-1 .45-1 1v2h3l-.5 3H13v6.95c5.05-.5 9-4.76 9-9.95 0-5.52-4.48-10-10-10z"/></svg>;
+  return <svg viewBox="0 0 16 16" fill="currentColor" width="20" height="20"><path d="M.329 10.333A8.01 8.01 0 0 0 7.99 16C12.414 16 16 12.418 16 8s-3.586-8-8.009-8A8.006 8.006 0 0 0 0 7.468l.003.006 4.304 1.769A2.2 2.2 0 0 1 5.62 8.88l1.96-2.844-.001-.04a3.046 3.046 0 0 1 3.042-3.043 3.046 3.046 0 0 1 3.042 3.043 3.047 3.047 0 0 1-3.111 3.044l-2.804 2a2.223 2.223 0 0 1-3.075 2.11 2.22 2.22 0 0 1-1.312-1.568L.33 10.333Z"/><path d="M4.868 12.683a1.715 1.715 0 0 0 1.318-3.165 1.7 1.7 0 0 0-1.263-.02l1.023.424a1.261 1.261 0 1 1-.97 2.33l-.99-.41a1.7 1.7 0 0 0 .882.84Zm3.726-6.687a2.03 2.03 0 0 0 2.027 2.029 2.03 2.03 0 0 0 2.027-2.029 2.03 2.03 0 0 0-2.027-2.027 2.03 2.03 0 0 0-2.027 2.027m2.03-1.527a1.524 1.524 0 1 1-.002 3.048 1.524 1.524 0 0 1 .002-3.048"/></svg>;
 }
 
 function RefreshIcon() {
@@ -63,8 +63,8 @@ export default function LiveGame() {
   const [showRecentMatches, setShowRecentMatches] = useState(false);
 
   // Fetch heroes and items data
-  const { data: heroes, loading: heroesLoading } = useApi(() => getHeroes());
-  const { data: items, loading: itemsLoading } = useApi(() => getItems());
+  const { data: heroes, loading: heroesLoading } = useApi((opts) => getHeroes(opts));
+  const { data: items, loading: itemsLoading } = useApi((opts) => getItems(opts));
 
   // Create hero/item maps for lookups
   const heroMap = useMemo(() => {
@@ -329,8 +329,8 @@ export default function LiveGame() {
               <h2><SwordIcon /> Tu Héroe</h2>
               {playerHero ? (
                 <div className="hero-card-large">
-                  <img 
-                    src={getHeroImageUrl(playerHero.id)} 
+                  <img
+                    src={getHeroImageUrl(playerHero)}
                     alt={playerHero.name}
                     className="hero-image-large"
                     onError={(e) => { e.target.style.display = 'none'; }}
@@ -360,7 +360,7 @@ export default function LiveGame() {
                     {teamCompositions.amber.map((player, idx) => (
                       <div key={idx} className="team-player">
                         <img
-                          src={getHeroImageUrl(player.hero_id)}
+                          src={getHeroImageUrl(heroMap[player.hero_id])}
                           alt={player.heroName}
                           className="team-player-avatar"
                           onError={(e) => { e.target.style.display = 'none'; }}
@@ -383,7 +383,7 @@ export default function LiveGame() {
                     {teamCompositions.sapphire.map((player, idx) => (
                       <div key={idx} className="team-player">
                         <img
-                          src={getHeroImageUrl(player.hero_id)}
+                          src={getHeroImageUrl(heroMap[player.hero_id])}
                           alt={player.heroName}
                           className="team-player-avatar"
                           onError={(e) => { e.target.style.display = 'none'; }}
@@ -485,7 +485,7 @@ export default function LiveGame() {
                     <div key={idx} className={`item-recommendation ${rec.matchesPhase ? 'phase-match' : ''}`}>
                       <div className="item-image-wrapper">
                         <img
-                          src={getItemImageUrl(rec.item.id)}
+                          src={getItemImageUrl(rec.item)}
                           alt={rec.item.name}
                           className="item-image"
                           onError={(e) => { e.target.style.display = 'none'; }}

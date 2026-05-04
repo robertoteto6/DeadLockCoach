@@ -8,56 +8,56 @@ import DataFreshness from '../components/common/DataFreshness';
 import Breadcrumb from '../components/common/Breadcrumb';
 import Tour from '../components/common/Tour';
 import { useNavigate } from 'react-router-dom';
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useCallback } from 'react';
+import { useTourContext } from '../components/common/TourContext';
 import { getHeroRole } from '../utils/coachingEngine';
 import { getHeroImageUrl } from '../api/deadlockApi';
 import './Dashboard.css';
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const { hasNewPatch, latestPatch, dismissPatch, metaChanges, dismissMetaChanges } = useMetaNotifications();
-  const { data: heroes, loading: heroesLoading, error: heroesError, refetch: refetchHeroes } = useApi(() => getHeroes());
-  const { data: heroStats, loading: statsLoading, error: statsError, refetch: refetchStats } = useApi(() => getHeroStats());
-  const { data: patches, error: patchesError, refetch: refetchPatches } = useApi(() => getPatches());
-  const [tourActive, setTourActive] = useState(false);
+  const { data: heroes, loading: heroesLoading, error: heroesError, refetch: refetchHeroes } = useApi((opts) => getHeroes(opts));
+  const { data: heroStats, loading: statsLoading, error: statsError, refetch: refetchStats } = useApi((opts) => getHeroStats(opts));
+  const { data: patches, error: patchesError, refetch: refetchPatches } = useApi((opts) => getPatches(opts));
+  const { hasNewPatch, latestPatch, dismissPatch, metaChanges, dismissMetaChanges } = useMetaNotifications(patches, heroStats);
+  const { tourActive, setTourActive } = useTourContext();
   const [tourStep, setTourStep] = useState(0);
   const [tourExercise, setTourExercise] = useState(null);
-  const [tourCompleted, setTourCompleted] = useState(localStorage.getItem('tourCompleted') === 'true');
-  const [tourMode, setTourMode] = useState(localStorage.getItem('tourMode') || 'full'); // 'full' or 'simple'
+  const [tourCompleted, setTourCompleted] = useState(localStorage.getItem('deadlockcoach_tourCompleted') === 'true');
+  const [tourMode, setTourMode] = useState(localStorage.getItem('deadlockcoach_tourMode') || 'full'); // 'full' or 'simple'
   const [customizeMode, setCustomizeMode] = useState(false);
   const [widgetOrder, setWidgetOrder] = useState(() => {
-    const saved = localStorage.getItem('dashboardWidgetOrder');
+    const saved = localStorage.getItem('deadlockcoach_dashboardWidgetOrder');
     return saved ? JSON.parse(saved) : ['tierList', 'tips', 'patches'];
   });
-
-  // Sync tour state with window.tourState from Sidebar
-  useEffect(() => {
-    if (window.tourState) {
-      setTourActive(window.tourState.tourActive);
-    }
-  }, []);
 
   const loading = heroesLoading || statsLoading;
   const error = heroesError || statsError || patchesError;
 
   // Build hero map
-  const heroMap = {};
-  if (heroes) {
-    Object.values(heroes).forEach(h => { heroMap[h.id] = h; });
-  }
+  const heroMap = useMemo(() => {
+    const map = {};
+    if (heroes) {
+      Object.values(heroes).forEach(h => { map[h.id] = h; });
+    }
+    return map;
+  }, [heroes]);
 
   // Build tier list from hero stats
-  const tierList = [];
-  if (heroStats && heroes) {
-    heroStats.forEach(stat => {
-      const hero = heroMap[stat.hero_id];
-      if (hero && stat.matches > 500) {
-        const wr = (stat.wins / stat.matches) * 100;
-        tierList.push({ ...stat, hero, winRate: wr, tier: analyzeWinRate(wr) });
-      }
-    });
-    tierList.sort((a, b) => b.winRate - a.winRate);
-  }
+  const tierList = useMemo(() => {
+    const list = [];
+    if (heroStats && heroes) {
+      heroStats.forEach(stat => {
+        const hero = heroMap[stat.hero_id];
+        if (hero && stat.matches > 500) {
+          const wr = (stat.wins / stat.matches) * 100;
+          list.push({ ...stat, hero, winRate: wr, tier: analyzeWinRate(wr) });
+        }
+      });
+      list.sort((a, b) => b.winRate - a.winRate);
+    }
+    return list;
+  }, [heroStats, heroes, heroMap]);
 
   const tips = getGeneralTips();
 
@@ -119,17 +119,15 @@ export default function Dashboard() {
     setTourActive(true);
     setTourStep(0);
     setTourExercise(null);
-    window.tourState = { tourActive: true, tourStep: 0, tourExercise: null };
-  }, []);
+  }, [setTourActive]);
 
   const startSimpleTour = useCallback(() => {
     setTourMode('simple');
     setTourActive(true);
     setTourStep(0);
     setTourExercise(null);
-    window.tourState = { tourActive: true, tourStep: 0, tourExercise: null, tourMode: 'simple' };
-    localStorage.setItem('tourMode', 'simple');
-  }, []);
+    localStorage.setItem('deadlockcoach_tourMode', 'simple');
+  }, [setTourActive]);
 
   const nextTourStep = useCallback(() => {
     if (tourExercise) {
@@ -137,7 +135,6 @@ export default function Dashboard() {
       if (correct) {
         setTourExercise(null);
         setTourStep(tourStep + 1);
-        window.tourState = { ...window.tourState, tourStep: tourStep + 1, tourExercise: null };
       } else {
         alert('Inténtalo de nuevo');
       }
@@ -149,7 +146,6 @@ export default function Dashboard() {
       }
       if (tourStep < tourSteps.length - 1) {
         setTourStep(tourStep + 1);
-        window.tourState = { ...window.tourState, tourStep: tourStep + 1 };
       } else {
         completeTour();
       }
@@ -161,18 +157,16 @@ export default function Dashboard() {
     setTourStep(0);
     setTourExercise(null);
     setTourCompleted(true);
-    localStorage.setItem('tourCompleted', 'true');
-    window.tourState = { tourActive: false, tourStep: 0, tourExercise: null };
-  }, []);
+    localStorage.setItem('deadlockcoach_tourCompleted', 'true');
+  }, [setTourActive]);
 
   const skipTour = useCallback(() => {
     setTourActive(false);
     setTourStep(0);
     setTourExercise(null);
     setTourCompleted(true);
-    localStorage.setItem('tourCompleted', 'true');
-    window.tourState = { tourActive: false, tourStep: 0, tourExercise: null };
-  }, []);
+    localStorage.setItem('deadlockcoach_tourCompleted', 'true');
+  }, [setTourActive]);
 
   const startTourExercise = (step) => {
     if (step.exercise === 'search') {

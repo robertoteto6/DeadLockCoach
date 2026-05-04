@@ -688,12 +688,67 @@
   white-space: nowrap;
 }
 
+.sidebar-recent-item-with-category {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sidebar-recent-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.sidebar-recent-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity var(--transition-fast);
+}
+
+.sidebar-recent-item-with-category:hover .sidebar-recent-actions {
+  opacity: 1;
+}
+
+.sidebar-set-category-btn,
+.sidebar-recent-remove {
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.sidebar-set-category-btn:hover {
+  background: var(--accent-amber-dim);
+  border-color: var(--accent-amber);
+  color: var(--accent-amber);
+}
+
+.sidebar-recent-remove:hover {
+  background: var(--accent-red-dim);
+  border-color: var(--accent-red);
+  color: var(--accent-red);
+}
+
 /* Accessibility improvements */
 .nav-item:focus-visible,
 .sidebar-recent-item:focus-visible,
 .search-result-item:focus-visible,
 .theme-toggle-btn:focus-visible,
-.sidebar-hamburger:focus-visible {
+.sidebar-hamburger:focus-visible,
+.sidebar-set-category-btn:focus-visible,
+.sidebar-recent-remove:focus-visible {
   outline: 2px solid var(--accent-amber);
   outline-offset: 2px;
 }

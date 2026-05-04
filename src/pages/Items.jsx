@@ -24,8 +24,8 @@ const CATEGORY_MAP = {
 export default function Items() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { success, info } = useToast();
-  const { data: items, loading: itemsLoading, error: itemsError, refetch: refetchItems } = useApi(() => getItems());
-  const { data: itemStats, loading: statsLoading, error: statsError, refetch: refetchStats } = useApi(() => getItemStats({ min_matches: 200 }));
+  const { data: items, loading: itemsLoading, error: itemsError, refetch: refetchItems } = useApi((opts) => getItems(opts));
+  const { data: itemStats, loading: statsLoading, error: statsError, refetch: refetchStats } = useApi((opts) => getItemStats({ min_matches: 200 }, opts));
   const { favorites, toggleItem, isItemFavorite } = useFavorites();
   const { recentItems, addRecentItem } = useRecentItems();
 
@@ -535,7 +535,7 @@ export default function Items() {
                     <td data-label="Ítem">
                       <div className="item-name-cell">
                         <img
-                          src={getItemImageUrl(item.id)}
+                          src={getItemImageUrl(item)}
                           alt={item.name}
                           className="item-icon"
                           loading="lazy"

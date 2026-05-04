@@ -29,14 +29,14 @@ export default function Leaderboard() {
   const [selectedHero, setSelectedHero] = useState('');
   const PAGE_SIZE = 25;
   
-  const { data: heroes, loading: heroesLoading } = useApi(() => getHeroes());
+  const { data: heroes, loading: heroesLoading } = useApi((opts) => getHeroes(opts));
   const { data: leaderboard, loading: globalLoading, error: globalError, refetch: refetchGlobal } = useApi(
-    () => getLeaderboard(region),
+    (opts) => getLeaderboard(region, opts),
     [region],
     { enabled: viewMode === 'global' }
   );
   const { data: heroLeaderboard, loading: heroLoading, error: heroError, refetch: refetchHero } = useApi(
-    () => selectedHero ? getLeaderboardByHero(region, selectedHero) : null,
+    (opts) => selectedHero ? getLeaderboardByHero(region, selectedHero, opts) : null,
     [region, selectedHero],
     { enabled: viewMode === 'hero' && !!selectedHero }
   );
@@ -47,12 +47,13 @@ export default function Leaderboard() {
   }, [heroes]);
 
   const currentLeaderboard = viewMode === 'hero' ? heroLeaderboard : leaderboard;
+  const currentLeaderboardData = Array.isArray(currentLeaderboard) ? currentLeaderboard : [];
   const loading = viewMode === 'hero' ? heroLoading || heroesLoading : globalLoading;
   const error = viewMode === 'hero' ? heroError : globalError;
   const refetch = viewMode === 'hero' ? refetchHero : refetchGlobal;
 
-  const filteredLeaderboard = currentLeaderboard
-    ? currentLeaderboard.filter(entry => {
+  const filteredLeaderboard = currentLeaderboardData
+    ? currentLeaderboardData.filter(entry => {
         if (!search) return true;
         const q = search.toLowerCase();
         const name = (entry.steam_name || entry.name || '').toLowerCase();
@@ -100,8 +101,8 @@ export default function Leaderboard() {
                 className={`hero-select-btn ${selectedHero === hero.id ? 'active' : ''}`}
                 onClick={() => setSelectedHero(hero.id)}
               >
-                <img 
-                  src={getHeroImageUrl(hero.id)} 
+                <img
+                  src={getHeroImageUrl(hero)}
                   alt={hero.name}
                   className="hero-select-img"
                   onError={(e) => { e.target.style.display = 'none'; }}
@@ -128,8 +129,8 @@ export default function Leaderboard() {
         </div>
         <button
           className="btn btn-ghost btn-sm"
-          onClick={() => exportLeaderboard(currentLeaderboard, region)}
-          disabled={!currentLeaderboard}
+          onClick={() => exportLeaderboard(currentLeaderboardData, region)}
+          disabled={!currentLeaderboardData.length}
           aria-label="Exportar leaderboard a CSV"
         >
           📥 Exportar CSV
@@ -139,7 +140,7 @@ export default function Leaderboard() {
       {error && <ErrorMessage error={error} onRetry={refetch} />}
 
       {/* Search */}
-      {leaderboard && leaderboard.length > 0 && (
+      {currentLeaderboardData.length > 0 && (
         <div style={{ marginBottom: 'var(--space-md)' }}>
           <input
             type="text"
@@ -155,7 +156,7 @@ export default function Leaderboard() {
       {/* Leaderboard Table */}
       {loading ? (
         <PageLoader />
-      ) : leaderboard && leaderboard.length > 0 ? (
+      ) : currentLeaderboardData.length > 0 ? (
         <div className="glass-card">
           <table className="data-table">
             <thead>

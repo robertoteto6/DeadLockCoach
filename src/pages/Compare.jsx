@@ -14,8 +14,8 @@ export default function Compare() {
   const navigate = useNavigate();
   const { success, error: showError } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { data: heroes, loading: heroesLoading, error: heroesError, refetch: refetchHeroes } = useApi(() => getHeroes());
-  const { data: heroStats, loading: statsLoading, error: statsError, refetch: refetchStats } = useApi(() => getHeroStats());
+  const { data: heroes, loading: heroesLoading, error: heroesError, refetch: refetchHeroes } = useApi((opts) => getHeroes(opts));
+  const { data: heroStats, loading: statsLoading, error: statsError, refetch: refetchStats } = useApi((opts) => getHeroStats(opts));
 
   // Parse heroes from URL query params
   const urlHeroes = useMemo(() => {
@@ -235,7 +235,7 @@ export default function Compare() {
               onKeyDown={(e) => { if (e.key === 'Enter') toggleHero(hero.id); }}
             >
               <ImageWithFallback
-                src={getHeroImageUrl(hero.id)}
+                src={getHeroImageUrl(hero)}
                 alt={hero.name}
                 fallbackIcon="⚔️"
                 className="compare-hero-img"
@@ -272,7 +272,7 @@ export default function Compare() {
               {comparisonData.map((data, i) => (
                 <div key={i} className="compare-cell compare-hero-cell">
                   <ImageWithFallback
-                    src={getHeroImageUrl(data.hero.id)}
+                    src={getHeroImageUrl(data.hero)}
                     alt={data.hero.name}
                     fallbackIcon="⚔️"
                     className="compare-table-img"

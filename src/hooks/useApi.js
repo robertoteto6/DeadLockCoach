@@ -1,28 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 
 /**
- * Retry with exponential backoff with progress callback
- * @param {Function} fn - Function to retry
- * @param {number} maxRetries - Maximum number of retries
- * @param {number} delay - Initial delay in ms
- * @param {Function} onProgress - Progress callback (stage, progress, retryAttempt)
- */
-async function retryWithBackoff(fn, maxRetries = 3, delay = 1000, onProgress) {
-  const stages = ['Conectando...', 'Obteniendo datos...', 'Procesando...'];
-  
-  for (let i = 0; i < maxRetries; i++) {
-    try {
-      if (onProgress) onProgress(stages[Math.min(i, stages.length - 1)], 30 + (i * 20), i + 1);
-      return await fn();
-    } catch (err) {
-      if (i === maxRetries - 1) throw err;
-      if (onProgress) onProgress(`Reintentando (${i + 1}/${maxRetries})...`, 70 + (i * 10), i + 1);
-      await new Promise(resolve => setTimeout(resolve, delay * Math.pow(2, i)));
-    }
-  }
-}
-
-/**
  * Custom hook for API data fetching with loading/error states, retry logic, and progress indicators.
  * @param {Function} fetchFn - Async function that returns data
  * @param {Array} deps - Dependency array for re-fetching
@@ -41,33 +19,42 @@ export function useApi(fetchFn, deps = [], optionsOrLoadingContext = 'Cargando d
   const [loadingStage, setLoadingStage] = useState(loadingContext);
   const [loadingProgress, setLoadingProgress] = useState(0);
   const fetchFnRef = useRef(fetchFn);
-
-  useEffect(() => {
-    fetchFnRef.current = fetchFn;
-  });
+  fetchFnRef.current = fetchFn;
+  const loadingContextRef = useRef(loadingContext);
+  loadingContextRef.current = loadingContext;
+  const abortRef = useRef(null);
 
   const refetch = useCallback(async () => {
+    // Abort any previous request
+    if (abortRef.current) {
+      abortRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setLoading(true);
     setError(null);
     setRetryCount(0);
-    setLoadingStage(loadingContext);
-    setLoadingProgress(10);
-    
+    setLoadingStage(loadingContextRef.current);
+    setLoadingProgress(30);
+
     try {
-      const result = await retryWithBackoff(fetchFnRef.current, 3, 1000, (stage, progress) => {
-        setLoadingStage(stage);
-        setLoadingProgress(progress);
-      });
-      setData(result);
-      setLoadingProgress(100);
+      const result = await fetchFnRef.current({ signal: controller.signal });
+      if (!controller.signal.aborted) {
+        setData(result);
+        setLoadingProgress(100);
+      }
     } catch (err) {
+      if (controller.signal.aborted) return;
       setError(err.message || 'Failed to fetch data');
       setLoadingStage('Error al cargar');
     } finally {
-      setLoading(false);
-      setTimeout(() => setLoadingProgress(0), 500);
+      if (!controller.signal.aborted) {
+        setLoading(false);
+        setTimeout(() => setLoadingProgress(0), 500);
+      }
     }
-  }, [loadingContext]);
+  }, []);
 
   useEffect(() => {
     if (!enabled) {
@@ -75,38 +62,40 @@ export function useApi(fetchFn, deps = [], optionsOrLoadingContext = 'Cargando d
       return;
     }
 
-    let cancelled = false;
+    const controller = new AbortController();
+    abortRef.current = controller;
+    let stale = false;
+
     (async () => {
       setLoading(true);
       setError(null);
       setRetryCount(0);
       setLoadingStage(loadingContext);
       setLoadingProgress(10);
-      
+
       try {
-        const result = await retryWithBackoff(fetchFnRef.current, 3, 1000, (stage, progress) => {
-          if (!cancelled) {
-            setLoadingStage(stage);
-            setLoadingProgress(progress);
-          }
-        });
-        if (!cancelled) {
+        setLoadingProgress(30);
+        const result = await fetchFnRef.current({ signal: controller.signal });
+        if (!stale && !controller.signal.aborted) {
           setData(result);
           setLoadingProgress(100);
         }
       } catch (err) {
-        if (!cancelled) {
-          setError(err.message || 'Failed to fetch data');
-          setLoadingStage('Error al cargar');
-        }
+        if (stale || controller.signal.aborted) return;
+        setError(err.message || 'Failed to fetch data');
+        setLoadingStage('Error al cargar');
       } finally {
-        if (!cancelled) {
+        if (!stale && !controller.signal.aborted) {
           setLoading(false);
           setTimeout(() => setLoadingProgress(0), 500);
         }
       }
     })();
-    return () => { cancelled = true; };
+
+    return () => {
+      stale = true;
+      controller.abort();
+    };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, enabled]);
 
@@ -132,10 +121,8 @@ export function useLazyApi(fetchFn, loadingContext = 'Cargando...') {
     setLoadingProgress(10);
     
     try {
-      const result = await retryWithBackoff(() => fetchFn(...args), 3, 1000, (stage, progress) => {
-        setLoadingStage(stage);
-        setLoadingProgress(progress);
-      });
+      setLoadingProgress(30);
+      const result = await fetchFn(...args);
       setData(result);
       setLoadingProgress(100);
       return result;

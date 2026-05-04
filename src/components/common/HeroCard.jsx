@@ -61,7 +61,7 @@ export default function HeroCard({ hero, stats, onClick, showFavorite = false, c
       >
         <div className="hero-card-image-compact">
           <ImageWithFallback
-            src={getHeroImageUrl(hero.id)}
+            src={getHeroImageUrl(hero)}
             alt={hero.name}
             fallbackIcon="⚔️"
             className="hero-card-img-inner-compact"
@@ -95,8 +95,8 @@ export default function HeroCard({ hero, stats, onClick, showFavorite = false, c
     <div className={`hero-card glass-card ${animating ? 'animate-success' : ''}`} onClick={onClick} onMouseEnter={handlePrefetch} role="button" tabIndex={0}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick?.(); } }}>
       <div className="hero-card-image">
-        <ImageWithFallback 
-          src={getHeroImageUrl(hero.id)} 
+        <ImageWithFallback
+          src={getHeroImageUrl(hero)}
           alt={hero.name}
           fallbackIcon="⚔️"
           className="hero-card-img-inner"

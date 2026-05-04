@@ -20,8 +20,8 @@ export default function Heroes() {
   const navigate = useNavigate();
   const { success, info } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { data: heroes, loading: heroesLoading, error: heroesError, refetch: refetchHeroes } = useApi(() => getHeroes());
-  const { data: heroStats, loading: statsLoading, error: statsError, refetch: refetchStats } = useApi(() => getHeroStats());
+  const { data: heroes, loading: heroesLoading, error: heroesError, refetch: refetchHeroes } = useApi((opts) => getHeroes(opts));
+  const { data: heroStats, loading: statsLoading, error: statsError, refetch: refetchStats } = useApi((opts) => getHeroStats(opts));
   const { favorites } = useFavorites();
   const { tags, addTag, removeTag, getItemTags, getAllTags, getItemsByTag } = useCustomTags();
   const [tagFilter, setTagFilter] = useState('');
@@ -54,7 +54,7 @@ export default function Heroes() {
     const hasUrlParams = searchParams.toString().length > 0;
     if (!hasUrlParams) {
       try {
-        const savedFilters = localStorage.getItem('heroesFilters');
+        const savedFilters = localStorage.getItem('deadlockcoach_heroesFilters');
         if (savedFilters) {
           const filters = JSON.parse(savedFilters);
           setSearch(filters.search || '');
@@ -185,7 +185,7 @@ export default function Heroes() {
     
     // Persist filters in localStorage
     const filters = { search, sortBy, roleFilter, favFilter, viewMode, minWinRate, maxWinRate, minPickRate };
-    localStorage.setItem('heroesFilters', JSON.stringify(filters));
+    localStorage.setItem('deadlockcoach_heroesFilters', JSON.stringify(filters));
   }, [search, sortBy, roleFilter, favFilter, viewMode, page, minWinRate, maxWinRate, minPickRate, setSearchParams]);
 
   const handleExportCSV = useCallback(() => {

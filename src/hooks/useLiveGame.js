@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { getHeroCounterStats, getAbilityOrderStats, getItemStats } from '../api/deadlockApi';
+import { getHeroCounterStats, getAbilityOrderStats, getItemStats, getPlayerMatchHistory, getMatchMetadata } from '../api/deadlockApi';
 import { useAudioAlerts } from '../utils/audioAlerts';
 
 const POLLING_INTERVAL_FAST = 5000; // 5 seconds during first 2 minutes
@@ -24,8 +24,14 @@ export function useLiveGame() {
   const [notifications, setNotifications] = useState([]);
   const intervalRef = useRef(null);
   const abortRef = useRef(null);
+  const notificationTimersRef = useRef([]);
   const previousPhaseRef = useRef(null);
   const previousGameStateRef = useRef('idle');
+  const matchDataRef = useRef(matchData);
+  const gameStateRef = useRef(gameState);
+
+  useEffect(() => { matchDataRef.current = matchData; }, [matchData]);
+  useEffect(() => { gameStateRef.current = gameState; }, [gameState]);
   
   const audio = useAudioAlerts();
 
@@ -47,9 +53,10 @@ export function useLiveGame() {
     const id = Date.now().toString();
     setNotifications(prev => [...prev.slice(-4), { ...notification, id }]);
     // Auto remove after 5 seconds
-    setTimeout(() => {
+    const timerId = setTimeout(() => {
       setNotifications(prev => prev.filter(n => n.id !== id));
     }, 5000);
+    notificationTimersRef.current.push(timerId);
   }, []);
 
   // Dismiss notification
@@ -78,34 +85,31 @@ export function useLiveGame() {
       // Note: deadlock-api doesn't have a direct "active match" endpoint
       // We use match history and check for recent unfinished matches
       // or check if there's a current match via player status
-      const response = await fetch(
-        `https://api.deadlock-api.com/v1/players/${steamId}/match-history?limit=1`,
-        { signal: abortRef.current.signal }
-      );
-
-      if (!response.ok) {
-        throw new Error('No se pudo obtener el historial de partidas');
-      }
-
-      const matches = await response.json();
+      const matches = await getPlayerMatchHistory(steamId, {
+        signal: abortRef.current.signal,
+        skipCache: true,
+        params: { limit: 1 }
+      });
       
       if (!matches || matches.length === 0) {
         // If we were in game and now no matches, game likely ended
-        if (matchData && gameState === 'in_game') {
+        const currentMatch = matchDataRef.current;
+        const currentState = gameStateRef.current;
+        if (currentMatch && currentState === 'in_game') {
           setGameState('game_ended');
           addNotification({
             type: 'info',
             title: 'Partida finalizada',
-            message: `Partida #${matchData.matchId} ha terminado`
+            message: `Partida #${currentMatch.matchId} ha terminado`
           });
           // Save match to history
           try {
             const history = JSON.parse(localStorage.getItem(LAST_MATCH_KEY) || '[]');
             history.unshift({
-              matchId: matchData.matchId,
-              startTime: matchData.startTime,
-              duration: matchData.duration,
-              heroId: matchData.playerHeroId,
+              matchId: currentMatch.matchId,
+              startTime: currentMatch.startTime,
+              duration: currentMatch.duration,
+              heroId: currentMatch.playerHeroId,
               timestamp: Date.now(),
             });
             localStorage.setItem(LAST_MATCH_KEY, JSON.stringify(history.slice(0, 10)));
@@ -139,12 +143,10 @@ export function useLiveGame() {
 
       if (isLive) {
         // Fetch full match details
-        const matchDetailsResponse = await fetch(
-          `https://api.deadlock-api.com/v1/matches/${latestMatch.match_id}/metadata`
-        );
-        
-        if (matchDetailsResponse.ok) {
-          const matchDetails = await matchDetailsResponse.json();
+        const matchDetails = await getMatchMetadata(latestMatch.match_id, {
+          signal: abortRef.current.signal,
+          skipCache: true,
+        });
 
           // Find player in match
           const playerTeam = matchDetails.players?.find(
@@ -193,18 +195,6 @@ export function useLiveGame() {
               console.warn('Analytics fetch failed:', analyticsErr);
             }
           }
-        } else {
-          // Fallback to basic match data
-          setMatchData({
-            matchId: latestMatch.match_id,
-            startTime: latestMatch.start_time,
-            duration: latestMatch.duration_seconds,
-            teams: [],
-            players: [],
-            isLive: true,
-          });
-          setGameState('in_game');
-        }
       } else {
         setGameState('idle');
         setMatchData(null);
@@ -218,22 +208,26 @@ export function useLiveGame() {
     }
   }, [steamId]);
 
-  // Start/stop polling with dynamic interval
+  // Start/stop polling with dynamic interval (recursive setTimeout)
   useEffect(() => {
     if (steamId) {
-      checkActiveMatch(); // Initial check
-      
-      const getInterval = () => {
-        const duration = matchData?.duration || 0;
-        return duration < EARLY_GAME_THRESHOLD ? POLLING_INTERVAL_FAST : POLLING_INTERVAL_SLOW;
+      let timeoutId = null;
+      let cancelled = false;
+
+      const runLoop = async () => {
+        if (cancelled) return;
+        await checkActiveMatch();
+        if (cancelled) return;
+        const duration = matchDataRef.current?.duration || 0;
+        const nextDelay = duration < EARLY_GAME_THRESHOLD ? POLLING_INTERVAL_FAST : POLLING_INTERVAL_SLOW;
+        timeoutId = setTimeout(runLoop, nextDelay);
       };
-      
-      intervalRef.current = setInterval(checkActiveMatch, getInterval());
-      
+
+      runLoop();
+
       return () => {
-        if (intervalRef.current) {
-          clearInterval(intervalRef.current);
-        }
+        cancelled = true;
+        if (timeoutId) clearTimeout(timeoutId);
         if (abortRef.current) {
           abortRef.current.abort();
         }
@@ -242,7 +236,7 @@ export function useLiveGame() {
       setGameState('idle');
       setMatchData(null);
     }
-  }, [steamId, checkActiveMatch, matchData?.duration]);
+  }, [steamId, checkActiveMatch]);
 
   // Manual refresh
   const refresh = useCallback(() => {
@@ -298,6 +292,14 @@ export function useLiveGame() {
       previousPhaseRef.current = currentPhase;
     }
   }, [gameState, matchData, getGamePhase, addNotification, audio]);
+
+  // Cleanup notification timers on unmount
+  useEffect(() => {
+    return () => {
+      notificationTimersRef.current.forEach(clearTimeout);
+      notificationTimersRef.current = [];
+    };
+  }, []);
 
   // Get recent match history
   const getRecentMatches = useCallback(() => {

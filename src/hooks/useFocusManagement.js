@@ -90,6 +90,7 @@ export function useReturnFocus(returnFocusRef) {
 /**
  * Handle focus management for keyboard navigation patterns
  * @param {Object} options - Configuration options
+ * @param {React.RefObject} options.containerRef - Optional container to listen on instead of document
  */
 export function useKeyboardNavigation({
   onArrowUp,
@@ -101,9 +102,13 @@ export function useKeyboardNavigation({
   onHome,
   onEnd,
   isActive = true,
+  containerRef = null,
 }) {
   useEffect(() => {
     if (!isActive) return;
+
+    const target = containerRef?.current || document;
+    if (!target) return;
 
     const handleKeyDown = (e) => {
       switch (e.key) {
@@ -134,7 +139,7 @@ export function useKeyboardNavigation({
       }
     };
 
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isActive, onArrowUp, onArrowDown, onArrowLeft, onArrowRight, onEnter, onEscape, onHome, onEnd]);
+    target.addEventListener('keydown', handleKeyDown);
+    return () => target.removeEventListener('keydown', handleKeyDown);
+  }, [isActive, containerRef, onArrowUp, onArrowDown, onArrowLeft, onArrowRight, onEnter, onEscape, onHome, onEnd]);
 }

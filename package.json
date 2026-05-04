@@ -2,6 +2,8 @@
   "name": "deadlockcoach",
   "private": true,
   "version": "0.0.1",
+  "description": "Aplicación de coaching para Deadlock con estadísticas, builds, counter-picks y consejos basados en datos del meta actual.",
+  "author": "robertoteto6",
   "homepage": ".",
   "type": "module",
   "main": "electron/main.cjs",

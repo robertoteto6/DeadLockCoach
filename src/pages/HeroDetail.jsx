@@ -29,39 +29,34 @@ export default function HeroDetail() {
   const [tabTransition, setTabTransition] = useState(false);
   const [showWinRateChart, setShowWinRateChart] = useState(false);
 
-  const { data: heroes } = useApi(() => getHeroes());
-  const { data: allItems } = useApi(() => getItems());
-  const { data: heroStats } = useApi(() => getHeroStats());
+  const { data: heroes } = useApi((opts) => getHeroes(opts));
+  const { data: allItems } = useApi((opts) => getItems(opts));
+  const { data: heroStats } = useApi((opts) => getHeroStats(opts));
   const { data: counters } = useApi(
-    () => getHeroCounterStats({ same_lane_filter: false, min_matches: 50 }), [heroId]
+    (opts) => getHeroCounterStats({ same_lane_filter: false, min_matches: 50 }, opts), [heroId]
   );
   const { data: synergies } = useApi(
-    () => getHeroSynergyStats({ same_lane_filter: false, min_matches: 50 }), [heroId]
+    (opts) => getHeroSynergyStats({ same_lane_filter: false, min_matches: 50 }, opts), [heroId]
   );
   const { data: itemStats } = useApi(
-    () => getItemStats({ hero_ids: heroId, min_matches: 50 }), [heroId]
+    (opts) => getItemStats({ hero_ids: heroId, min_matches: 50 }, opts), [heroId]
   );
   const { data: builds } = useApi(
-    () => searchBuilds({ hero_id: heroId, limit: 10 }), [heroId]
+    (opts) => searchBuilds({ hero_id: heroId, limit: 10 }, opts), [heroId]
   );
   const { data: abilityOrder } = useApi(
-    () => getAbilityOrderStats(heroId, { min_matches: 50 }), [heroId]
+    (opts) => getAbilityOrderStats(heroId, { min_matches: 50 }, opts), [heroId]
   );
   const { data: killDeathStats } = useApi(
-    () => getKillDeathStats({ hero_id: heroId }), [heroId]
+    (opts) => getKillDeathStats({ hero_id: heroId }, opts), [heroId]
   );
 
   const handleTabChange = (newTab) => {
     if (newTab === activeTab) return;
-    setTabTransition(true);
-    setTabLoading(true);
+    setTabLoading(false);
+    setTabTransition(false);
     setActiveTab(newTab);
     setSearchParams({ tab: newTab }, { replace: true });
-    
-    setTimeout(() => {
-      setTabLoading(false);
-      setTimeout(() => setTabTransition(false), 150);
-    }, 200);
   };
 
   // Hero info
@@ -96,6 +91,19 @@ export default function HeroDetail() {
       setActiveTab(tab);
     }
   }, [searchParams, activeTab]);
+
+  // Fetch historical win rate data from API
+  const { data: winRateHistory, loading: historyLoading, error: historyError } = useApi(
+    () => getHeroWinRateHistory(heroId),
+    [heroId]
+  );
+
+  const filteredHeroes = useMemo(() => {
+    const heroList = heroes ? Object.values(heroes) : [];
+    if (!compareSearch) return heroList.filter(h => h.id !== parseInt(heroId));
+    const q = compareSearch.toLowerCase();
+    return heroList.filter(h => h.id !== parseInt(heroId) && h.name.toLowerCase().includes(q));
+  }, [heroes, compareSearch, heroId]);
 
   if (!hero) return <PageLoader />;
 
@@ -140,12 +148,6 @@ export default function HeroDetail() {
     { id: 'killdeath', label: 'K/D' },
     { id: 'builds', label: 'Builds' },
   ];
-
-  // Fetch historical win rate data from API
-  const { data: winRateHistory, loading: historyLoading, error: historyError } = useApi(
-    () => getHeroWinRateHistory(heroId),
-    [heroId]
-  );
 
   const WinRateChart = ({ data }) => {
     if (!data || data.length === 0) return null;
@@ -219,12 +221,6 @@ export default function HeroDetail() {
     navigate(`/compare?heroes=${heroId},${compareHeroId}`);
   };
 
-  const filteredHeroes = useMemo(() => {
-    if (!compareSearch) return heroList.filter(h => h.id !== parseInt(heroId));
-    const q = compareSearch.toLowerCase();
-    return heroList.filter(h => h.id !== parseInt(heroId) && h.name.toLowerCase().includes(q));
-  }, [heroList, compareSearch, heroId]);
-
   return (
     <div className="page-content animate-in">
       {/* Hero Header */}
@@ -243,7 +239,7 @@ export default function HeroDetail() {
         </div>
         <div className="hero-detail-banner">
           <div className="hero-detail-portrait">
-            <img src={getHeroImageUrl(heroId)} alt={hero.name} />
+            <img src={getHeroImageUrl(hero)} alt={hero.name} />
           </div>
           <div className="hero-detail-info">
             <div className="hero-detail-title">
@@ -483,7 +479,7 @@ export default function HeroDetail() {
                         <div key={i} className="ability-order-step">
                           <span className="ability-order-level">Nivel {i + 1}</span>
                           <img
-                            src={abilityInfo?.icon_url || getHeroIconUrl(heroId)}
+                            src={abilityInfo?.icon_url || getHeroIconUrl(hero)}
                             alt={abilityInfo?.name || `Ability #${abilityId}`}
                             className="ability-order-icon"
                             onError={(e) => { e.target.style.display = 'none'; }}
@@ -578,7 +574,7 @@ export default function HeroDetail() {
                         return (
                           <div key={j} className="build-item" title={slotItem.name}>
                             <img
-                              src={getItemImageUrl(slot.item_id)}
+                              src={getItemImageUrl(slotItem)}
                               alt={slotItem.name}
                               className="build-item-icon"
                               loading="lazy"
@@ -620,7 +616,7 @@ export default function HeroDetail() {
                         return (
                           <div key={i} className="kd-row">
                             <img
-                              src={getHeroImageUrl(stat.enemy_hero_id)}
+                              src={getHeroImageUrl(enemyHero)}
                               alt={enemyHero?.name}
                               className="kd-hero-img"
                               onError={(e) => { e.target.style.display = 'none'; }}
@@ -643,7 +639,7 @@ export default function HeroDetail() {
                         return (
                           <div key={i} className="kd-row">
                             <img
-                              src={getHeroImageUrl(stat.enemy_hero_id)}
+                              src={getHeroImageUrl(enemyHero)}
                               alt={enemyHero?.name}
                               className="kd-hero-img"
                               onError={(e) => { e.target.style.display = 'none'; }}
@@ -668,7 +664,7 @@ export default function HeroDetail() {
                         return (
                           <div key={i} className="kd-row">
                             <img
-                              src={getHeroImageUrl(stat.enemy_hero_id)}
+                              src={getHeroImageUrl(enemyHero)}
                               alt={enemyHero?.name}
                               className="kd-hero-img"
                               onError={(e) => { e.target.style.display = 'none'; }}
@@ -713,7 +709,7 @@ export default function HeroDetail() {
                   className="compare-modal-item"
                   onClick={() => handleCompareSelect(h.id)}
                 >
-                  <img src={getHeroImageUrl(h.id)} alt={h.name} className="compare-modal-img" />
+                  <img src={getHeroImageUrl(h)} alt={h.name} className="compare-modal-img" />
                   <span>{h.name}</span>
                 </div>
               ))}

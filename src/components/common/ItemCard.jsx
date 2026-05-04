@@ -33,7 +33,7 @@ export default function ItemCard({ item, stats, onClick, showFavorite, isFavorit
       <div className="item-card-header">
         <div className="item-card-icon-wrapper">
           <img
-            src={getItemImageUrl(item.id)}
+            src={getItemImageUrl(item)}
             alt={item.name}
             className="item-card-icon"
             loading="lazy"

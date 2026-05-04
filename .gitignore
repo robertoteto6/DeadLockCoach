@@ -22,3 +22,15 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Build directories
+dist-electron
+build
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Test coverage
+coverage

@@ -7,8 +7,17 @@ const ASSETS_BASE = 'https://assets.deadlock-api.com';
 const CACHE_KEY_PREFIX = 'deadlockcoach_cache_';
 const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 
+function simpleHash(str) {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) {
+    h = Math.imul(31, h) + str.charCodeAt(i);
+    h = h | 0;
+  }
+  return (h >>> 0).toString(16);
+}
+
 function getCacheKey(url) {
-  return CACHE_KEY_PREFIX + btoa(url);
+  return CACHE_KEY_PREFIX + simpleHash(url);
 }
 
 function getCachedData(key) {
@@ -85,16 +94,20 @@ async function apiFetch(url, options = {}, retryCount = 0) {
   const MAX_RETRIES = 3;
   const RETRY_DELAY_BASE = 1000; // 1 second
 
+  const { skipCache, ...fetchOptions } = options;
   const cacheKey = getCacheKey(url);
-  const cached = getCachedData(cacheKey);
-  if (cached) return cached;
+
+  if (!skipCache) {
+    const cached = getCachedData(cacheKey);
+    if (cached) return cached;
+  }
 
   try {
     const response = await fetch(url, {
-      ...options,
+      ...fetchOptions,
       headers: {
         'Accept': 'application/json',
-        ...options.headers,
+        ...fetchOptions.headers,
       },
     });
 
@@ -108,7 +121,7 @@ async function apiFetch(url, options = {}, retryCount = 0) {
       }
 
       let errorMessage = 'Error al conectar con la API';
-      
+
       if (response.status === 404) {
         errorMessage = 'Recurso no encontrado';
       } else if (response.status === 429) {
@@ -120,12 +133,14 @@ async function apiFetch(url, options = {}, retryCount = 0) {
       } else {
         errorMessage = `Error: ${response.status} ${response.statusText}`;
       }
-      
+
       throw new Error(errorMessage);
     }
 
     const data = await response.json();
-    setCachedData(cacheKey, data);
+    if (!skipCache) {
+      setCachedData(cacheKey, data);
+    }
     return data;
   } catch (error) {
     // Don't retry if it was manually aborted
@@ -133,32 +148,26 @@ async function apiFetch(url, options = {}, retryCount = 0) {
       throw error;
     }
 
-    // Retry on network errors
-    if (retryCount < MAX_RETRIES && (error.name === 'TypeError' || error.message === 'Failed to fetch')) {
-      const delay = RETRY_DELAY_BASE * Math.pow(2, retryCount);
-      console.warn(`Network retry ${retryCount + 1}/${MAX_RETRIES} for ${url} after ${delay}ms`);
-      await new Promise(resolve => setTimeout(resolve, delay));
-      return apiFetch(url, options, retryCount + 1);
-    }
-
     console.error(`Failed to fetch ${url}:`, error);
-    
+
     // Provide more specific error messages for network errors
     if (error.name === 'TypeError' && error.message === 'Failed to fetch') {
       // Try to return cached data even if expired when offline
-      try {
-        const fallbackCached = localStorage.getItem(cacheKey);
-        if (fallbackCached) {
-          const entry = JSON.parse(fallbackCached);
-          console.log('Returning cached data in offline mode');
-          return { ...entry.data, _offline: true, _cached: true };
+      if (!skipCache) {
+        try {
+          const fallbackCached = localStorage.getItem(cacheKey);
+          if (fallbackCached) {
+            const entry = JSON.parse(fallbackCached);
+            console.log('Returning cached data in offline mode');
+            return { ...entry.data, _offline: true, _cached: true };
+          }
+        } catch (e) {
+          // Ignore cache read errors
         }
-      } catch (e) {
-        // Ignore cache read errors
       }
       throw new Error('No hay conexión a internet. Por favor, verifica tu conexión.');
     }
-    
+
     throw error;
   }
 }
@@ -195,45 +204,40 @@ export function getAllCachedData() {
 
 // ── Assets API ──
 
-export async function getHeroes() {
-  return apiFetch(`${ASSETS_BASE}/v2/heroes?language=english`);
+export async function getHeroes(opts = {}) {
+  return apiFetch(`${ASSETS_BASE}/v2/heroes?language=english`, opts);
 }
 
-export async function getItems() {
-  return apiFetch(`${ASSETS_BASE}/v2/items?language=english`);
+export async function getItems(opts = {}) {
+  return apiFetch(`${ASSETS_BASE}/v2/items?language=english`, opts);
 }
 
-export async function getRanks() {
-  return apiFetch(`${ASSETS_BASE}/v2/ranks`);
+export async function getRanks(opts = {}) {
+  return apiFetch(`${ASSETS_BASE}/v2/ranks`, opts);
 }
 
-// Hero image URL helper
-export function getHeroImageUrl(heroId) {
-  return `${ASSETS_BASE}/v2/heroes/${heroId}/portrait`;
+// Hero image URL helper (extracts from hero object since API v2 embeds full URLs)
+export function getHeroImageUrl(hero) {
+  return hero?.images?.icon_hero_card || hero?.images?.icon_hero_card_webp || null;
 }
 
-export function getHeroIconUrl(heroId) {
-  return `${ASSETS_BASE}/v2/heroes/${heroId}/icon`;
+export function getHeroIconUrl(hero) {
+  return hero?.images?.icon_image_small || hero?.images?.icon_image_small_webp || null;
 }
 
-export function getItemImageUrl(itemId) {
-  return `${ASSETS_BASE}/v2/items/${itemId}/image`;
+// Item image URL helper (extracts from item object since API v2 embeds full URLs)
+export function getItemImageUrl(item) {
+  return item?.image || item?.image_webp || null;
 }
 
 // ── Hero History API ──
 
-export async function getHeroWinRateHistory(heroId) {
-  // Production endpoint placeholder for hero win rate history over time
-  // The deadlock-api.com does not currently expose per-hero historical win rate series.
-  // When the endpoint becomes available, replace the fallback below with:
-  // return apiFetch(`${API_BASE}/v1/analytics/hero-stats/history?hero_id=${heroId}`);
+export async function getHeroWinRateHistory(heroId, opts = {}) {
   try {
-    const response = await apiFetch(`${API_BASE}/v1/analytics/hero-stats/history?hero_id=${heroId}`);
+    const response = await apiFetch(`${API_BASE}/v1/analytics/hero-stats/history?hero_id=${heroId}`, opts);
     if (Array.isArray(response)) return response;
     return [];
   } catch (e) {
-    // Gracefully degrade: return empty history so the UI shows a "no data" placeholder
-    // instead of crashing or showing fake random data.
     console.warn('Hero win rate history endpoint unavailable, returning empty:', e.message);
     return [];
   }
@@ -241,49 +245,49 @@ export async function getHeroWinRateHistory(heroId) {
 
 // ── Analytics API ──
 
-export async function getHeroStats(params = {}) {
+export async function getHeroStats(params = {}, opts = {}) {
   const query = new URLSearchParams(params).toString();
-  return apiFetch(`${API_BASE}/v1/analytics/hero-stats${query ? '?' + query : ''}`);
+  return apiFetch(`${API_BASE}/v1/analytics/hero-stats${query ? '?' + query : ''}`, opts);
 }
 
-export async function getHeroCounterStats(params = {}) {
+export async function getHeroCounterStats(params = {}, opts = {}) {
   const query = new URLSearchParams(params).toString();
-  return apiFetch(`${API_BASE}/v1/analytics/hero-counter-stats${query ? '?' + query : ''}`);
+  return apiFetch(`${API_BASE}/v1/analytics/hero-counter-stats${query ? '?' + query : ''}`, opts);
 }
 
-export async function getHeroSynergyStats(params = {}) {
+export async function getHeroSynergyStats(params = {}, opts = {}) {
   const query = new URLSearchParams(params).toString();
-  return apiFetch(`${API_BASE}/v1/analytics/hero-synergy-stats${query ? '?' + query : ''}`);
+  return apiFetch(`${API_BASE}/v1/analytics/hero-synergy-stats${query ? '?' + query : ''}`, opts);
 }
 
-export async function getItemStats(params = {}) {
+export async function getItemStats(params = {}, opts = {}) {
   const query = new URLSearchParams(params).toString();
-  return apiFetch(`${API_BASE}/v1/analytics/item-stats${query ? '?' + query : ''}`);
+  return apiFetch(`${API_BASE}/v1/analytics/item-stats${query ? '?' + query : ''}`, opts);
 }
 
-export async function getAbilityOrderStats(heroId, params = {}) {
+export async function getAbilityOrderStats(heroId, params = {}, opts = {}) {
   const query = new URLSearchParams({ hero_id: heroId, ...params }).toString();
-  return apiFetch(`${API_BASE}/v1/analytics/ability-order-stats?${query}`);
+  return apiFetch(`${API_BASE}/v1/analytics/ability-order-stats?${query}`, opts);
 }
 
-export async function getHeroBanStats(params = {}) {
+export async function getHeroBanStats(params = {}, opts = {}) {
   const query = new URLSearchParams(params).toString();
-  return apiFetch(`${API_BASE}/v1/analytics/hero-ban-stats${query ? '?' + query : ''}`);
+  return apiFetch(`${API_BASE}/v1/analytics/hero-ban-stats${query ? '?' + query : ''}`, opts);
 }
 
-export async function getBadgeDistribution(params = {}) {
+export async function getBadgeDistribution(params = {}, opts = {}) {
   const query = new URLSearchParams(params).toString();
-  return apiFetch(`${API_BASE}/v1/analytics/badge-distribution${query ? '?' + query : ''}`);
+  return apiFetch(`${API_BASE}/v1/analytics/badge-distribution${query ? '?' + query : ''}`, opts);
 }
 
-export async function getGameStats(params = {}) {
+export async function getGameStats(params = {}, opts = {}) {
   const query = new URLSearchParams(params).toString();
-  return apiFetch(`${API_BASE}/v1/analytics/game-stats${query ? '?' + query : ''}`);
+  return apiFetch(`${API_BASE}/v1/analytics/game-stats${query ? '?' + query : ''}`, opts);
 }
 
 // ── Builds API ──
 
-export async function searchBuilds(params = {}) {
+export async function searchBuilds(params = {}, opts = {}) {
   const query = new URLSearchParams({
     sort_by: 'weekly_favorites',
     sort_direction: 'desc',
@@ -291,202 +295,200 @@ export async function searchBuilds(params = {}) {
     limit: 20,
     ...params,
   }).toString();
-  return apiFetch(`${API_BASE}/v1/builds?${query}`);
+  return apiFetch(`${API_BASE}/v1/builds?${query}`, opts);
 }
 
 // ── Player API ──
 
-export async function getPlayerMatchHistory(accountId) {
-  return apiFetch(`${API_BASE}/v1/players/${accountId}/match-history`);
+export async function getPlayerMatchHistory(accountId, opts = {}) {
+  const { params, ...fetchOpts } = opts;
+  const query = params ? '?' + new URLSearchParams(params).toString() : '';
+  return apiFetch(`${API_BASE}/v1/players/${accountId}/match-history${query}`, fetchOpts);
 }
 
-export async function getPlayerHeroStats(accountIds, params = {}) {
+export async function getPlayerHeroStats(accountIds, params = {}, opts = {}) {
   const query = new URLSearchParams({ account_ids: accountIds, ...params }).toString();
-  return apiFetch(`${API_BASE}/v1/players/hero-stats?${query}`);
+  return apiFetch(`${API_BASE}/v1/players/hero-stats?${query}`, opts);
 }
 
-export async function getPlayerMMRHistory(accountId) {
-  return apiFetch(`${API_BASE}/v1/players/${accountId}/mmr-history`);
+export async function getPlayerMMRHistory(accountId, opts = {}) {
+  return apiFetch(`${API_BASE}/v1/players/${accountId}/mmr-history`, opts);
 }
 
-export async function searchSteamPlayer(query) {
-  return apiFetch(`${API_BASE}/v1/players/steam-search?search_query=${encodeURIComponent(query)}`);
+export async function searchSteamPlayer(query, opts = {}) {
+  return apiFetch(`${API_BASE}/v1/players/steam-search?search_query=${encodeURIComponent(query)}`, opts);
 }
 
-export async function getSteamProfiles(accountIds) {
+export async function getSteamProfiles(accountIds, opts = {}) {
   const query = new URLSearchParams({ account_ids: accountIds }).toString();
-  return apiFetch(`${API_BASE}/v1/players/steam?${query}`);
+  return apiFetch(`${API_BASE}/v1/players/steam?${query}`, opts);
 }
 
-// ── Match API ──
-
-export async function getMatchMetadata(matchId) {
-  return apiFetch(`${API_BASE}/v1/matches/${matchId}/metadata`);
+export async function getMatchMetadata(matchId, opts = {}) {
+  return apiFetch(`${API_BASE}/v1/matches/${matchId}/metadata`, opts);
 }
 
-// ── Patches ──
-
-export async function getPatches() {
-  return apiFetch(`${API_BASE}/v1/patches`);
+export async function getPatches(opts = {}) {
+  return apiFetch(`${API_BASE}/v1/patches`, opts);
 }
 
 // ── Leaderboard ──
 
-export async function getLeaderboard(region = 'Europe') {
-  return apiFetch(`${API_BASE}/v1/leaderboard/${region}`);
+export async function getLeaderboard(region = 'Europe', opts = {}) {
+  return apiFetch(`${API_BASE}/v1/leaderboard/${region}`, opts);
 }
 
-export async function getLeaderboardRaw(region = 'Europe') {
-  return apiFetch(`${API_BASE}/v1/leaderboard/${region}/raw`);
+export async function getLeaderboardRaw(region = 'Europe', opts = {}) {
+  return apiFetch(`${API_BASE}/v1/leaderboard/${region}/raw`, opts);
 }
 
-export async function getLeaderboardByHero(region = 'Europe', heroId) {
-  return apiFetch(`${API_BASE}/v1/leaderboard/${region}/${heroId}`);
+export async function getLeaderboardByHero(region = 'Europe', heroId, opts = {}) {
+  return apiFetch(`${API_BASE}/v1/leaderboard/${region}/${heroId}`, opts);
 }
 
-export async function getLeaderboardByHeroRaw(region = 'Europe', heroId) {
-  return apiFetch(`${API_BASE}/v1/leaderboard/${region}/${heroId}/raw`);
+export async function getLeaderboardByHeroRaw(region = 'Europe', heroId, opts = {}) {
+  return apiFetch(`${API_BASE}/v1/leaderboard/${region}/${heroId}/raw`, opts);
 }
 
 // ── Analytics Extended ──
 
-export async function getBuildItemStats(params = {}) {
+export async function getBuildItemStats(params = {}, opts = {}) {
   const query = new URLSearchParams(params).toString();
-  return apiFetch(`${API_BASE}/v1/analytics/build-item-stats${query ? '?' + query : ''}`);
+  return apiFetch(`${API_BASE}/v1/analytics/build-item-stats${query ? '?' + query : ''}`, opts);
 }
 
-export async function getHeroBuildStats(heroId, params = {}) {
+export async function getHeroBuildStats(heroId, params = {}, opts = {}) {
   const query = new URLSearchParams(params).toString();
-  return apiFetch(`${API_BASE}/v1/analytics/hero-build-stats/${heroId}${query ? '?' + query : ''}`);
+  return apiFetch(`${API_BASE}/v1/analytics/hero-build-stats/${heroId}${query ? '?' + query : ''}`, opts);
 }
 
-export async function getHeroCombStats(params = {}) {
+export async function getHeroCombStats(params = {}, opts = {}) {
   const query = new URLSearchParams(params).toString();
-  return apiFetch(`${API_BASE}/v1/analytics/hero-comb-stats${query ? '?' + query : ''}`);
+  return apiFetch(`${API_BASE}/v1/analytics/hero-comb-stats${query ? '?' + query : ''}`, opts);
 }
 
-export async function getItemPermutationStats(params = {}) {
+export async function getItemPermutationStats(params = {}, opts = {}) {
   const query = new URLSearchParams(params).toString();
-  return apiFetch(`${API_BASE}/v1/analytics/item-permutation-stats${query ? '?' + query : ''}`);
+  return apiFetch(`${API_BASE}/v1/analytics/item-permutation-stats${query ? '?' + query : ''}`, opts);
 }
 
-export async function getKillDeathStats(params = {}) {
+export async function getKillDeathStats(params = {}, opts = {}) {
   const query = new URLSearchParams(params).toString();
-  return apiFetch(`${API_BASE}/v1/analytics/kill-death-stats${query ? '?' + query : ''}`);
+  return apiFetch(`${API_BASE}/v1/analytics/kill-death-stats${query ? '?' + query : ''}`, opts);
 }
 
-export async function getPlayerPerformanceCurve(params = {}) {
+export async function getPlayerPerformanceCurve(params = {}, opts = {}) {
   const query = new URLSearchParams(params).toString();
-  return apiFetch(`${API_BASE}/v1/analytics/player-performance-curve${query ? '?' + query : ''}`);
+  return apiFetch(`${API_BASE}/v1/analytics/player-performance-curve${query ? '?' + query : ''}`, opts);
 }
 
-export async function getPlayerStatsMetrics(params = {}) {
+export async function getPlayerStatsMetrics(params = {}, opts = {}) {
   const query = new URLSearchParams(params).toString();
-  return apiFetch(`${API_BASE}/v1/analytics/player-stats/metrics${query ? '?' + query : ''}`);
+  return apiFetch(`${API_BASE}/v1/analytics/player-stats/metrics${query ? '?' + query : ''}`, opts);
 }
 
-export async function getScoreboardHeroes(params = {}) {
+export async function getScoreboardHeroes(params = {}, opts = {}) {
   const query = new URLSearchParams(params).toString();
-  return apiFetch(`${API_BASE}/v1/analytics/scoreboards/heroes${query ? '?' + query : ''}`);
+  return apiFetch(`${API_BASE}/v1/analytics/scoreboards/heroes${query ? '?' + query : ''}`, opts);
 }
 
-export async function getScoreboardPlayers(params = {}) {
+export async function getScoreboardPlayers(params = {}, opts = {}) {
   const query = new URLSearchParams(params).toString();
-  return apiFetch(`${API_BASE}/v1/analytics/scoreboards/players${query ? '?' + query : ''}`);
+  return apiFetch(`${API_BASE}/v1/analytics/scoreboards/players${query ? '?' + query : ''}`, opts);
 }
 
 // ── Matches Extended ──
 
-export async function getActiveMatches() {
-  return apiFetch(`${API_BASE}/v1/matches/active`);
+export async function getActiveMatches(opts = {}) {
+  return apiFetch(`${API_BASE}/v1/matches/active`, opts);
 }
 
-export async function getActiveMatchesRaw() {
-  return apiFetch(`${API_BASE}/v1/matches/active/raw`);
+export async function getActiveMatchesRaw(opts = {}) {
+  return apiFetch(`${API_BASE}/v1/matches/active/raw`, opts);
 }
 
-export async function getRecentlyFetchedMatches() {
-  return apiFetch(`${API_BASE}/v1/matches/recently-fetched`);
+export async function getRecentlyFetchedMatches(opts = {}) {
+  return apiFetch(`${API_BASE}/v1/matches/recently-fetched`, opts);
 }
 
-export async function getMatchMetadataRaw(matchId) {
-  return apiFetch(`${API_BASE}/v1/matches/${matchId}/metadata/raw`);
+export async function getMatchMetadataRaw(matchId, opts = {}) {
+  return apiFetch(`${API_BASE}/v1/matches/${matchId}/metadata/raw`, opts);
 }
 
-export async function getMatchSalts(matchId) {
-  return apiFetch(`${API_BASE}/v1/matches/${matchId}/salts`);
+export async function getMatchSalts(matchId, opts = {}) {
+  return apiFetch(`${API_BASE}/v1/matches/${matchId}/salts`, opts);
 }
 
-export async function getMatchLiveUrl(matchId) {
-  return apiFetch(`${API_BASE}/v1/matches/${matchId}/live/url`);
+export async function getMatchLiveUrl(matchId, opts = {}) {
+  return apiFetch(`${API_BASE}/v1/matches/${matchId}/live/url`, opts);
 }
 
 // ── Players Extended ──
 
-export async function getPlayerMMR(accountId) {
-  return apiFetch(`${API_BASE}/v1/players/${accountId}/mmr`);
+export async function getPlayerMMR(accountId, opts = {}) {
+  return apiFetch(`${API_BASE}/v1/players/${accountId}/mmr`, opts);
 }
 
-export async function getPlayerMMRByHero(accountId, heroId) {
-  return apiFetch(`${API_BASE}/v1/players/${accountId}/mmr/${heroId}`);
+export async function getPlayerMMRByHero(accountId, heroId, opts = {}) {
+  return apiFetch(`${API_BASE}/v1/players/${accountId}/mmr/${heroId}`, opts);
 }
 
-export async function getMMRDistribution() {
-  return apiFetch(`${API_BASE}/v1/players/mmr/distribution`);
+export async function getMMRDistribution(opts = {}) {
+  return apiFetch(`${API_BASE}/v1/players/mmr/distribution`, opts);
 }
 
-export async function getMMRDistributionByHero(heroId) {
-  return apiFetch(`${API_BASE}/v1/players/mmr/distribution/${heroId}`);
+export async function getMMRDistributionByHero(heroId, opts = {}) {
+  return apiFetch(`${API_BASE}/v1/players/mmr/distribution/${heroId}`, opts);
 }
 
-export async function getPlayerAccountStats(accountId) {
-  return apiFetch(`${API_BASE}/v1/players/${accountId}/account-stats`);
+export async function getPlayerAccountStats(accountId, opts = {}) {
+  return apiFetch(`${API_BASE}/v1/players/${accountId}/account-stats`, opts);
 }
 
-export async function getPlayerCard(accountId) {
-  return apiFetch(`${API_BASE}/v1/players/${accountId}/card`);
+export async function getPlayerCard(accountId, opts = {}) {
+  return apiFetch(`${API_BASE}/v1/players/${accountId}/card`, opts);
 }
 
-export async function getPlayerEnemyStats(accountId) {
-  return apiFetch(`${API_BASE}/v1/players/${accountId}/enemy-stats`);
+export async function getPlayerEnemyStats(accountId, opts = {}) {
+  return apiFetch(`${API_BASE}/v1/players/${accountId}/enemy-stats`, opts);
 }
 
-export async function getPlayerMateStats(accountId) {
-  return apiFetch(`${API_BASE}/v1/players/${accountId}/mate-stats`);
+export async function getPlayerMateStats(accountId, opts = {}) {
+  return apiFetch(`${API_BASE}/v1/players/${accountId}/mate-stats`, opts);
 }
 
-export async function getPlayerMMRHistoryByHero(accountId, heroId) {
-  return apiFetch(`${API_BASE}/v1/players/${accountId}/mmr-history/${heroId}`);
+export async function getPlayerMMRHistoryByHero(accountId, heroId, opts = {}) {
+  return apiFetch(`${API_BASE}/v1/players/${accountId}/mmr-history/${heroId}`, opts);
 }
 
 // ── Info & System ──
 
-export async function getApiInfo() {
-  return apiFetch(`${API_BASE}/v1/info`);
+export async function getApiInfo(opts = {}) {
+  return apiFetch(`${API_BASE}/v1/info`, opts);
 }
 
-export async function getApiHealth() {
-  return apiFetch(`${API_BASE}/v1/info/health`);
+export async function getApiHealth(opts = {}) {
+  return apiFetch(`${API_BASE}/v1/info/health`, opts);
 }
 
-export async function getPatchBigDays() {
-  return apiFetch(`${API_BASE}/v1/patches/big-days`);
+export async function getPatchBigDays(opts = {}) {
+  return apiFetch(`${API_BASE}/v1/patches/big-days`, opts);
 }
 
 // ── Commands ──
 
-export async function resolveCommand(text) {
-  return apiFetch(`${API_BASE}/v1/commands/resolve?command=${encodeURIComponent(text)}`);
+export async function resolveCommand(text, opts = {}) {
+  return apiFetch(`${API_BASE}/v1/commands/resolve?command=${encodeURIComponent(text)}`, opts);
 }
 
-export async function getAvailableVariables() {
-  return apiFetch(`${API_BASE}/v1/commands/variables/available`);
+export async function getAvailableVariables(opts = {}) {
+  return apiFetch(`${API_BASE}/v1/commands/variables/available`, opts);
 }
 
-export async function resolveVariable(text) {
-  return apiFetch(`${API_BASE}/v1/commands/variables/resolve?text=${encodeURIComponent(text)}`);
+export async function resolveVariable(text, opts = {}) {
+  return apiFetch(`${API_BASE}/v1/commands/variables/resolve?text=${encodeURIComponent(text)}`, opts);
 }
 
-export async function getWidgetVersions() {
-  return apiFetch(`${API_BASE}/v1/commands/widgets/versions`);
+export async function getWidgetVersions(opts = {}) {
+  return apiFetch(`${API_BASE}/v1/commands/widgets/versions`, opts);
 }
