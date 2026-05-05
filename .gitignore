@@ -42,3 +42,7 @@ build
 
 # Test coverage
 coverage
+
+# Lint reports
+lint-report.json
+lint-report2.json

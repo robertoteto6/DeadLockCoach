@@ -33,6 +33,7 @@ export function useApi(fetchFn, deps = [], optionsOrLoadingContext = 'Cargando d
     abortRef.current = controller;
 
     let loadingTimer;
+    let timeoutId;
     setError(null);
     setRetryCount(0);
     setLoadingStage(loadingContextRef.current);
@@ -44,9 +45,20 @@ export function useApi(fetchFn, deps = [], optionsOrLoadingContext = 'Cargando d
       setLoadingProgress(30);
     }, 150);
 
+    // Hard timeout so the UI cannot stay stuck forever if the request hangs
+    timeoutId = setTimeout(() => {
+      controller.abort();
+      if (abortRef.current === controller) {
+        setError('La solicitud tardó demasiado. Intenta recargar la página.');
+        setLoadingStage('Tiempo de espera agotado');
+        setLoading(false);
+      }
+    }, 15000);
+
     try {
       const result = await fetchFnRef.current({ signal: controller.signal });
       clearTimeout(loadingTimer);
+      clearTimeout(timeoutId);
       if (!controller.signal.aborted && abortRef.current === controller) {
         setData(result);
         setLoading(false);
@@ -55,6 +67,7 @@ export function useApi(fetchFn, deps = [], optionsOrLoadingContext = 'Cargando d
       }
     } catch (err) {
       clearTimeout(loadingTimer);
+      clearTimeout(timeoutId);
       if (err.name === 'AbortError' || controller.signal.aborted) return;
       if (abortRef.current !== controller) return;
       setError(err.message || 'Failed to fetch data');
@@ -74,6 +87,7 @@ export function useApi(fetchFn, deps = [], optionsOrLoadingContext = 'Cargando d
     let stale = false;
 
     let loadingTimer;
+    let timeoutId;
 
     (async () => {
       setError(null);
@@ -89,9 +103,20 @@ export function useApi(fetchFn, deps = [], optionsOrLoadingContext = 'Cargando d
         }
       }, 150);
 
+      // Hard timeout so the UI cannot stay stuck forever if the request hangs
+      timeoutId = setTimeout(() => {
+        if (!stale) {
+          controller.abort();
+          setError('La solicitud tardó demasiado. Intenta recargar la página.');
+          setLoadingStage('Tiempo de espera agotado');
+          setLoading(false);
+        }
+      }, 15000);
+
       try {
         const result = await fetchFnRef.current({ signal: controller.signal });
         clearTimeout(loadingTimer);
+        clearTimeout(timeoutId);
         if (!stale && !controller.signal.aborted) {
           setData(result);
           setLoading(false);
@@ -100,6 +125,7 @@ export function useApi(fetchFn, deps = [], optionsOrLoadingContext = 'Cargando d
         }
       } catch (err) {
         clearTimeout(loadingTimer);
+        clearTimeout(timeoutId);
         if (stale || controller.signal.aborted || err.name === 'AbortError') return;
         setError(err.message || 'Failed to fetch data');
         setLoadingStage('Error al cargar');

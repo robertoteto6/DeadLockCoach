@@ -1,0 +1,44 @@
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
+import SettingsDropdown from '../SettingsDropdown';
+
+describe('SettingsDropdown', () => {
+  const defaultProps = {
+    colorblindMode: 'none',
+    setColorblind: vi.fn(),
+    fontSize: 'normal',
+    onFontSizeChange: vi.fn(),
+    highContrast: false,
+    onContrastToggle: vi.fn(),
+    tourEnabled: true,
+    onTourToggle: vi.fn(),
+    onStartTour: vi.fn(),
+    onClose: vi.fn(),
+    settingsRef: { current: null },
+  };
+
+  it('renders correctly', () => {
+    render(<SettingsDropdown {...defaultProps} />);
+    expect(screen.getByText('Accesibilidad')).toBeInTheDocument();
+  });
+
+  it('displays colorblind mode options', () => {
+    render(<SettingsDropdown {...defaultProps} />);
+    expect(screen.getByText('Modo daltónico:')).toBeInTheDocument();
+    expect(screen.getByRole('combobox')).toBeInTheDocument();
+  });
+
+  it('calls onFontSizeChange when font size buttons are clicked', () => {
+    render(<SettingsDropdown {...defaultProps} />);
+    const smallBtn = screen.getByText('A-');
+    fireEvent.click(smallBtn);
+    expect(defaultProps.onFontSizeChange).toHaveBeenCalledWith('small');
+  });
+
+  it('toggles high contrast when checkbox is clicked', () => {
+    render(<SettingsDropdown {...defaultProps} />);
+    const checkbox = screen.getByRole('checkbox', { name: /alto contraste/i });
+    fireEvent.click(checkbox);
+    expect(defaultProps.onContrastToggle).toHaveBeenCalled();
+  });
+});
