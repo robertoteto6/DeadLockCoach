@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { useState, useRef, useCallback, useMemo } from 'react';
 
 /**
  * Virtual scroll hook for efficiently rendering large lists
@@ -46,79 +46,3 @@ export function useVirtualScroll(items, options = {}) {
   };
 }
 
-/**
- * Lazy loading hook for images and content
- * @param {boolean} shouldLoad - Whether to start loading
- * @param {number} delay - Delay before loading (ms)
- */
-export function useLazyLoad(shouldLoad = true, delay = 0) {
-  const [isLoaded, setIsLoaded] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-
-  useEffect(() => {
-    if (!shouldLoad) return;
-
-    const timer = setTimeout(() => {
-      setIsLoading(true);
-      // Simulate async loading
-      requestAnimationFrame(() => {
-        setIsLoaded(true);
-        setIsLoading(false);
-      });
-    }, delay);
-
-    return () => clearTimeout(timer);
-  }, [shouldLoad, delay]);
-
-  return { isLoaded, isLoading };
-}
-
-/**
- * Debounce hook for performance optimization
- * @param {Function} fn - Function to debounce
- * @param {number} delay - Delay in ms
- */
-export function useDebounce(fn, delay) {
-  const timeoutRef = useRef(null);
-
-  return useCallback(
-    (...args) => {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-      }
-      timeoutRef.current = setTimeout(() => {
-        fn(...args);
-      }, delay);
-    },
-    [fn, delay]
-  );
-}
-
-/**
- * Throttle hook for performance optimization
- * @param {Function} fn - Function to throttle
- * @param {number} delay - Delay in ms
- */
-export function useThrottle(fn, delay) {
-  const lastRunRef = useRef(Date.now());
-  const timeoutRef = useRef(null);
-
-  return useCallback(
-    (...args) => {
-      const now = Date.now();
-      if (now - lastRunRef.current >= delay) {
-        fn(...args);
-        lastRunRef.current = now;
-      } else {
-        if (timeoutRef.current) {
-          clearTimeout(timeoutRef.current);
-        }
-        timeoutRef.current = setTimeout(() => {
-          fn(...args);
-          lastRunRef.current = Date.now();
-        }, delay - (now - lastRunRef.current));
-      }
-    },
-    [fn, delay]
-  );
-}

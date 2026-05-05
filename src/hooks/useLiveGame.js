@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { getHeroCounterStats, getAbilityOrderStats, getItemStats, getPlayerMatchHistory, getMatchMetadata } from '../api/deadlockApi';
+import { getHeroCounterStats, getAbilityOrderStats, getItemStats, getPlayerMatchHistory, getMatchMetadata, searchSteamPlayer } from '../api/deadlockApi';
 import { useAudioAlerts } from '../utils/audioAlerts';
 
 const POLLING_INTERVAL_FAST = 5000; // 5 seconds during first 2 minutes
 const POLLING_INTERVAL_SLOW = 15000; // 15 seconds after
 const EARLY_GAME_THRESHOLD = 120; // 2 minutes in seconds
 const STEAM_ID_KEY = 'deadlockcoach_steam_id';
+const RESOLVED_STEAM_ID_KEY = 'deadlockcoach_resolved_steam_id';
 const LAST_MATCH_KEY = 'deadlockcoach_last_match';
 
 /**
@@ -14,6 +15,7 @@ const LAST_MATCH_KEY = 'deadlockcoach_last_match';
  */
 export function useLiveGame() {
   const [steamId, setSteamId] = useState(() => localStorage.getItem(STEAM_ID_KEY) || '');
+  const [resolvedSteamId, setResolvedSteamId] = useState(() => localStorage.getItem(RESOLVED_STEAM_ID_KEY) || '');
   const [gameState, setGameState] = useState('idle'); // 'idle', 'searching', 'in_game', 'game_ended', 'error'
   const [matchData, setMatchData] = useState(null);
   const [error, setError] = useState(null);
@@ -22,39 +24,100 @@ export function useLiveGame() {
   const [abilityOrderStats, setAbilityOrderStats] = useState(null);
   const [heroItemStats, setHeroItemStats] = useState(null);
   const [notifications, setNotifications] = useState([]);
-  const intervalRef = useRef(null);
   const abortRef = useRef(null);
   const notificationTimersRef = useRef([]);
   const previousPhaseRef = useRef(null);
   const previousGameStateRef = useRef('idle');
   const matchDataRef = useRef(matchData);
   const gameStateRef = useRef(gameState);
+  const lastAnalyzedHeroRef = useRef(null);
+  const gameEndTimeoutRef = useRef(null);
 
   useEffect(() => { matchDataRef.current = matchData; }, [matchData]);
   useEffect(() => { gameStateRef.current = gameState; }, [gameState]);
-  
+
   const audio = useAudioAlerts();
 
+  // Resolve Steam username to numeric account ID via API
+  const resolveSteamId = useCallback(async (input) => {
+    const cleaned = input.trim();
+    if (!cleaned) return null;
+
+    // If already numeric, use directly
+    if (/^\d+$/.test(cleaned)) {
+      return cleaned;
+    }
+
+    // Otherwise search by username
+    try {
+      const result = await searchSteamPlayer(cleaned, { skipCache: true });
+      // Response can be an object or an array of players
+      const player = Array.isArray(result) ? result[0] : result;
+      const accountId = player?.account_id || player?.steam_account_id;
+      if (accountId) {
+        return String(accountId);
+      }
+      throw new Error(`No se encontró el jugador "${cleaned}"`);
+    } catch (err) {
+      throw new Error(`Error al buscar "${cleaned}": ${err.message}`, { cause: err });
+    }
+  }, []);
+
+  // Auto-resolve saved non-numeric steamId on mount (e.g. from previous sessions)
+  useEffect(() => {
+    if (steamId && !resolvedSteamId) {
+      resolveSteamId(steamId).then(resolved => {
+        if (resolved) {
+          localStorage.setItem(RESOLVED_STEAM_ID_KEY, resolved);
+          setResolvedSteamId(resolved);
+        }
+      }).catch(err => {
+        setError(err.message);
+        setGameState('error');
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Save Steam ID to localStorage
-  const saveSteamId = useCallback((id) => {
+  const saveSteamId = useCallback(async (id) => {
     const cleanedId = id.trim();
     if (cleanedId) {
       localStorage.setItem(STEAM_ID_KEY, cleanedId);
       setSteamId(cleanedId);
+
+      try {
+        const resolved = await resolveSteamId(cleanedId);
+        if (resolved) {
+          localStorage.setItem(RESOLVED_STEAM_ID_KEY, resolved);
+          setResolvedSteamId(resolved);
+          setError(null);
+          setGameState('idle');
+        }
+      } catch (err) {
+        setError(err.message);
+        setGameState('error');
+        setResolvedSteamId('');
+      }
     } else {
       localStorage.removeItem(STEAM_ID_KEY);
+      localStorage.removeItem(RESOLVED_STEAM_ID_KEY);
       localStorage.removeItem(LAST_MATCH_KEY);
       setSteamId('');
+      setResolvedSteamId('');
+      setError(null);
+      setGameState('idle');
     }
-  }, []);
+  }, [resolveSteamId]);
 
   // Add notification helper
   const addNotification = useCallback((notification) => {
-    const id = Date.now().toString();
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
     setNotifications(prev => [...prev.slice(-4), { ...notification, id }]);
     // Auto remove after 5 seconds
     const timerId = setTimeout(() => {
       setNotifications(prev => prev.filter(n => n.id !== id));
+      notificationTimersRef.current = notificationTimersRef.current.filter(t => t !== timerId);
     }, 5000);
     notificationTimersRef.current.push(timerId);
   }, []);
@@ -66,7 +129,7 @@ export function useLiveGame() {
 
   // Check for active match
   const checkActiveMatch = useCallback(async () => {
-    if (!steamId) {
+    if (!resolvedSteamId) {
       setGameState('idle');
       setMatchData(null);
       return;
@@ -78,14 +141,14 @@ export function useLiveGame() {
     }
     abortRef.current = new AbortController();
 
-    setGameState(prev => prev === 'idle' ? 'searching' : prev);
+    setGameState(prev => (prev === 'idle' || prev === 'error') ? 'searching' : prev);
     setError(null);
 
     try {
       // Note: deadlock-api doesn't have a direct "active match" endpoint
       // We use match history and check for recent unfinished matches
       // or check if there's a current match via player status
-      const matches = await getPlayerMatchHistory(steamId, {
+      const matches = await getPlayerMatchHistory(resolvedSteamId, {
         signal: abortRef.current.signal,
         skipCache: true,
         params: { limit: 1 }
@@ -114,9 +177,21 @@ export function useLiveGame() {
             });
             localStorage.setItem(LAST_MATCH_KEY, JSON.stringify(history.slice(0, 10)));
           } catch (e) { /* ignore */ }
+          // Reset analytics for next match and delay transition so 'game_ended' is visible
+          lastAnalyzedHeroRef.current = null;
+          if (gameEndTimeoutRef.current) clearTimeout(gameEndTimeoutRef.current);
+          gameEndTimeoutRef.current = setTimeout(() => {
+            setGameState('idle');
+            setMatchData(null);
+            setCounterStats(null);
+            setAbilityOrderStats(null);
+            setHeroItemStats(null);
+          }, 3000);
+          return;
         }
         setGameState('idle');
         setMatchData(null);
+        lastAnalyzedHeroRef.current = null;
         return;
       }
 
@@ -138,10 +213,15 @@ export function useLiveGame() {
         latestMatch.match_outcome === 'ONGOING'
       );
 
-      // Check if this is a new match
-      const isNewMatch = matchData?.matchId !== latestMatch.match_id;
+      // Check if this is a new match (use ref to avoid stale closure)
+      const isNewMatch = matchDataRef.current?.matchId !== latestMatch.match_id;
 
       if (isLive) {
+        // Cancel any pending game-end cleanup before starting a new match
+        if (gameEndTimeoutRef.current) {
+          clearTimeout(gameEndTimeoutRef.current);
+          gameEndTimeoutRef.current = null;
+        }
         // Fetch full match details
         const matchDetails = await getMatchMetadata(latestMatch.match_id, {
           signal: abortRef.current.signal,
@@ -150,17 +230,21 @@ export function useLiveGame() {
 
           // Find player in match
           const playerTeam = matchDetails.players?.find(
-            p => p.account_id === steamId || p.steam_id === steamId
+            p => String(p.account_id) === String(resolvedSteamId) || String(p.steam_id) === String(resolvedSteamId)
           );
 
           const playerHeroId = playerTeam?.hero_id;
 
+          const playersWithLocal = (matchDetails.players || []).map(p => ({
+            ...p,
+            is_local: String(p.account_id) === String(resolvedSteamId) || String(p.steam_id) === String(resolvedSteamId)
+          }));
           const newMatchData = {
             matchId: latestMatch.match_id,
             startTime: latestMatch.start_time,
             duration: latestMatch.duration_seconds,
             teams: matchDetails.teams || [],
-            players: matchDetails.players || [],
+            players: playersWithLocal,
             playerTeam: playerTeam?.team || 'amber',
             playerHeroId,
             playerSlot: playerTeam?.player_slot,
@@ -170,8 +254,8 @@ export function useLiveGame() {
           setMatchData(newMatchData);
           setGameState('in_game');
 
-          // Notify on new match detection
-          if (isNewMatch) {
+          // Notify on new match detection (avoid duplicate notifications for same match)
+          if (isNewMatch && gameStateRef.current !== 'in_game') {
             addNotification({
               type: 'success',
               title: '¡Partida detectada!',
@@ -179,13 +263,15 @@ export function useLiveGame() {
             });
           }
 
-          // Fetch extra analytics when hero is identified
-          if (playerHeroId) {
+          // Fetch extra analytics when hero is identified and has changed
+          if (playerHeroId && playerHeroId !== lastAnalyzedHeroRef.current) {
+            lastAnalyzedHeroRef.current = playerHeroId;
             try {
+              const analyticsSignal = abortRef.current?.signal;
               const [counters, abilities, items] = await Promise.allSettled([
-                getHeroCounterStats({ hero_id: playerHeroId }),
-                getAbilityOrderStats(playerHeroId),
-                getItemStats({ hero_id: playerHeroId }),
+                getHeroCounterStats({ hero_id: playerHeroId }, { signal: analyticsSignal }),
+                getAbilityOrderStats(playerHeroId, {}, { signal: analyticsSignal }),
+                getItemStats({ hero_id: playerHeroId }, { signal: analyticsSignal }),
               ]);
               if (counters.status === 'fulfilled') setCounterStats(counters.value);
               if (abilities.status === 'fulfilled') setAbilityOrderStats(abilities.value);
@@ -202,15 +288,16 @@ export function useLiveGame() {
       
       setLastUpdated(new Date());
     } catch (err) {
+      if (err.name === 'AbortError') return;
       console.error('Error checking active match:', err);
-      setError(err.message);
+      setError(err.message || 'Error desconocido');
       setGameState('error');
     }
-  }, [steamId]);
+  }, [resolvedSteamId]);
 
   // Start/stop polling with dynamic interval (recursive setTimeout)
   useEffect(() => {
-    if (steamId) {
+    if (resolvedSteamId) {
       let timeoutId = null;
       let cancelled = false;
 
@@ -228,6 +315,7 @@ export function useLiveGame() {
       return () => {
         cancelled = true;
         if (timeoutId) clearTimeout(timeoutId);
+        if (gameEndTimeoutRef.current) clearTimeout(gameEndTimeoutRef.current);
         if (abortRef.current) {
           abortRef.current.abort();
         }
@@ -236,7 +324,7 @@ export function useLiveGame() {
       setGameState('idle');
       setMatchData(null);
     }
-  }, [steamId, checkActiveMatch]);
+  }, [resolvedSteamId, checkActiveMatch]);
 
   // Manual refresh
   const refresh = useCallback(() => {
@@ -245,11 +333,11 @@ export function useLiveGame() {
 
   // Get elapsed time since match started
   const getElapsedTime = useCallback(() => {
-    if (!matchData?.startTime) return null;
+    if (!matchData?.startTime || isNaN(matchData.startTime)) return null;
     
     const startTime = new Date(matchData.startTime * 1000);
     const now = new Date();
-    const elapsed = Math.floor((now - startTime) / 1000); // seconds
+    const elapsed = Math.max(0, Math.floor((now - startTime) / 1000)); // seconds
     
     const minutes = Math.floor(elapsed / 60);
     const seconds = elapsed % 60;
@@ -257,11 +345,12 @@ export function useLiveGame() {
     return `${minutes}:${seconds.toString().padStart(2, '0')}`;
   }, [matchData]);
 
-  // Get game phase based on duration
+  // Get game phase based on elapsed time (real-time during match)
   const getGamePhase = useCallback(() => {
-    const duration = matchData?.duration || 0;
-    if (duration < 300) return 'early'; // First 5 minutes
-    if (duration < 900) return 'mid'; // 5-15 minutes
+    if (!matchData?.startTime || isNaN(matchData.startTime)) return 'early';
+    const elapsed = Math.floor((Date.now() - matchData.startTime * 1000) / 1000);
+    if (elapsed < 300) return 'early'; // First 5 minutes
+    if (elapsed < 900) return 'mid'; // 5-15 minutes
     return 'late'; // After 15 minutes
   }, [matchData]);
 
@@ -313,6 +402,7 @@ export function useLiveGame() {
   return {
     steamId,
     saveSteamId,
+    resolvedSteamId,
     gameState,
     matchData,
     error,

@@ -15,6 +15,7 @@ import { getHeroImageUrl, getItemImageUrl } from '../../api/deadlockApi';
 import { fuzzySearch, highlightMatch } from '../../utils/fuzzySearch';
 import { getHeroRole } from '../../utils/coachingEngine';
 import KeyboardShortcuts from '../common/KeyboardShortcuts';
+import ImageWithFallback from '../common/ImageWithFallback';
 import { useTourContext } from '../common/TourContext';
 import './Sidebar.css';
 
@@ -418,7 +419,7 @@ export default function Sidebar() {
                         const historyOffset = searchHistory.length;
                         return (
                           <div key={`recent-${hero.id}`} className={`search-result-item ${selectedIndex === historyOffset + i ? 'search-result-selected' : ''}`} onClick={() => handleHeroSelect(hero.id)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') handleHeroSelect(hero.id); }}>
-                            <img src={getHeroImageUrl(hero)} alt="" className="search-result-img" />
+                            <ImageWithFallback src={getHeroImageUrl(hero)} alt="" className="search-result-img" fallbackIcon="⚔️" />
                             <span>{hero.name}</span>
                             <span className="search-result-type">Héroe</span>
                           </div>
@@ -453,14 +454,14 @@ export default function Sidebar() {
                     >
                       {result.type === 'hero' && (
                         <>
-                          <img src={getHeroImageUrl(result.hero)} alt="" className="search-result-img" />
+                          <ImageWithFallback src={getHeroImageUrl(result.hero)} alt="" className="search-result-img" fallbackIcon="⚔️" />
                           <span>{highlightMatch(searchQuery, result.hero.name).map((f, i) => f.highlight ? <mark key={i}>{f.text}</mark> : <span key={i}>{f.text}</span>)}</span>
                           <span className="search-result-type">Héroe</span>
                         </>
                       )}
                       {result.type === 'item' && (
                         <>
-                          <img src={getItemImageUrl(result.item)} alt="" className="search-result-img" />
+                          <ImageWithFallback src={getItemImageUrl(result.item)} alt="" className="search-result-img" fallbackIcon="📦" />
                           <span>{highlightMatch(searchQuery, result.item.name).map((f, i) => f.highlight ? <mark key={i}>{f.text}</mark> : <span key={i}>{f.text}</span>)}</span>
                           <span className="search-result-type">Ítem</span>
                         </>
@@ -484,7 +485,7 @@ export default function Sidebar() {
             {hoveredResult && hoveredResult.type === 'hero' && (
               <div className="search-result-preview">
                 <div className="preview-header">
-                  <img src={getHeroImageUrl(hoveredResult.hero)} alt={hoveredResult.hero.name} />
+                  <ImageWithFallback src={getHeroImageUrl(hoveredResult.hero)} alt={hoveredResult.hero.name} fallbackIcon="⚔️" style={{ width: '48px', height: '48px' }} />
                   <div>
                     <h4>{hoveredResult.hero.name}</h4>
                     <span className="preview-role">{getHeroRole(hoveredResult.hero.name)}</span>
@@ -566,7 +567,7 @@ export default function Sidebar() {
             {filteredRecentHeroes.map(hero => (
               <div key={`recent-${hero.id}`} className="sidebar-recent-item-with-category">
                 <NavLink to={`/heroes/${hero.id}`} className={({ isActive }) => `sidebar-recent-item ${isActive ? 'active' : ''}`} onClick={closeMobile} title={hero.name}>
-                  <img src={getHeroImageUrl(hero)} alt={hero.name} className="sidebar-recent-img" />
+                  <ImageWithFallback src={getHeroImageUrl(hero)} alt={hero.name} className="sidebar-recent-img" fallbackIcon="⚔️" />
                   <span className="sidebar-recent-name">{hero.name}</span>
                 </NavLink>
                 <div className="sidebar-recent-actions">
@@ -627,7 +628,7 @@ export default function Sidebar() {
             {filteredRecentItems.map(item => (
               <div key={`recent-item-${item.id}`} className="sidebar-recent-item-with-category">
                 <NavLink to={`/items?search=${encodeURIComponent(item.name)}`} className={({ isActive }) => `sidebar-recent-item ${isActive ? 'active' : ''}`} onClick={closeMobile} title={item.name}>
-                  <img src={getItemImageUrl(item)} alt={item.name} className="sidebar-recent-img" />
+                  <ImageWithFallback src={getItemImageUrl(item)} alt={item.name} className="sidebar-recent-img" fallbackIcon="📦" />
                   <span className="sidebar-recent-name">{item.name}</span>
                 </NavLink>
                 <button 

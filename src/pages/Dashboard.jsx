@@ -129,6 +129,14 @@ export default function Dashboard() {
     localStorage.setItem('deadlockcoach_tourMode', 'simple');
   }, [setTourActive]);
 
+  const completeTour = useCallback(() => {
+    setTourActive(false);
+    setTourStep(0);
+    setTourExercise(null);
+    setTourCompleted(true);
+    localStorage.setItem('deadlockcoach_tourCompleted', 'true');
+  }, [setTourActive]);
+
   const nextTourStep = useCallback(() => {
     if (tourExercise) {
       const correct = tourExercise === 'filter' || tourExercise === 'sort' || tourExercise === 'toggle';
@@ -150,15 +158,7 @@ export default function Dashboard() {
         completeTour();
       }
     }
-  }, [tourStep, tourExercise, tourSteps.length, tourMode]);
-
-  const completeTour = useCallback(() => {
-    setTourActive(false);
-    setTourStep(0);
-    setTourExercise(null);
-    setTourCompleted(true);
-    localStorage.setItem('deadlockcoach_tourCompleted', 'true');
-  }, [setTourActive]);
+  }, [tourStep, tourExercise, tourSteps.length, tourMode, completeTour]);
 
   const skipTour = useCallback(() => {
     setTourActive(false);

@@ -169,7 +169,7 @@ export default function Items() {
   }, []);
 
   // Reset page when filters change
-  useMemo(() => {
+  useEffect(() => {
     setPage(1);
   }, [debouncedSearch, categoryFilter, sortBy, favFilter, minWinRate, maxWinRate, minCost, maxCost, minMatches]);
 

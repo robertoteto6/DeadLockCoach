@@ -1,0 +1,131 @@
+/* ===================================
+   DeadlockCoach — Base Styles
+   =================================== */
+
+/* ── Reset & Base ── */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  transition: background-color var(--transition-slow), color var(--transition-slow), border-color var(--transition-slow), box-shadow var(--transition-slow), fill var(--transition-slow), stroke var(--transition-slow);
+}
+
+body {
+  font-family: var(--font-body);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  line-height: 1.6;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ── Typography ── */
+h1, h2, h3, h4, h5 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-primary);
+}
+
+h1 { font-size: 2.5rem; }
+h2 { font-size: 1.875rem; }
+h3 { font-size: 1.5rem; }
+h4 { font-size: 1.25rem; }
+h5 { font-size: 1.1rem; }
+
+p {
+  color: var(--text-secondary);
+  line-height: 1.7;
+}
+
+a {
+  color: var(--accent-amber);
+  text-decoration: none;
+  transition: color var(--transition-fast);
+}
+
+a:hover {
+  color: var(--accent-amber-glow);
+}
+
+/* ── Focus Styles ── */
+:focus-visible {
+  outline: 3px solid var(--accent-amber);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 4px rgba(245, 166, 35, 0.2);
+}
+
+/* Enhanced focus for interactive elements */
+a:focus-visible,
+button:focus-visible,
+[role="button"]:focus-visible,
+.nav-item:focus-visible,
+.sidebar-recent-item:focus-visible,
+.search-result-item:focus-visible,
+.theme-toggle-btn:focus-visible,
+.sidebar-hamburger:focus-visible,
+.hero-card:focus-visible,
+.hero-card-compact:focus-visible,
+.hero-favorite-btn:focus-visible,
+.hero-favorite-btn-compact:focus-visible,
+.btn:focus-visible,
+input:focus-visible,
+select:focus-visible,
+.tab:focus-visible {
+  outline: 3px solid var(--accent-amber);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 4px rgba(245, 166, 35, 0.2);
+}
+
+/* Skip focus indicator for reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *:focus-visible {
+    outline: 2px solid var(--accent-amber);
+    outline-offset: 2px;
+    box-shadow: none;
+    transition: none;
+  }
+}
+
+/* ── High Contrast Mode Overrides ── */
+[data-high-contrast='true'] .glass-card {
+  border: 2px solid var(--border-medium);
+}
+
+[data-high-contrast='true'] .btn {
+  border: 2px solid currentColor;
+}
+
+[data-high-contrast='true'] input,
+[data-high-contrast='true'] select {
+  border: 2px solid var(--border-medium);
+}
+
+/* ── Screen Reader Only ── */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+/* ── Touch Device Active States ── */
+@media (hover: none) and (pointer: coarse) {
+  .btn:active,
+  .nav-item:active,
+  .hero-card:active,
+  .item-card:active,
+  .search-result-item:active {
+    transform: scale(0.98);
+    opacity: 0.8;
+  }
+}

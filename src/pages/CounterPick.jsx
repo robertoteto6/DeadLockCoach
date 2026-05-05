@@ -8,6 +8,7 @@ import { PageLoader } from '../components/common/LoadingSkeleton';
 import ErrorMessage from '../components/common/ErrorMessage';
 import Breadcrumb from '../components/common/Breadcrumb';
 import { useToast } from '../components/common/Toast';
+import ImageWithFallback from '../components/common/ImageWithFallback';
 import './CounterPick.css';
 
 export default function CounterPick() {
@@ -148,7 +149,7 @@ export default function CounterPick() {
               const hero = heroMap[id];
               return (
                 <div key={id} className="cp-selected-hero" onClick={() => toggleEnemy(id)}>
-                  <img src={getHeroImageUrl(hero)} alt={hero?.name} />
+                  <ImageWithFallback src={getHeroImageUrl(hero)} alt={hero?.name} fallbackIcon="⚔️" style={{ width: '32px', height: '32px' }} />
                   <span>{hero?.name || `#${id}`}</span>
                   <button className="cp-remove" aria-label={`Eliminar ${hero?.name || 'héroe'} de la selección`} onClick={(e) => { e.stopPropagation(); toggleEnemy(id); }}>✕</button>
                 </div>
@@ -203,12 +204,13 @@ export default function CounterPick() {
                 </div>
                 <div className="cp-history-enemies">
                   {entry.enemies.map(e => (
-                    <img
+                    <ImageWithFallback
                       key={e.id}
                       src={getHeroImageUrl(e)}
                       alt={e.name}
                       title={e.name}
                       className="cp-history-hero-img"
+                      fallbackIcon="⚔️"
                     />
                   ))}
                 </div>
@@ -256,7 +258,7 @@ export default function CounterPick() {
                 aria-label={`${selectedEnemies.includes(hero.id) ? 'Deseleccionar' : 'Seleccionar'} ${hero.name}`}
                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleEnemy(hero.id); } }}
               >
-                <img src={getHeroImageUrl(hero)} alt={hero.name} />
+                <ImageWithFallback src={getHeroImageUrl(hero)} alt={hero.name} fallbackIcon="⚔️" style={{ width: '28px', height: '28px' }} />
                 <span>{hero.name}</span>
                 {selectedEnemies.includes(hero.id) && <span className="cp-check" aria-hidden="true">✓</span>}
               </div>
@@ -289,7 +291,7 @@ export default function CounterPick() {
                   return (
                     <div key={rec.heroId} className="cp-result-row" onClick={() => navigate(`/heroes/${rec.heroId}`)} style={{ cursor: 'pointer' }}>
                       <span className="cp-result-rank">#{i + 1}</span>
-                      <img src={getHeroImageUrl(rec.hero)} alt={rec.hero.name} className="cp-result-img" />
+                      <ImageWithFallback src={getHeroImageUrl(rec.hero)} alt={rec.hero.name} className="cp-result-img" fallbackIcon="⚔️" />
                       <div className="cp-result-info">
                         <span className="cp-result-name">{rec.hero.name}</span>
                         <span className="cp-result-meta">

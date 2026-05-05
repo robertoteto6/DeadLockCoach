@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useApi } from '../hooks/useApi';
 import { useToast } from '../components/common/Toast';
+import ImageWithFallback from '../components/common/ImageWithFallback';
 import {
   getHeroes, getHeroStats, getHeroCounterStats, getHeroSynergyStats,
   getItemStats, getAbilityOrderStats, searchBuilds, getHeroImageUrl, getItems,
@@ -14,6 +15,55 @@ import StatBar, { WinRateIndicator } from '../components/common/StatBar';
 import { PageLoader, LoadingSpinner } from '../components/common/LoadingSkeleton';
 import Breadcrumb from '../components/common/Breadcrumb';
 import './HeroDetail.css';
+
+function WinRateChart({ data }) {
+  if (!data || data.length === 0) return null;
+
+  const maxWinRate = Math.max(...data.map(d => d.winRate));
+  const minWinRate = Math.min(...data.map(d => d.winRate));
+  const range = maxWinRate - minWinRate || 10;
+
+  const points = data.map((d, i) => {
+    const x = (i / (data.length - 1)) * 100;
+    const y = 100 - ((d.winRate - minWinRate) / range * 100);
+    return `${x},${y}`;
+  }).join(' ');
+
+  const areaPoints = `0,100 ${points} 100,100`;
+
+  return (
+    <div className="win-rate-chart">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="chartGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="var(--accent-primary)" stopOpacity={0.3} />
+            <stop offset="100%" stopColor="var(--accent-primary)" stopOpacity={0} />
+          </linearGradient>
+        </defs>
+        <polygon points={areaPoints} fill="url(#chartGradient)" />
+        <polyline points={points} fill="none" stroke="var(--accent-primary)" strokeWidth={2} />
+        {data.map((d, i) => {
+          const x = (i / (data.length - 1)) * 100;
+          const y = 100 - ((d.winRate - minWinRate) / range * 100);
+          return (
+            <circle
+              key={i}
+              cx={x}
+              cy={y}
+              r={2}
+              fill="var(--accent-primary)"
+              className="chart-point"
+            />
+          );
+        })}
+      </svg>
+      <div className="chart-labels">
+        <span>{data[0].date}</span>
+        <span>{data[data.length - 1].date}</span>
+      </div>
+    </div>
+  );
+}
 
 export default function HeroDetail() {
   const { heroId } = useParams();
@@ -149,56 +199,6 @@ export default function HeroDetail() {
     { id: 'builds', label: 'Builds' },
   ];
 
-  const WinRateChart = ({ data }) => {
-    if (!data || data.length === 0) return null;
-    
-    const maxWinRate = Math.max(...data.map(d => d.winRate));
-    const minWinRate = Math.min(...data.map(d => d.winRate));
-    const range = maxWinRate - minWinRate || 10;
-    const padding = 5;
-    
-    const points = data.map((d, i) => {
-      const x = (i / (data.length - 1)) * 100;
-      const y = 100 - ((d.winRate - minWinRate) / range * 100);
-      return `${x},${y}`;
-    }).join(' ');
-
-    const areaPoints = `0,100 ${points} 100,100`;
-
-    return (
-      <div className="win-rate-chart">
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-          <defs>
-            <linearGradient id="chartGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="var(--accent-primary)" stopOpacity="0.3"/>
-              <stop offset="100%" stopColor="var(--accent-primary)" stopOpacity="0"/>
-            </linearGradient>
-          </defs>
-          <polygon points={areaPoints} fill="url(#chartGradient)" />
-          <polyline points={points} fill="none" stroke="var(--accent-primary)" strokeWidth="2" />
-          {data.map((d, i) => {
-            const x = (i / (data.length - 1)) * 100;
-            const y = 100 - ((d.winRate - minWinRate) / range * 100);
-            return (
-              <circle
-                key={i}
-                cx={x}
-                cy={y}
-                r="2"
-                fill="var(--accent-primary)"
-                className="chart-point"
-              />
-            );
-          })}
-        </svg>
-        <div className="chart-labels">
-          <span>{data[0].date}</span>
-          <span>{data[data.length - 1].date}</span>
-        </div>
-      </div>
-    );
-  };
-
   const handleCopyLink = async () => {
     try {
       const url = window.location.href;
@@ -239,7 +239,7 @@ export default function HeroDetail() {
         </div>
         <div className="hero-detail-banner">
           <div className="hero-detail-portrait">
-            <img src={getHeroImageUrl(hero)} alt={hero.name} />
+            <ImageWithFallback src={getHeroImageUrl(hero)} alt={hero.name} fallbackIcon="⚔️" loading="eager" />
           </div>
           <div className="hero-detail-info">
             <div className="hero-detail-title">
@@ -709,7 +709,7 @@ export default function HeroDetail() {
                   className="compare-modal-item"
                   onClick={() => handleCompareSelect(h.id)}
                 >
-                  <img src={getHeroImageUrl(h)} alt={h.name} className="compare-modal-img" />
+                  <ImageWithFallback src={getHeroImageUrl(h)} alt={h.name} className="compare-modal-img" fallbackIcon="⚔️" />
                   <span>{h.name}</span>
                 </div>
               ))}

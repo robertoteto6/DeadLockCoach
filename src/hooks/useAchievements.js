@@ -72,7 +72,7 @@ const ACHIEVEMENTS = [
     id: 'preset_master',
     name: 'Maestro de Presets',
     description: 'Crea 20 presets de filtros',
-    icon: '�',
+    icon: '📊',
     condition: (stats) => stats.presetsCreated >= 20
   },
   {

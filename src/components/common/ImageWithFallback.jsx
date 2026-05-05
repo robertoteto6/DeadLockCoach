@@ -48,7 +48,7 @@ export default function ImageWithFallback({ src, alt, fallbackIcon = '📷', cla
   }
 
   return (
-    <div ref={imgRef} className="image-wrapper" {...props}>
+    <div ref={imgRef} className={`image-wrapper ${className || ''}`} {...props}>
       {!isLoaded && (
         <div className={`image-placeholder ${className || ''}`}>
           <span className="placeholder-icon">{fallbackIcon}</span>

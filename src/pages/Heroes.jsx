@@ -165,7 +165,7 @@ export default function Heroes() {
   const paginatedHeroes = heroList.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   // Reset page when filters change
-  useMemo(() => {
+  useEffect(() => {
     setPage(1);
   }, [debouncedSearch, sortBy, roleFilter, favFilter, minWinRate, maxWinRate, minPickRate]);
 

@@ -26,10 +26,15 @@ export function useMetaNotifications(patches, heroStats) {
 
     const currentWinRates = {};
     heroStats.forEach(stat => {
-      currentWinRates[stat.hero_id] = (stat.wins / stat.matches) * 100;
+      currentWinRates[stat.hero_id] = stat.matches > 0 ? (stat.wins / stat.matches) * 100 : 0;
     });
 
-    const savedWinRates = JSON.parse(localStorage.getItem(HERO_WIN_RATES_KEY) || '{}');
+    let savedWinRates = {};
+    try {
+      savedWinRates = JSON.parse(localStorage.getItem(HERO_WIN_RATES_KEY) || '{}');
+    } catch (e) {
+      savedWinRates = {};
+    }
     const changes = [];
 
     Object.keys(currentWinRates).forEach(heroId => {

@@ -1,3 +1,4 @@
+/* global html2canvas */
 import { useState, useMemo, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useApi } from '../hooks/useApi';

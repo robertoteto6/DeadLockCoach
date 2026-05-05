@@ -1,8 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useLiveGame } from '../hooks/useLiveGame';
 import { useApi } from '../hooks/useApi';
-import { getHeroes, getItems } from '../api/deadlockApi';
-import { getHeroImageUrl, getItemImageUrl } from '../api/deadlockApi';
+import { getHeroes, getItems, getHeroImageUrl, getItemImageUrl } from '../api/deadlockApi';
 import {
   getHeroRole,
   analyzeTeamComposition,
@@ -59,8 +58,8 @@ export default function LiveGame() {
 
   const [inputSteamId, setInputSteamId] = useState(steamId);
   const [isEditing, setIsEditing] = useState(!steamId);
+  const [isResolving, setIsResolving] = useState(false);
   const [overlayMode, setOverlayMode] = useState(false);
-  const [showRecentMatches, setShowRecentMatches] = useState(false);
 
   // Fetch heroes and items data
   const { data: heroes, loading: heroesLoading } = useApi((opts) => getHeroes(opts));
@@ -119,7 +118,7 @@ export default function LiveGame() {
   // Team composition analysis
   const teamCompAnalysis = useMemo(() => {
     if (!matchData?.players || !heroMap) return null;
-    return analyzeTeamComposition(matchData.players, heroMap);
+    return analyzeTeamComposition(matchData.players, heroMap, matchData.playerTeam);
   }, [matchData, heroMap]);
 
   // Counter analysis vs enemy heroes
@@ -136,7 +135,7 @@ export default function LiveGame() {
       const counterEntry = counterStats.find(
         c => c.enemy_hero_id === enemy.hero_id || c.hero_id === enemy.hero_id
       );
-      const winRate = counterEntry
+      const winRate = counterEntry && counterEntry.matches > 0
         ? ((counterEntry.wins / counterEntry.matches) * 100)
         : 50;
 
@@ -171,7 +170,11 @@ export default function LiveGame() {
     const gamePhase = getGamePhase();
     const sortedItems = [...heroItemStats]
       .filter(i => i.matches >= 50)
-      .sort((a, b) => (b.wins / b.matches) - (a.wins / a.matches));
+      .sort((a, b) => {
+        const wrA = a.matches > 0 ? a.wins / a.matches : 0;
+        const wrB = b.matches > 0 ? b.wins / b.matches : 0;
+        return wrB - wrA;
+      });
 
     const phaseKeywords = {
       early: ['sprint', 'charge', 'regen', 'boots'],
@@ -184,7 +187,7 @@ export default function LiveGame() {
       const item = itemMap[itemStat.item_id];
       if (!item) return null;
 
-      const winRate = ((itemStat.wins / itemStat.matches) * 100).toFixed(1);
+      const winRate = itemStat.matches > 0 ? ((itemStat.wins / itemStat.matches) * 100).toFixed(1) : '0.0';
       const matchesPhase = keywords.some(kw =>
         item.name?.toLowerCase().includes(kw) || item.description?.toLowerCase().includes(kw)
       );
@@ -202,9 +205,11 @@ export default function LiveGame() {
   }, [playerHero, heroItemStats, items, itemMap, getGamePhase]);
 
   // Handle Steam ID submission
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    saveSteamId(inputSteamId);
+    setIsResolving(true);
+    await saveSteamId(inputSteamId);
+    setIsResolving(false);
     setIsEditing(false);
   };
 
@@ -230,13 +235,13 @@ export default function LiveGame() {
                   type="text"
                   value={inputSteamId}
                   onChange={(e) => setInputSteamId(e.target.value)}
-                  placeholder="Introduce tu Steam ID"
+                  placeholder="Steam ID numérico o nombre de usuario"
                   className="steam-id-input"
                 />
               </div>
-              <button type="submit" className="btn-save">
+              <button type="submit" className="btn-save" disabled={isResolving}>
                 <SearchIcon />
-                Buscar
+                {isResolving ? 'Buscando...' : 'Buscar'}
               </button>
             </form>
           ) : (
@@ -464,7 +469,7 @@ export default function LiveGame() {
                   <h2><BookOpenIcon /> Orden de Habilidades</h2>
                   <div className="ability-order-card">
                     <div className="ability-sequence">
-                      {bestAbilityOrder.order?.split('').map((ability, idx) => (
+                      {bestAbilityOrder.order?.split?.('')?.map((ability, idx) => (
                         <span key={idx} className="ability-slot">{ability}</span>
                       ))}
                     </div>
@@ -552,8 +557,8 @@ export default function LiveGame() {
       {!steamId && !isEditing && (
         <div className="empty-state">
           <ActivityIcon className="empty-icon" />
-          <h2>Configura tu Steam ID</h2>
-          <p>Introduce tu Steam ID para detectar automáticamente tus partidas en vivo y recibir consejos personalizados.</p>
+          <h2>Configura tu perfil de Steam</h2>
+          <p>Introduce tu Steam ID numérico o tu nombre de usuario de Steam para detectar automáticamente tus partidas en vivo.</p>
           <button 
             onClick={() => setIsEditing(true)}
             className="btn-primary"

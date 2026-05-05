@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { CheckCircleIcon, AlertCircleIcon, InfoIcon, XIcon } from '../common/Icon';
+import { CheckCircleIcon, AlertCircleIcon, AlertTriangleIcon, InfoIcon, XIcon } from '../common/Icon';
 import './ToastNotifications.css';
 
 export default function ToastNotifications({ notifications, onDismiss }) {

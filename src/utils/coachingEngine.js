@@ -41,15 +41,15 @@ export function generateCounterTips(heroName, counterData, heroMap = {}) {
 
   // Sort by win rate against (ascending = hardest counters)
   const sorted = [...counterData].sort((a, b) => {
-    const wrA = a.wins / a.matches;
-    const wrB = b.wins / b.matches;
+    const wrA = a.matches > 0 ? a.wins / a.matches : 0;
+    const wrB = b.matches > 0 ? b.wins / b.matches : 0;
     return wrA - wrB;
   });
 
   // Hardest counters (lowest win rate against)
   const hardCounters = sorted.slice(0, 3);
   hardCounters.forEach(c => {
-    const wr = ((c.wins / c.matches) * 100).toFixed(1);
+    const wr = (c.matches > 0 ? (c.wins / c.matches) * 100 : 0).toFixed(1);
     const enemyId = c.enemy_hero_id || c.hero_id;
     tips.push({
       type: 'danger',
@@ -61,7 +61,7 @@ export function generateCounterTips(heroName, counterData, heroMap = {}) {
   // Best matchups (highest win rate)
   const easyMatchups = sorted.slice(-3).reverse();
   easyMatchups.forEach(c => {
-    const wr = ((c.wins / c.matches) * 100).toFixed(1);
+    const wr = (c.matches > 0 ? (c.wins / c.matches) * 100 : 0).toFixed(1);
     const enemyId = c.enemy_hero_id || c.hero_id;
     tips.push({
       type: 'advantage',
@@ -83,8 +83,8 @@ export function generateItemTips(heroName, itemStats) {
   const sorted = [...itemStats]
     .filter(i => i.matches >= 100)
     .sort((a, b) => {
-      const wrA = a.wins / a.matches;
-      const wrB = b.wins / b.matches;
+      const wrA = a.matches > 0 ? a.wins / a.matches : 0;
+      const wrB = b.matches > 0 ? b.wins / b.matches : 0;
       return wrB - wrA;
     });
 
@@ -137,7 +137,7 @@ export function getGeneralTips() {
 }
 
 // ── Team Composition Analysis ──
-export function analyzeTeamComposition(players, heroMap = {}) {
+export function analyzeTeamComposition(players, heroMap = {}, playerTeam = 'amber') {
   const roleCounts = { carries: 0, tanks: 0, supports: 0, assassins: 0, unknown: 0 };
   const teamRoles = { amber: { ...roleCounts }, sapphire: { ...roleCounts } };
 
@@ -156,31 +156,33 @@ export function analyzeTeamComposition(players, heroMap = {}) {
 
   if (totalAmber === 0 || totalSapphire === 0) return { teamRoles, insights };
 
-  const amberTanks = teamRoles.amber.tanks;
-  const sapphireTanks = teamRoles.sapphire.tanks;
+  const myTeam = playerTeam === 'sapphire' ? 'sapphire' : 'amber';
+  const enemyTeam = myTeam === 'amber' ? 'sapphire' : 'amber';
+  const myTanks = teamRoles[myTeam].tanks;
+  const enemyTanks = teamRoles[enemyTeam].tanks;
 
-  if (sapphireTanks >= 3) {
+  if (enemyTanks >= 3) {
     insights.push({
       type: 'warning',
       text: 'El equipo enemigo tiene múltiples tanks. Considera items de penetración (Weapon/Spirit Damage).',
     });
   }
 
-  if (teamRoles.sapphire.supports >= 3) {
+  if (teamRoles[enemyTeam].supports >= 3) {
     insights.push({
       type: 'warning',
       text: 'Mucho healing/support enemigo. Healbane o anti-heal pueden ser clave.',
     });
   }
 
-  if (teamRoles.amber.carries >= 3) {
+  if (teamRoles[myTeam].carries >= 3) {
     insights.push({
       type: 'info',
       text: 'Tu equipo tiene mucho daño. Protege a tus carries y pelea en grupo.',
     });
   }
 
-  if (amberTanks < 1 && sapphireTanks >= 2) {
+  if (myTanks < 1 && enemyTanks >= 2) {
     insights.push({
       type: 'danger',
       text: 'Tu equipo carece de frontline. Juega con cautela y no te expongas.',
@@ -227,8 +229,8 @@ export function analyzeBestAbilityOrder(abilityData) {
   const best = [...abilityData]
     .filter(a => a.matches >= 50)
     .sort((a, b) => {
-      const wrA = a.wins / a.matches;
-      const wrB = b.wins / b.matches;
+      const wrA = a.matches > 0 ? a.wins / a.matches : 0;
+      const wrB = b.matches > 0 ? b.wins / b.matches : 0;
       return wrB - wrA;
     })[0];
 

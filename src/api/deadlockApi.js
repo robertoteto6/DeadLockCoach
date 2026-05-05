@@ -16,11 +16,11 @@ function simpleHash(str) {
   return (h >>> 0).toString(16);
 }
 
-function getCacheKey(url) {
+export function getCacheKey(url) {
   return CACHE_KEY_PREFIX + simpleHash(url);
 }
 
-function getCachedData(key) {
+export function getCachedData(key) {
   try {
     const cached = localStorage.getItem(key);
     if (!cached) return null;
@@ -68,10 +68,10 @@ function clearExpiredCache() {
               localStorage.removeItem(key);
             }
           }
-        } catch (e) {
-          // Invalid cache entry, remove it
-          localStorage.removeItem(key);
-        }
+      } catch {
+           // Invalid cache entry, remove it
+           localStorage.removeItem(key);
+         }
       }
     });
   } catch (e) {
@@ -85,10 +85,12 @@ export function getCacheTimestamp(url) {
     if (!cached) return null;
     const entry = JSON.parse(cached);
     return entry?.timestamp || null;
-  } catch (e) {
+  } catch {
     return null;
   }
 }
+
+const pendingRequests = new Map();
 
 async function apiFetch(url, options = {}, retryCount = 0) {
   const MAX_RETRIES = 3;
@@ -102,8 +104,14 @@ async function apiFetch(url, options = {}, retryCount = 0) {
     if (cached) return cached;
   }
 
-  try {
-    const response = await fetch(url, {
+  // Deduplicate in-flight requests
+  if (!skipCache && pendingRequests.has(url)) {
+    return pendingRequests.get(url);
+  }
+
+  const requestPromise = (async () => {
+    try {
+      const response = await fetch(url, {
       ...fetchOptions,
       headers: {
         'Accept': 'application/json',
@@ -151,7 +159,7 @@ async function apiFetch(url, options = {}, retryCount = 0) {
     console.error(`Failed to fetch ${url}:`, error);
 
     // Provide more specific error messages for network errors
-    if (error.name === 'TypeError' && error.message === 'Failed to fetch') {
+    if (error.name === 'TypeError' && (error.message === 'Failed to fetch' || !navigator.onLine)) {
       // Try to return cached data even if expired when offline
       if (!skipCache) {
         try {
@@ -165,11 +173,21 @@ async function apiFetch(url, options = {}, retryCount = 0) {
           // Ignore cache read errors
         }
       }
-      throw new Error('No hay conexión a internet. Por favor, verifica tu conexión.');
+      throw new Error('No hay conexión a internet. Por favor, verifica tu conexión.', { cause: error });
     }
 
     throw error;
   }
+})();
+
+  if (!skipCache) {
+    pendingRequests.set(url, requestPromise);
+    requestPromise.finally(() => {
+      pendingRequests.delete(url);
+    }).catch(() => {});
+  }
+
+  return requestPromise;
 }
 
 // Check if currently online

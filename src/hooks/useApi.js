@@ -32,27 +32,34 @@ export function useApi(fetchFn, deps = [], optionsOrLoadingContext = 'Cargando d
     const controller = new AbortController();
     abortRef.current = controller;
 
-    setLoading(true);
+    let loadingTimer;
     setError(null);
     setRetryCount(0);
     setLoadingStage(loadingContextRef.current);
-    setLoadingProgress(30);
+    setLoadingProgress(10);
+
+    // Only show loading if request takes longer than 150ms (avoids flash for cache hits)
+    loadingTimer = setTimeout(() => {
+      setLoading(true);
+      setLoadingProgress(30);
+    }, 150);
 
     try {
       const result = await fetchFnRef.current({ signal: controller.signal });
-      if (!controller.signal.aborted) {
+      clearTimeout(loadingTimer);
+      if (!controller.signal.aborted && abortRef.current === controller) {
         setData(result);
-        setLoadingProgress(100);
-      }
-    } catch (err) {
-      if (controller.signal.aborted) return;
-      setError(err.message || 'Failed to fetch data');
-      setLoadingStage('Error al cargar');
-    } finally {
-      if (!controller.signal.aborted) {
         setLoading(false);
+        setLoadingProgress(100);
         setTimeout(() => setLoadingProgress(0), 500);
       }
+    } catch (err) {
+      clearTimeout(loadingTimer);
+      if (err.name === 'AbortError' || controller.signal.aborted) return;
+      if (abortRef.current !== controller) return;
+      setError(err.message || 'Failed to fetch data');
+      setLoadingStage('Error al cargar');
+      setLoading(false);
     }
   }, []);
 
@@ -66,34 +73,43 @@ export function useApi(fetchFn, deps = [], optionsOrLoadingContext = 'Cargando d
     abortRef.current = controller;
     let stale = false;
 
+    let loadingTimer;
+
     (async () => {
-      setLoading(true);
       setError(null);
       setRetryCount(0);
       setLoadingStage(loadingContext);
       setLoadingProgress(10);
 
+      // Only show loading if request takes longer than 150ms (avoids flash for cache hits)
+      loadingTimer = setTimeout(() => {
+        if (!stale) {
+          setLoading(true);
+          setLoadingProgress(30);
+        }
+      }, 150);
+
       try {
-        setLoadingProgress(30);
         const result = await fetchFnRef.current({ signal: controller.signal });
+        clearTimeout(loadingTimer);
         if (!stale && !controller.signal.aborted) {
           setData(result);
-          setLoadingProgress(100);
-        }
-      } catch (err) {
-        if (stale || controller.signal.aborted) return;
-        setError(err.message || 'Failed to fetch data');
-        setLoadingStage('Error al cargar');
-      } finally {
-        if (!stale && !controller.signal.aborted) {
           setLoading(false);
+          setLoadingProgress(100);
           setTimeout(() => setLoadingProgress(0), 500);
         }
+      } catch (err) {
+        clearTimeout(loadingTimer);
+        if (stale || controller.signal.aborted || err.name === 'AbortError') return;
+        setError(err.message || 'Failed to fetch data');
+        setLoadingStage('Error al cargar');
+        setLoading(false);
       }
     })();
 
     return () => {
       stale = true;
+      clearTimeout(loadingTimer);
       controller.abort();
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
