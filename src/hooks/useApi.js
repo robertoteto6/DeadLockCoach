@@ -6,11 +6,27 @@ import { useState, useEffect, useCallback, useRef } from 'react';
  * @param {Array} deps - Dependency array for re-fetching
  * @param {Object|string} optionsOrLoadingContext - Options object or loading context message
  */
+export function normalizeApiData(result) {
+  if (Array.isArray(result)) return result;
+  if (!result || typeof result !== 'object') return result;
+
+  const preferredKeys = ['data', 'stats', 'heroes', 'items', 'patches', 'matches', 'leaderboard', 'results'];
+  for (const key of preferredKeys) {
+    if (Array.isArray(result[key])) return result[key];
+  }
+
+  const arrayValues = Object.values(result).filter(Array.isArray);
+  if (arrayValues.length === 1) return arrayValues[0];
+
+  return result;
+}
+
 export function useApi(fetchFn, deps = [], optionsOrLoadingContext = 'Cargando datos...') {
   // Normalize arguments: if third arg is a string it's loadingContext, if object it's options
   const options = typeof optionsOrLoadingContext === 'object' ? optionsOrLoadingContext : {};
   const loadingContext = typeof optionsOrLoadingContext === 'string' ? optionsOrLoadingContext : (options.loadingContext || 'Cargando datos...');
   const enabled = options.enabled !== false; // default true
+  const debugKey = options.debugKey || 'useApi';
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(enabled);
@@ -60,7 +76,8 @@ export function useApi(fetchFn, deps = [], optionsOrLoadingContext = 'Cargando d
       clearTimeout(loadingTimer);
       clearTimeout(timeoutId);
       if (!controller.signal.aborted && abortRef.current === controller) {
-        setData(result);
+        const normalized = normalizeApiData(result);
+        setData(normalized);
         setLoading(false);
         setLoadingProgress(100);
         setTimeout(() => setLoadingProgress(0), 500);
@@ -118,7 +135,9 @@ export function useApi(fetchFn, deps = [], optionsOrLoadingContext = 'Cargando d
         clearTimeout(loadingTimer);
         clearTimeout(timeoutId);
         if (!stale && !controller.signal.aborted) {
-          setData(result);
+          const normalized = normalizeApiData(result);
+          if (options.debug) console.debug(`[${debugKey}] result`, result, 'normalized=', normalized);
+          setData(normalized);
           setLoading(false);
           setLoadingProgress(100);
           setTimeout(() => setLoadingProgress(0), 500);

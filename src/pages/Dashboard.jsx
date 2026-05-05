@@ -17,7 +17,7 @@ import './Dashboard.css';
 export default function Dashboard() {
   const navigate = useNavigate();
   const { data: heroes, loading: heroesLoading, error: heroesError, refetch: refetchHeroes } = useApi((opts) => getHeroes(opts));
-  const { data: heroStats, loading: statsLoading, error: statsError, refetch: refetchStats } = useApi((opts) => getHeroStats(opts));
+  const { data: heroStats, loading: statsLoading, error: statsError, refetch: refetchStats } = useApi((opts) => getHeroStats({}, opts));
   const { data: patches, error: patchesError, refetch: refetchPatches } = useApi((opts) => getPatches(opts));
   const { hasNewPatch, latestPatch, dismissPatch, metaChanges, dismissMetaChanges } = useMetaNotifications(patches, heroStats);
   const { tourActive, setTourActive } = useTourContext();
@@ -34,22 +34,42 @@ export default function Dashboard() {
   const loading = heroesLoading || statsLoading;
   const error = heroesError || statsError || patchesError;
 
+  const heroesList = useMemo(() => {
+    if (Array.isArray(heroes)) return heroes;
+    if (heroes && Array.isArray(heroes.data)) return heroes.data;
+    if (heroes && Array.isArray(heroes.heroes)) return heroes.heroes;
+    if (heroes && typeof heroes === 'object') return Object.values(heroes);
+    return [];
+  }, [heroes]);
+
+  const patchesList = useMemo(() => {
+    if (Array.isArray(patches)) return patches;
+    if (patches && Array.isArray(patches.data)) return patches.data;
+    if (patches && Array.isArray(patches.patches)) return patches.patches;
+    return [];
+  }, [patches]);
+
   // Build hero map
   const heroMap = useMemo(() => {
     const map = {};
-    if (heroes) {
-      Object.values(heroes).forEach(h => { map[h.id] = h; });
-    }
+    heroesList.forEach(h => { map[h.id] = h; });
     return map;
-  }, [heroes]);
+  }, [heroesList]);
+
+  const heroStatsList = useMemo(() => {
+    if (Array.isArray(heroStats)) return heroStats;
+    if (heroStats && Array.isArray(heroStats.data)) return heroStats.data;
+    if (heroStats && Array.isArray(heroStats.stats)) return heroStats.stats;
+    return [];
+  }, [heroStats]);
 
   // Build tier list from hero stats
   const tierList = useMemo(() => {
     const list = [];
-    if (heroStats && heroes) {
-      heroStats.forEach(stat => {
+    if (heroStatsList.length && heroesList.length) {
+      heroStatsList.forEach(stat => {
         const hero = heroMap[stat.hero_id];
-        if (hero && stat.matches > 500) {
+        if (hero && stat.matches > 0) {
           const wr = (stat.wins / stat.matches) * 100;
           list.push({ ...stat, hero, winRate: wr, tier: analyzeWinRate(wr) });
         }
@@ -57,7 +77,7 @@ export default function Dashboard() {
       list.sort((a, b) => b.winRate - a.winRate);
     }
     return list;
-  }, [heroStats, heroes, heroMap]);
+  }, [heroStatsList, heroesList, heroMap]);
 
   const tips = getGeneralTips();
 
@@ -198,8 +218,9 @@ export default function Dashboard() {
     localStorage.setItem('dashboardWidgetOrder', JSON.stringify(defaultOrder));
   }, []);
 
-  if (loading) return <PageLoader />;
-  if (error) return (
+  const showInitialLoader = loading && !heroesList.length && !heroStatsList.length && !patchesList.length;
+
+  if (error && !heroesList.length && !heroStatsList.length && !patchesList.length) return (
     <div className="page-content animate-in">
       <ErrorMessage error={error} onRetry={() => { refetchHeroes(); refetchStats(); refetchPatches(); }} />
     </div>
@@ -207,6 +228,7 @@ export default function Dashboard() {
 
   return (
     <div className="page-content animate-in">
+      {showInitialLoader && <PageLoader />}
       {hasNewPatch && latestPatch && (
         <div className="patch-notification glass-card">
           <span className="patch-notification-icon">📢</span>
@@ -282,7 +304,7 @@ export default function Dashboard() {
       <div className="grid-stats stagger-children" style={{ marginBottom: 'var(--space-xl)' }}>
         <div className="glass-card stat-card glow-amber">
           <span className="stat-label">Héroes en el roster</span>
-          <span className="stat-value accent">{Object.keys(heroMap).length}</span>
+          <span className="stat-value accent">{heroesList.length}</span>
         </div>
         <div className="glass-card stat-card glow-cyan">
           <span className="stat-label">Héroe Top Win Rate</span>
@@ -293,7 +315,7 @@ export default function Dashboard() {
         </div>
         <div className="glass-card stat-card">
           <span className="stat-label">Parches registrados</span>
-          <span className="stat-value">{patches?.length || '—'}</span>
+          <span className="stat-value">{patchesList.length || '—'}</span>
         </div>
       </div>
 
@@ -411,7 +433,7 @@ export default function Dashboard() {
                   <h2>📰 Últimos Parches</h2>
                 </div>
                 <div className="patches-list">
-                  {patches && patches.length > 0 ? patches.slice(0, 5).map((patch, i) => (
+                  {patchesList.length > 0 ? patchesList.slice(0, 5).map((patch, i) => (
                     <div key={i} className="patch-item">
                       <span className="patch-date">{new Date(patch.created_at * 1000).toLocaleDateString('es-ES')}</span>
                       <span className="patch-title">{patch.title}</span>

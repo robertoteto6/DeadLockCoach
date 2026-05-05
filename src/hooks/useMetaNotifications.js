@@ -9,23 +9,39 @@ export function useMetaNotifications(patches, heroStats) {
   const [latestPatch, setLatestPatch] = useState(null);
   const [metaChanges, setMetaChanges] = useState([]);
 
-  useEffect(() => {
-    if (!patches || patches.length === 0) return;
+  const normalizedPatches = Array.isArray(patches)
+    ? patches
+    : Array.isArray(patches?.data)
+      ? patches.data
+      : Array.isArray(patches?.patches)
+        ? patches.patches
+        : [];
 
-    const latest = patches[0];
+  const normalizedHeroStats = Array.isArray(heroStats)
+    ? heroStats
+    : Array.isArray(heroStats?.data)
+      ? heroStats.data
+      : Array.isArray(heroStats?.stats)
+        ? heroStats.stats
+        : [];
+
+  useEffect(() => {
+    if (!normalizedPatches.length) return;
+
+    const latest = normalizedPatches[0];
     setLatestPatch(latest);
 
     const lastSeen = localStorage.getItem(LAST_SEEN_PATCH_KEY);
     if (lastSeen !== latest.title) {
       setHasNewPatch(true);
     }
-  }, [patches]);
+  }, [normalizedPatches]);
 
   useEffect(() => {
-    if (!heroStats || heroStats.length === 0) return;
+    if (!normalizedHeroStats.length) return;
 
     const currentWinRates = {};
-    heroStats.forEach(stat => {
+    normalizedHeroStats.forEach(stat => {
       currentWinRates[stat.hero_id] = stat.matches > 0 ? (stat.wins / stat.matches) * 100 : 0;
     });
 

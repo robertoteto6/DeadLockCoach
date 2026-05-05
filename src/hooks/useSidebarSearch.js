@@ -4,13 +4,22 @@ import { fuzzySearch } from '../utils/fuzzySearch';
 
 const MAX_RESULTS = 12;
 
+const normalizeList = (value) => {
+  if (Array.isArray(value)) return value;
+  if (value && Array.isArray(value.data)) return value.data;
+  if (value && Array.isArray(value.items)) return value.items;
+  if (value && Array.isArray(value.heroes)) return value.heroes;
+  if (value && Array.isArray(value.stats)) return value.stats;
+  if (value && Array.isArray(value.patches)) return value.patches;
+  if (value && Array.isArray(value.matches)) return value.matches;
+  return [];
+};
+
 const buildStatsMap = (heroStats) => {
   const map = {};
-  if (heroStats) {
-    heroStats.forEach(s => {
-      map[s.hero_id] = s;
-    });
-  }
+  normalizeList(heroStats).forEach(s => {
+    map[s.hero_id] = s;
+  });
   return map;
 };
 
@@ -30,8 +39,8 @@ export default function useSidebarSearch({
   const [hoveredResult, setHoveredResult] = useState(null);
   const debouncedSearchQuery = useDebounce(searchQuery, 300);
 
-  const heroList = useMemo(() => (heroes ? Object.values(heroes).filter(h => h.name).sort((a, b) => a.name.localeCompare(b.name)) : []), [heroes]);
-  const itemList = useMemo(() => (items ? Object.values(items).filter(i => i.name).sort((a, b) => a.name.localeCompare(b.name)) : []), [items]);
+  const heroList = useMemo(() => normalizeList(heroes).filter(h => h.name).sort((a, b) => a.name.localeCompare(b.name)), [heroes]);
+  const itemList = useMemo(() => normalizeList(items).filter(i => i.name).sort((a, b) => a.name.localeCompare(b.name)), [items]);
   const statsMap = useMemo(() => buildStatsMap(heroStats), [heroStats]);
 
   const searchResults = useMemo(() => {
