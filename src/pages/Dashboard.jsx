@@ -38,21 +38,18 @@ const readStoredJson = (key, fallback) => {
 };
 
 const formatPatchDate = (value) => {
-  if (!value) return "â€”";
+  if (!value) return "—";
   const numericValue = Number(value);
   const timestamp = numericValue > 1e12 ? numericValue : numericValue * 1000;
   const date = new Date(timestamp);
-  return Number.isNaN(date.getTime()) ? "â€”" : date.toLocaleDateString("es-ES");
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString("es-ES");
 };
 
 export default function Dashboard() {
   const navigate = useNavigate();
   const { heroes, heroStats, heroesLoading, statsLoading, heroesError, statsError } = useData();
-  const {
-    data: patches,
-    error: patchesError,
-    refetch: refetchPatches,
-  } = useApi((opts) => getPatches(opts));
+  const fetchPatches = useCallback((opts) => getPatches(opts), []);
+  const { data: patches, error: patchesError, refetch: refetchPatches } = useApi(fetchPatches);
   const { hasNewPatch, latestPatch, dismissPatch, metaChanges, dismissMetaChanges } =
     useMetaNotifications(patches, heroStats);
   const { tourActive, setTourActive } = useTourContext();
@@ -131,45 +128,45 @@ export default function Dashboard() {
   const tourSteps = [
     {
       id: "search",
-      title: "ðŸ” BÃºsqueda Global",
+      title: "🔍 Búsqueda Global",
       content:
-        'Presiona âŒ˜K (o Ctrl+K) para buscar hÃ©roes, Ã­tems y pÃ¡ginas rÃ¡pidamente. Ejercicio: Presiona âŒ˜K ahora y busca "Haze".',
+        'Presiona ⌘K (o Ctrl+K) para buscar héroes, ítems y páginas rápidamente. Ejercicio: Presiona ⌘K ahora y busca "Haze".',
       position: { top: "80px", right: "20px" },
       exercise: "search",
       exerciseTarget: "Haze",
     },
     {
       id: "shortcuts",
-      title: "âŒ¨ï¸ Atajos de Teclado",
+      title: "⌨️ Atajos de Teclado",
       content:
-        "Usa atajos rÃ¡pidos: G+H para HÃ©roes, G+D para Dashboard, G+I para Ãtems. Ejercicio: Presiona ? para ver todos los atajos.",
+        "Usa atajos rápidos: G+H para Héroes, G+D para Dashboard, G+I para Ítems. Ejercicio: Presiona ? para ver todos los atajos.",
       position: { top: "80px", left: "20px" },
       exercise: "shortcuts",
       exerciseTarget: "?",
     },
     {
       id: "favorites",
-      title: "â­ Favoritos",
+      title: "⭐ Favoritos",
       content:
-        "Marca tus hÃ©roes favoritos con la estrella. Ejercicio: Haz clic en un hÃ©roe de la tier list y aÃ±Ã¡delo a favoritos.",
+        "Marca tus héroes favoritos con la estrella. Ejercicio: Haz clic en un héroe de la tier list y añádelo a favoritos.",
       position: { top: "300px", left: "20px" },
       exercise: "favorite",
       exerciseTarget: "tier-list",
     },
     {
       id: "filters",
-      title: "ðŸ’¾ Guardar Vistas",
+      title: "💾 Guardar Vistas",
       content:
-        "Guarda filtros como presets. Ejercicio: Navega a HÃ©roes, aplica un filtro y guÃ¡rdalo como preset.",
+        "Guarda filtros como presets. Ejercicio: Navega a Héroes, aplica un filtro y guárdalo como preset.",
       position: { top: "200px", left: "50%" },
       exercise: "navigate",
       exerciseTarget: "/heroes",
     },
     {
       id: "theme",
-      title: "ðŸŽ¨ Tema y Accesibilidad",
+      title: "🎨 Tema y Accesibilidad",
       content:
-        "Cambia tema y accesibilidad desde la sidebar. Ejercicio: Cambia el tema de la aplicaciÃ³n.",
+        "Cambia tema y accesibilidad desde la sidebar. Ejercicio: Cambia el tema de la aplicación.",
       position: { bottom: "100px", left: "20px" },
       exercise: "theme",
       exerciseTarget: "toggle",
@@ -263,18 +260,18 @@ export default function Dashboard() {
       {showInitialLoader && <PageLoader />}
       {hasNewPatch && latestPatch && (
         <div className="patch-notification glass-card">
-          <span className="patch-notification-icon">ðŸ“¢</span>
+          <span className="patch-notification-icon">📢</span>
           <div className="patch-notification-content">
             <strong>Nuevo parche disponible:</strong> {latestPatch.title}
           </div>
           <button className="btn btn-ghost btn-sm" onClick={dismissPatch}>
-            âœ•
+            ✕
           </button>
         </div>
       )}
       {metaChanges.length > 0 && (
         <div className="meta-changes-notification glass-card">
-          <span className="patch-notification-icon">ðŸ“Š</span>
+          <span className="patch-notification-icon">📊</span>
           <div className="patch-notification-content">
             <strong>Cambios significativos en el meta:</strong>
             <div className="meta-changes-list">
@@ -293,42 +290,42 @@ export default function Dashboard() {
             </div>
           </div>
           <button className="btn btn-ghost btn-sm" onClick={dismissMetaChanges}>
-            âœ•
+            ✕
           </button>
         </div>
       )}
       <Breadcrumb items={[{ label: "Dashboard" }]} />
       <div className="page-header">
         <div>
-          <h1>ðŸ“Š Dashboard</h1>
-          <p>Resumen general del meta y estadÃ­sticas de Deadlock</p>
+          <h1>📊 Dashboard</h1>
+          <p>Resumen general del meta y estadísticas de Deadlock</p>
         </div>
         <div className="page-header-actions">
           {!tourCompleted && (
             <div className="tour-buttons">
               <button className="btn btn-primary btn-sm" onClick={startTour}>
-                ðŸŽ¯ Tour Completo
+                🎯 Tour Completo
               </button>
               <button className="btn btn-ghost btn-sm" onClick={startSimpleTour}>
-                âš¡ Tour RÃ¡pido
+                ⚡ Tour Rápido
               </button>
             </div>
           )}
           <button
             className={`btn btn-ghost btn-sm ${customizeMode ? "active" : ""}`}
             onClick={() => setCustomizeMode(!customizeMode)}
-            title={customizeMode ? "Salir de modo personalizaciÃ³n" : "Personalizar dashboard"}
+            title={customizeMode ? "Salir de modo personalización" : "Personalizar dashboard"}
           >
-            {customizeMode ? "âœ“ Guardar" : "âš™ï¸ Personalizar"}
+            {customizeMode ? "✓ Guardar" : "⚙️ Personalizar"}
           </button>
         </div>
       </div>
 
       {customizeMode && (
         <div className="dashboard-customization-bar glass-card">
-          <span>Modo de personalizaciÃ³n: Arrastra las secciones para reordenarlas</span>
+          <span>Modo de personalización: Arrastra las secciones para reordenarlas</span>
           <button className="btn btn-ghost btn-sm" onClick={resetWidgetOrder}>
-            ðŸ”„ Restablecer orden
+            🔄 Restablecer orden
           </button>
         </div>
       )}
@@ -339,12 +336,12 @@ export default function Dashboard() {
         aria-label="Resumen general del dashboard"
       >
         <div className="glass-card stat-card glow-amber">
-          <span className="stat-label">HÃ©roes en el roster</span>
+          <span className="stat-label">Héroes en el roster</span>
           <span className="stat-value accent">{heroesList.length}</span>
         </div>
         <div className="glass-card stat-card glow-cyan">
-          <span className="stat-label">HÃ©roe Top Win Rate</span>
-          <span className="stat-value positive">{topHero?.hero?.name || "â€”"}</span>
+          <span className="stat-label">Héroe Top Win Rate</span>
+          <span className="stat-value positive">{topHero?.hero?.name || "—"}</span>
           {topHero && (
             <span style={{ color: "var(--accent-green)", fontSize: "0.85rem" }}>
               {topHero.winRate.toFixed(1)}%
@@ -353,11 +350,11 @@ export default function Dashboard() {
         </div>
         <div className="glass-card stat-card">
           <span className="stat-label">Parches registrados</span>
-          <span className="stat-value">{patchesList.length || "â€”"}</span>
+          <span className="stat-value">{patchesList.length || "—"}</span>
         </div>
         <div className="glass-card stat-card">
-          <span className="stat-label">Ãšltimo parche</span>
-          <span className="stat-value">{topPatch?.title || "â€”"}</span>
+          <span className="stat-label">Último parche</span>
+          <span className="stat-value">{topPatch?.title || "—"}</span>
           {topPatch?.created_at && (
             <span style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>
               {formatPatchDate(topPatch.created_at)}
@@ -379,16 +376,16 @@ export default function Dashboard() {
                 onDragOver={(e) => customizeMode && e.preventDefault()}
                 onDrop={(e) => handleWidgetDrop(e, index)}
               >
-                {customizeMode && <div className="widget-drag-handle">â‹®â‹®</div>}
+                {customizeMode && <div className="widget-drag-handle">⋮⋮</div>}
                 <div className="section-title">
-                  <h2>ðŸ† Tier List del Meta</h2>
+                  <h2>🏆 Tier List del Meta</h2>
                   <button
                     className="btn btn-ghost btn-sm"
                     onClick={() => setTierListExpanded(!tierListExpanded)}
                     aria-label={tierListExpanded ? "Colapsar tier list" : "Expandir tier list"}
-                    title={tierListExpanded ? "Mostrar menos hÃ©roes" : "Mostrar mÃ¡s hÃ©roes"}
+                    title={tierListExpanded ? "Mostrar menos héroes" : "Mostrar más héroes"}
                   >
-                    {tierListExpanded ? "â—€" : "â–¶"}
+                    {tierListExpanded ? "◀" : "▶"}
                   </button>
                 </div>
                 <div className="tier-list-filters">
@@ -402,19 +399,19 @@ export default function Dashboard() {
                     className={`tab ${tierListFilter === "carries" ? "active" : ""}`}
                     onClick={() => setTierListFilter("carries")}
                   >
-                    âš”ï¸ Carry
+                    ⚔️ Carry
                   </button>
                   <button
                     className={`tab ${tierListFilter === "tanks" ? "active" : ""}`}
                     onClick={() => setTierListFilter("tanks")}
                   >
-                    ðŸ›¡ï¸ Tank
+                    🛡️ Tank
                   </button>
                   <button
                     className={`tab ${tierListFilter === "supports" ? "active" : ""}`}
                     onClick={() => setTierListFilter("supports")}
                   >
-                    ðŸ’š Support
+                    💚 Support
                   </button>
                 </div>
                 <div className="tier-list-content">
@@ -453,9 +450,9 @@ export default function Dashboard() {
                 onDragOver={(e) => customizeMode && e.preventDefault()}
                 onDrop={(e) => handleWidgetDrop(e, index)}
               >
-                {customizeMode && <div className="widget-drag-handle">â‹®â‹®</div>}
+                {customizeMode && <div className="widget-drag-handle">⋮⋮</div>}
                 <div className="section-title">
-                  <h2>ðŸ’¡ Tips de Coaching</h2>
+                  <h2>💡 Tips de Coaching</h2>
                 </div>
                 <div className="tips-list">
                   {tips.map((tip, i) => (
@@ -480,9 +477,9 @@ export default function Dashboard() {
                 onDragOver={(e) => customizeMode && e.preventDefault()}
                 onDrop={(e) => handleWidgetDrop(e, index)}
               >
-                {customizeMode && <div className="widget-drag-handle">â‹®â‹®</div>}
+                {customizeMode && <div className="widget-drag-handle">⋮⋮</div>}
                 <div className="section-title">
-                  <h2>ðŸ“° Ãšltimos Parches</h2>
+                  <h2>📰 Últimos Parches</h2>
                 </div>
                 <div className="patches-list">
                   {patchesList.length > 0 ? (

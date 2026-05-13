@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { useLiveGame } from "../hooks/useLiveGame";
-import { useApi } from "../hooks/useApi";
-import { getHeroes, getItems, getHeroImageUrl, getItemImageUrl } from "../api/deadlockApi";
+import { useData } from "../context/DataContext";
+import { getHeroImageUrl, getItemImageUrl } from "../api/deadlockApi";
 import {
   getHeroRole,
   analyzeTeamComposition,
@@ -94,29 +94,7 @@ export default function LiveGame() {
   const [isEditing, setIsEditing] = useState(!steamId);
   const [isResolving, setIsResolving] = useState(false);
   const [overlayMode, setOverlayMode] = useState(false);
-
-  // Fetch heroes and items data
-  const { data: heroes, loading: heroesLoading } = useApi((opts) => getHeroes(opts));
-  const { data: items, loading: itemsLoading } = useApi((opts) => getItems(opts));
-
-  // Create hero/item maps for lookups
-  const heroMap = useMemo(() => {
-    if (!heroes) return {};
-    const map = {};
-    Object.values(heroes).forEach((h) => {
-      if (h.id) map[h.id] = h;
-    });
-    return map;
-  }, [heroes]);
-
-  const itemMap = useMemo(() => {
-    if (!items) return {};
-    const map = {};
-    Object.values(items).forEach((i) => {
-      if (i.id) map[i.id] = i;
-    });
-    return map;
-  }, [items]);
+  const { heroMap, items, itemMap, heroesLoading, itemsLoading } = useData();
 
   // Get player's hero
   const playerHero = useMemo(() => {
