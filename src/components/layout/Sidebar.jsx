@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { HomeIcon, SwordIcon, ShoppingIcon, ClipboardIcon, TargetIcon, TrophyIcon, UserIcon, LightningIcon, ActivityIcon, RadioIcon } from '../common/Icon';
-import { useApi } from '../../hooks/useApi';
+import { useData } from '../../context/DataContext';
 import { useTheme } from '../../hooks/useTheme';
 import { useColorblind } from '../../hooks/useColorblind';
 import { useRecentHeroes } from '../../hooks/useRecentHeroes';
@@ -9,7 +9,6 @@ import { useRecentItems } from '../../hooks/useRecentItems';
 import { useSearchHistory } from '../../hooks/useSearchHistory';
 import { useFavorites } from '../../hooks/useFavorites';
 import useFocusTrap from '../../hooks/useFocusTrap';
-import { getHeroes, getItems, getHeroStats } from '../../api/deadlockApi';
 import { useTourContext } from '../common/TourContext';
 import KeyboardShortcuts from '../common/KeyboardShortcuts';
 import SearchModal from './SearchModal';
@@ -44,9 +43,7 @@ export default function Sidebar() {
   const [categoryModalId, setCategoryModalId] = useState(null);
   const [newCategoryName, setNewCategoryName] = useState('');
   const navigate = useNavigate();
-  const { data: heroes } = useApi((opts) => getHeroes(opts));
-  const { data: items } = useApi((opts) => getItems(opts));
-  const { data: heroStats } = useApi((opts) => getHeroStats(opts));
+  const { heroes, items, heroStats } = useData();
   const { recentHeroes, removeRecentHero } = useRecentHeroes();
   const { recentItems, removeRecentItem } = useRecentItems();
   const { history: searchHistory, addToHistory, clearHistory, removeFromHistory } = useSearchHistory();
@@ -120,7 +117,7 @@ export default function Sidebar() {
   };
 
   const handleHeroSelect = (heroId) => {
-    const hero = heroList.find(h => h.id === heroId);
+    const hero = heroList.find((h) => h.id === heroId);
     if (hero) addToHistory(searchQuery, { type: 'hero', id: heroId, name: hero.name });
     navigate(`/heroes/${heroId}`);
     resetSearch();
@@ -128,7 +125,7 @@ export default function Sidebar() {
   };
 
   const handleItemSelect = (itemId) => {
-    const item = itemList.find(i => i.id === itemId);
+    const item = itemList.find((i) => i.id === itemId);
     if (item) addToHistory(searchQuery, { type: 'item', id: itemId, name: item.name });
     navigate(`/items?search=${encodeURIComponent(item?.name || '')}`);
     resetSearch();
@@ -136,7 +133,7 @@ export default function Sidebar() {
   };
 
   const handlePageSelect = (path) => {
-    const page = navItems.find(n => n.path === path);
+    const page = navItems.find((n) => n.path === path);
     if (page) addToHistory(searchQuery, { type: 'page', path, label: page.label });
     navigate(path);
     resetSearch();
@@ -146,6 +143,16 @@ export default function Sidebar() {
   const handleSearchClose = () => resetSearch();
   const handleSettingsClose = () => setSettingsOpen(false);
   const handleShortcutsClose = () => setShortcutsOpen(false);
+
+  const handleSearchResultSelect = (index, result) => {
+    if (typeof result === 'object' && result) {
+      if (result.type === 'hero') handleHeroSelect(result.hero.id);
+      else if (result.type === 'item') handleItemSelect(result.item.id);
+      else if (result.type === 'page') handlePageSelect(result.item.path);
+      return;
+    }
+    setSelectedIndex(index);
+  };
 
   useKeyboardShortcuts({
     onOpenSearch: () => setSearchOpen(true),
@@ -162,15 +169,7 @@ export default function Sidebar() {
     searchHistory,
     recentHeroes,
     selectedIndex,
-    onResultSelect: (index, result) => {
-      if (typeof result === 'object' && result) {
-        if (result.type === 'hero') handleHeroSelect(result.hero.id);
-        else if (result.type === 'item') handleItemSelect(result.item.id);
-        else handlePageSelect(result.item.path);
-        return;
-      }
-      setSelectedIndex(index);
-    },
+    onResultSelect: handleSearchResultSelect,
   });
 
   return (
@@ -206,6 +205,8 @@ export default function Sidebar() {
           onPageSelect={handlePageSelect}
           onClose={handleSearchClose}
           modalRef={searchModalRef}
+          clearHistory={clearHistory}
+          removeFromHistory={removeFromHistory}
         />
       )}
 

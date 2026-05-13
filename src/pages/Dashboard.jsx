@@ -1,37 +1,66 @@
-import { useApi } from '../hooks/useApi';
+﻿import { useApi } from '../hooks/useApi';
 import { useMetaNotifications } from '../hooks/useMetaNotifications';
-import { getHeroStats, getHeroes, getPatches, getCacheTimestamp } from '../api/deadlockApi';
-import { analyzeWinRate, getGeneralTips } from '../utils/coachingEngine';
+import { getPatches } from '../api/deadlockApi';
+import { useData } from '../context/DataContext';
+import { analyzeWinRate, getGeneralTips, getHeroRole } from '../utils/coachingEngine';
 import { PageLoader } from '../components/common/LoadingSkeleton';
 import ErrorMessage from '../components/common/ErrorMessage';
-import DataFreshness from '../components/common/DataFreshness';
 import Breadcrumb from '../components/common/Breadcrumb';
 import Tour from '../components/common/Tour';
+import { useToast } from '../components/common/Toast';
 import { useNavigate } from 'react-router-dom';
 import { useState, useMemo, useCallback } from 'react';
 import { useTourContext } from '../components/common/TourContext';
-import { getHeroRole } from '../utils/coachingEngine';
-import { getHeroImageUrl } from '../api/deadlockApi';
 import './Dashboard.css';
 
+  const DASHBOARD_WIDGET_ORDER_KEY = 'deadlockcoach_dashboardWidgetOrder';
+  const DEFAULT_WIDGET_ORDER = ['tierList', 'tips', 'patches'];
+
+  const readStoredValue = (key, fallback) => {
+  if (typeof window === 'undefined') return fallback;
+
+  try {
+    const value = window.localStorage.getItem(key);
+    return value ?? fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+  const readStoredJson = (key, fallback) => {
+  if (typeof window === 'undefined') return fallback;
+
+  try {
+    const value = window.localStorage.getItem(key);
+    return value ? JSON.parse(value) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+  const formatPatchDate = (value) => {
+  if (!value) return 'â€”';
+  const numericValue = Number(value);
+  const timestamp = numericValue > 1e12 ? numericValue : numericValue * 1000;
+  const date = new Date(timestamp);
+  return Number.isNaN(date.getTime()) ? 'â€”' : date.toLocaleDateString('es-ES');
+};
+
 export default function Dashboard() {
-  const navigate = useNavigate();
-  const { data: heroes, loading: heroesLoading, error: heroesError, refetch: refetchHeroes } = useApi((opts) => getHeroes(opts));
-  const { data: heroStats, loading: statsLoading, error: statsError, refetch: refetchStats } = useApi((opts) => getHeroStats({}, opts));
+    const navigate = useNavigate();
+  const { error: showError } = useToast();
+  const { heroes, heroStats, heroesLoading, statsLoading, heroesError, statsError } = useData();
   const { data: patches, error: patchesError, refetch: refetchPatches } = useApi((opts) => getPatches(opts));
   const { hasNewPatch, latestPatch, dismissPatch, metaChanges, dismissMetaChanges } = useMetaNotifications(patches, heroStats);
   const { tourActive, setTourActive } = useTourContext();
   const [tourStep, setTourStep] = useState(0);
   const [tourExercise, setTourExercise] = useState(null);
-  const [tourCompleted, setTourCompleted] = useState(localStorage.getItem('deadlockcoach_tourCompleted') === 'true');
-  const [tourMode, setTourMode] = useState(localStorage.getItem('deadlockcoach_tourMode') || 'full'); // 'full' or 'simple'
+  const [tourCompleted, setTourCompleted] = useState(() => readStoredValue('deadlockcoach_tourCompleted', 'false') === 'true');
+  const [tourMode, setTourMode] = useState(() => readStoredValue('deadlockcoach_tourMode', 'full'));
   const [customizeMode, setCustomizeMode] = useState(false);
-  const [widgetOrder, setWidgetOrder] = useState(() => {
-    const saved = localStorage.getItem('deadlockcoach_dashboardWidgetOrder');
-    return saved ? JSON.parse(saved) : ['tierList', 'tips', 'patches'];
-  });
+  const [widgetOrder, setWidgetOrder] = useState(() => readStoredJson(DASHBOARD_WIDGET_ORDER_KEY, DEFAULT_WIDGET_ORDER));
 
-  const loading = heroesLoading || statsLoading;
+    const loading = heroesLoading || statsLoading;
   const error = heroesError || statsError || patchesError;
 
   const heroesList = useMemo(() => {
@@ -49,10 +78,11 @@ export default function Dashboard() {
     return [];
   }, [patches]);
 
-  // Build hero map
   const heroMap = useMemo(() => {
     const map = {};
-    heroesList.forEach(h => { map[h.id] = h; });
+    heroesList.forEach((hero) => {
+      map[hero.id] = hero;
+    });
     return map;
   }, [heroesList]);
 
@@ -63,19 +93,21 @@ export default function Dashboard() {
     return [];
   }, [heroStats]);
 
-  // Build tier list from hero stats
   const tierList = useMemo(() => {
     const list = [];
+
     if (heroStatsList.length && heroesList.length) {
-      heroStatsList.forEach(stat => {
+      heroStatsList.forEach((stat) => {
         const hero = heroMap[stat.hero_id];
         if (hero && stat.matches > 0) {
-          const wr = (stat.wins / stat.matches) * 100;
-          list.push({ ...stat, hero, winRate: wr, tier: analyzeWinRate(wr) });
+          const winRate = (stat.wins / stat.matches) * 100;
+          list.push({ ...stat, hero, winRate, tier: analyzeWinRate(winRate) });
         }
       });
+
       list.sort((a, b) => b.winRate - a.winRate);
     }
+
     return list;
   }, [heroStatsList, heroesList, heroMap]);
 
@@ -95,40 +127,40 @@ export default function Dashboard() {
   const tourSteps = [
     {
       id: 'search',
-      title: '🔍 Búsqueda Global',
-      content: 'Presiona ⌘K (o Ctrl+K) para buscar héroes, ítems y páginas rápidamente. Ejercicio: Presiona ⌘K ahora y busca "Haze".',
+      title: 'ðŸ” BÃºsqueda Global',
+      content: 'Presiona âŒ˜K (o Ctrl+K) para buscar hÃ©roes, Ã­tems y pÃ¡ginas rÃ¡pidamente. Ejercicio: Presiona âŒ˜K ahora y busca "Haze".',
       position: { top: '80px', right: '20px' },
       exercise: 'search',
       exerciseTarget: 'Haze'
     },
     {
       id: 'shortcuts',
-      title: '⌨️ Atajos de Teclado',
-      content: 'Usa atajos rápidos: G+H para Héroes, G+D para Dashboard, G+I para Ítems. Ejercicio: Presiona ? para ver todos los atajos.',
+      title: 'âŒ¨ï¸ Atajos de Teclado',
+      content: 'Usa atajos rÃ¡pidos: G+H para HÃ©roes, G+D para Dashboard, G+I para Ãtems. Ejercicio: Presiona ? para ver todos los atajos.',
       position: { top: '80px', left: '20px' },
       exercise: 'shortcuts',
       exerciseTarget: '?'
     },
     {
       id: 'favorites',
-      title: '⭐ Favoritos',
-      content: 'Marca tus héroes favoritos con la estrella. Ejercicio: Haz clic en un héroe de la tier list y añádelo a favoritos.',
+      title: 'â­ Favoritos',
+      content: 'Marca tus hÃ©roes favoritos con la estrella. Ejercicio: Haz clic en un hÃ©roe de la tier list y aÃ±Ã¡delo a favoritos.',
       position: { top: '300px', left: '20px' },
       exercise: 'favorite',
       exerciseTarget: 'tier-list'
     },
     {
       id: 'filters',
-      title: '💾 Guardar Vistas',
-      content: 'Guarda filtros como presets. Ejercicio: Navega a Héroes, aplica un filtro y guárdalo como preset.',
+      title: 'ðŸ’¾ Guardar Vistas',
+      content: 'Guarda filtros como presets. Ejercicio: Navega a HÃ©roes, aplica un filtro y guÃ¡rdalo como preset.',
       position: { top: '200px', left: '50%' },
       exercise: 'navigate',
       exerciseTarget: '/heroes'
     },
     {
       id: 'theme',
-      title: '🎨 Tema y Accesibilidad',
-      content: 'Cambia tema y accesibilidad desde la sidebar. Ejercicio: Cambia el tema de la aplicación.',
+      title: 'ðŸŽ¨ Tema y Accesibilidad',
+      content: 'Cambia tema y accesibilidad desde la sidebar. Ejercicio: Cambia el tema de la aplicaciÃ³n.',
       position: { bottom: '100px', left: '20px' },
       exercise: 'theme',
       exerciseTarget: 'toggle'
@@ -146,7 +178,9 @@ export default function Dashboard() {
     setTourActive(true);
     setTourStep(0);
     setTourExercise(null);
-    localStorage.setItem('deadlockcoach_tourMode', 'simple');
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('deadlockcoach_tourMode', 'simple');
+    }
   }, [setTourActive]);
 
   const completeTour = useCallback(() => {
@@ -154,7 +188,9 @@ export default function Dashboard() {
     setTourStep(0);
     setTourExercise(null);
     setTourCompleted(true);
-    localStorage.setItem('deadlockcoach_tourCompleted', 'true');
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('deadlockcoach_tourCompleted', 'true');
+    }
   }, [setTourActive]);
 
   const nextTourStep = useCallback(() => {
@@ -164,11 +200,10 @@ export default function Dashboard() {
         setTourExercise(null);
         setTourStep(tourStep + 1);
       } else {
-        alert('Inténtalo de nuevo');
+        showError('Inténtalo de nuevo');
       }
     } else {
       if (tourMode === 'simple' && tourStep >= 2) {
-        // Simple tour only has 3 steps
         completeTour();
         return;
       }
@@ -185,13 +220,14 @@ export default function Dashboard() {
     setTourStep(0);
     setTourExercise(null);
     setTourCompleted(true);
-    localStorage.setItem('deadlockcoach_tourCompleted', 'true');
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('deadlockcoach_tourCompleted', 'true');
+    }
   }, [setTourActive]);
 
-  const startTourExercise = (step) => {
+  const startTourExercise = useCallback((step) => {
     if (step.exercise === 'search') {
       setTourExercise({ [step.id]: false });
-      // Trigger search modal via window event
       window.dispatchEvent(new KeyboardEvent('keydown', { metaKey: true, key: 'k' }));
     } else if (step.exercise === 'navigate') {
       navigate(step.exerciseTarget);
@@ -199,30 +235,47 @@ export default function Dashboard() {
       setTourExercise({ [step.id]: false });
       window.dispatchEvent(new KeyboardEvent('keydown', { ctrlKey: true, key: '?' }));
     }
-  };
+  }, [navigate]);
 
   // Dashboard customization functions
   const moveWidget = useCallback((fromIndex, toIndex) => {
-    setWidgetOrder(prev => {
+    setWidgetOrder((prev) => {
       const newOrder = [...prev];
       const [removed] = newOrder.splice(fromIndex, 1);
       newOrder.splice(toIndex, 0, removed);
-      localStorage.setItem('dashboardWidgetOrder', JSON.stringify(newOrder));
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(DASHBOARD_WIDGET_ORDER_KEY, JSON.stringify(newOrder));
+      }
       return newOrder;
     });
   }, []);
 
+  const handleWidgetDragStart = useCallback((e, index) => {
+    if (!customizeMode) return;
+    e.dataTransfer.setData('widgetIndex', String(index));
+  }, [customizeMode]);
+
+  const handleWidgetDrop = useCallback((e, index) => {
+    if (!customizeMode) return;
+    const fromIndex = Number.parseInt(e.dataTransfer.getData('widgetIndex'), 10);
+    if (Number.isNaN(fromIndex) || fromIndex === index) return;
+    moveWidget(fromIndex, index);
+  }, [customizeMode, moveWidget]);
+
   const resetWidgetOrder = useCallback(() => {
-    const defaultOrder = ['tierList', 'tips', 'patches'];
-    setWidgetOrder(defaultOrder);
-    localStorage.setItem('dashboardWidgetOrder', JSON.stringify(defaultOrder));
+    setWidgetOrder(DEFAULT_WIDGET_ORDER);
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(DASHBOARD_WIDGET_ORDER_KEY, JSON.stringify(DEFAULT_WIDGET_ORDER));
+    }
   }, []);
 
   const showInitialLoader = loading && !heroesList.length && !heroStatsList.length && !patchesList.length;
+  const topHero = tierList[0];
+  const topPatch = patchesList[0];
 
   if (error && !heroesList.length && !heroStatsList.length && !patchesList.length) return (
     <div className="page-content animate-in">
-      <ErrorMessage error={error} onRetry={() => { refetchHeroes(); refetchStats(); refetchPatches(); }} />
+      <ErrorMessage error={error} onRetry={() => { refetchPatches(); }} />
     </div>
   );
 
@@ -231,18 +284,18 @@ export default function Dashboard() {
       {showInitialLoader && <PageLoader />}
       {hasNewPatch && latestPatch && (
         <div className="patch-notification glass-card">
-          <span className="patch-notification-icon">📢</span>
+          <span className="patch-notification-icon">ðŸ“¢</span>
           <div className="patch-notification-content">
             <strong>Nuevo parche disponible:</strong> {latestPatch.title}
           </div>
           <button className="btn btn-ghost btn-sm" onClick={dismissPatch}>
-            ✕
+            âœ•
           </button>
         </div>
       )}
       {metaChanges.length > 0 && (
         <div className="meta-changes-notification glass-card">
-          <span className="patch-notification-icon">📊</span>
+          <span className="patch-notification-icon">ðŸ“Š</span>
           <div className="patch-notification-content">
             <strong>Cambios significativos en el meta:</strong>
             <div className="meta-changes-list">
@@ -260,62 +313,74 @@ export default function Dashboard() {
             </div>
           </div>
           <button className="btn btn-ghost btn-sm" onClick={dismissMetaChanges}>
-            ✕
+            âœ•
           </button>
         </div>
       )}
       <Breadcrumb items={[{ label: 'Dashboard' }]} />
       <div className="page-header">
         <div>
-          <h1>📊 Dashboard</h1>
-          <p>Resumen general del meta y estadísticas de Deadlock</p>
+          <h1>ðŸ“Š Dashboard</h1>
+          <p>Resumen general del meta y estadÃ­sticas de Deadlock</p>
         </div>
         <div className="page-header-actions">
           {!tourCompleted && (
             <div className="tour-buttons">
               <button className="btn btn-primary btn-sm" onClick={startTour}>
-                🎯 Tour Completo
+                ðŸŽ¯ Tour Completo
               </button>
               <button className="btn btn-ghost btn-sm" onClick={startSimpleTour}>
-                ⚡ Tour Rápido
+                âš¡ Tour RÃ¡pido
               </button>
             </div>
           )}
           <button
             className={`btn btn-ghost btn-sm ${customizeMode ? 'active' : ''}`}
             onClick={() => setCustomizeMode(!customizeMode)}
-            title={customizeMode ? 'Salir de modo personalización' : 'Personalizar dashboard'}
+            title={customizeMode ? 'Salir de modo personalizaciÃ³n' : 'Personalizar dashboard'}
           >
-            {customizeMode ? '✓ Guardar' : '⚙️ Personalizar'}
+            {customizeMode ? 'âœ“ Guardar' : 'âš™ï¸ Personalizar'}
           </button>
         </div>
       </div>
 
       {customizeMode && (
         <div className="dashboard-customization-bar glass-card">
-          <span>Modo de personalización: Arrastra las secciones para reordenarlas</span>
+          <span>Modo de personalizaciÃ³n: Arrastra las secciones para reordenarlas</span>
           <button className="btn btn-ghost btn-sm" onClick={resetWidgetOrder}>
-            🔄 Restablecer orden
+            ðŸ”„ Restablecer orden
           </button>
         </div>
       )}
 
-      {/* Quick Stats Row */}
-      <div className="grid-stats stagger-children" style={{ marginBottom: 'var(--space-xl)' }}>
+      <div className="dashboard-summary grid-stats stagger-children" style={{ marginBottom: 'var(--space-xl)' }} aria-label="Resumen general del dashboard">
         <div className="glass-card stat-card glow-amber">
-          <span className="stat-label">Héroes en el roster</span>
+          <span className="stat-label">HÃ©roes en el roster</span>
           <span className="stat-value accent">{heroesList.length}</span>
         </div>
         <div className="glass-card stat-card glow-cyan">
-          <span className="stat-label">Héroe Top Win Rate</span>
+          <span className="stat-label">HÃ©roe Top Win Rate</span>
           <span className="stat-value positive">
-            {tierList[0]?.hero?.name || '—'}
+            {topHero?.hero?.name || 'â€”'}
           </span>
-          {tierList[0] && <span style={{ color: 'var(--accent-green)', fontSize: '0.85rem' }}>{tierList[0].winRate.toFixed(1)}%</span>}
+          {topHero && (
+            <span style={{ color: 'var(--accent-green)', fontSize: '0.85rem' }}>
+              {topHero.winRate.toFixed(1)}%
+            </span>
+          )}
         </div>
         <div className="glass-card stat-card">
           <span className="stat-label">Parches registrados</span>
-          <span className="stat-value">{patchesList.length || '—'}</span>
+          <span className="stat-value">{patchesList.length || 'â€”'}</span>
+        </div>
+        <div className="glass-card stat-card">
+          <span className="stat-label">Ãšltimo parche</span>
+          <span className="stat-value">{topPatch?.title || 'â€”'}</span>
+          {topPatch?.created_at && (
+            <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+              {formatPatchDate(topPatch.created_at)}
+            </span>
+          )}
         </div>
       </div>
 
@@ -328,20 +393,20 @@ export default function Dashboard() {
                 key="tierList" 
                 className={`glass-card dashboard-tier-list ${customizeMode ? 'dashboard-widget-draggable' : ''}`}
                 draggable={customizeMode}
-                onDragStart={(e) => customizeMode && e.dataTransfer.setData('widgetIndex', index)}
+                onDragStart={(e) => handleWidgetDragStart(e, index)}
                 onDragOver={(e) => customizeMode && e.preventDefault()}
-                onDrop={(e) => customizeMode && moveWidget(parseInt(e.dataTransfer.getData('widgetIndex')), index)}
+                onDrop={(e) => handleWidgetDrop(e, index)}
               >
-                {customizeMode && <div className="widget-drag-handle">⋮⋮</div>}
+                {customizeMode && <div className="widget-drag-handle">â‹®â‹®</div>}
                 <div className="section-title">
-                  <h2>🏆 Tier List del Meta</h2>
+                  <h2>ðŸ† Tier List del Meta</h2>
                   <button 
                     className="btn btn-ghost btn-sm" 
                     onClick={() => setTierListExpanded(!tierListExpanded)}
                     aria-label={tierListExpanded ? 'Colapsar tier list' : 'Expandir tier list'}
-                    title={tierListExpanded ? 'Mostrar menos héroes' : 'Mostrar más héroes'}
+                    title={tierListExpanded ? 'Mostrar menos hÃ©roes' : 'Mostrar mÃ¡s hÃ©roes'}
                   >
-                    {tierListExpanded ? '◀' : '▶'}
+                    {tierListExpanded ? 'â—€' : 'â–¶'}
                   </button>
                 </div>
                 <div className="tier-list-filters">
@@ -355,19 +420,19 @@ export default function Dashboard() {
                     className={`tab ${tierListFilter === 'carries' ? 'active' : ''}`}
                     onClick={() => setTierListFilter('carries')}
                   >
-                    ⚔️ Carry
+                    âš”ï¸ Carry
                   </button>
                   <button 
                     className={`tab ${tierListFilter === 'tanks' ? 'active' : ''}`}
                     onClick={() => setTierListFilter('tanks')}
                   >
-                    🛡️ Tank
+                    ðŸ›¡ï¸ Tank
                   </button>
                   <button 
                     className={`tab ${tierListFilter === 'supports' ? 'active' : ''}`}
                     onClick={() => setTierListFilter('supports')}
                   >
-                    💚 Support
+                    ðŸ’š Support
                   </button>
                 </div>
                 <div className="tier-list-content">
@@ -397,13 +462,13 @@ export default function Dashboard() {
                 key="tips" 
                 className={`glass-card dashboard-tips ${customizeMode ? 'dashboard-widget-draggable' : ''}`}
                 draggable={customizeMode}
-                onDragStart={(e) => customizeMode && e.dataTransfer.setData('widgetIndex', index)}
+                onDragStart={(e) => handleWidgetDragStart(e, index)}
                 onDragOver={(e) => customizeMode && e.preventDefault()}
-                onDrop={(e) => customizeMode && moveWidget(parseInt(e.dataTransfer.getData('widgetIndex')), index)}
+                onDrop={(e) => handleWidgetDrop(e, index)}
               >
-                {customizeMode && <div className="widget-drag-handle">⋮⋮</div>}
+                {customizeMode && <div className="widget-drag-handle">â‹®â‹®</div>}
                 <div className="section-title">
-                  <h2>💡 Tips de Coaching</h2>
+                  <h2>ðŸ’¡ Tips de Coaching</h2>
                 </div>
                 <div className="tips-list">
                   {tips.map((tip, i) => (
@@ -424,18 +489,18 @@ export default function Dashboard() {
                 key="patches" 
                 className={`glass-card dashboard-patches ${customizeMode ? 'dashboard-widget-draggable' : ''}`}
                 draggable={customizeMode}
-                onDragStart={(e) => customizeMode && e.dataTransfer.setData('widgetIndex', index)}
+                onDragStart={(e) => handleWidgetDragStart(e, index)}
                 onDragOver={(e) => customizeMode && e.preventDefault()}
-                onDrop={(e) => customizeMode && moveWidget(parseInt(e.dataTransfer.getData('widgetIndex')), index)}
+                onDrop={(e) => handleWidgetDrop(e, index)}
               >
-                {customizeMode && <div className="widget-drag-handle">⋮⋮</div>}
+                {customizeMode && <div className="widget-drag-handle">â‹®â‹®</div>}
                 <div className="section-title">
-                  <h2>📰 Últimos Parches</h2>
+                  <h2>ðŸ“° Ãšltimos Parches</h2>
                 </div>
                 <div className="patches-list">
                   {patchesList.length > 0 ? patchesList.slice(0, 5).map((patch, i) => (
                     <div key={i} className="patch-item">
-                      <span className="patch-date">{new Date(patch.created_at * 1000).toLocaleDateString('es-ES')}</span>
+                      <span className="patch-date">{formatPatchDate(patch.created_at)}</span>
                       <span className="patch-title">{patch.title}</span>
                     </div>
                   )) : <p style={{ color: 'var(--text-muted)' }}>No hay parches disponibles</p>}

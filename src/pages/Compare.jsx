@@ -2,8 +2,9 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useApi } from '../hooks/useApi';
+import { useData } from '../context/DataContext';
 import { useToast } from '../components/common/Toast';
-import { getHeroes, getHeroStats, getHeroImageUrl } from '../api/deadlockApi';
+import { getHeroImageUrl } from '../api/deadlockApi';
 import { WinRateIndicator } from '../components/common/StatBar';
 import { PageLoader } from '../components/common/LoadingSkeleton';
 import ErrorMessage from '../components/common/ErrorMessage';
@@ -15,8 +16,7 @@ export default function Compare() {
   const navigate = useNavigate();
   const { success, error: showError } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { data: heroes, loading: heroesLoading, error: heroesError, refetch: refetchHeroes } = useApi((opts) => getHeroes(opts));
-  const { data: heroStats, loading: statsLoading, error: statsError, refetch: refetchStats } = useApi((opts) => getHeroStats(opts));
+  const { heroes, heroStats, heroMap, heroesLoading, statsLoading, heroesError, statsError, refetchHeroes, refetchStats } = useData();
 
   // Parse heroes from URL query params
   const urlHeroes = useMemo(() => {
@@ -42,12 +42,6 @@ export default function Compare() {
   const loading = heroesLoading || statsLoading;
   const error = heroesError || statsError;
 
-  const heroMap = useMemo(() => {
-    if (!heroes) return {};
-    const map = {};
-    Object.values(heroes).forEach(h => { map[h.id] = h; });
-    return map;
-  }, [heroes]);
 
   const statsMap = useMemo(() => {
     if (!heroStats) return {};
@@ -86,7 +80,7 @@ export default function Compare() {
     navigator.clipboard.writeText(url).then(() => {
       success('Enlace de comparación copiado al portapapeles');
     }).catch(() => {
-      success('Enlace de comparación copiado al portapapeles');
+      showError('No se pudo copiar el enlace al portapapeles');
     });
   };
 

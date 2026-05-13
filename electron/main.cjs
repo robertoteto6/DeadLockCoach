@@ -38,7 +38,7 @@ function createWindow() {
   // Set CSP headers for security
   const cspDev = isDev
     ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' http://localhost:5173; connect-src 'self' http://localhost:5173 https:; "
-    : "script-src 'self' 'unsafe-inline' 'unsafe-eval'; connect-src 'self' https:; ";
+    : "script-src 'self' 'unsafe-inline'; connect-src 'self' https:; ";
 
   mainWindow.webContents.session.webRequest.onHeadersReceived((details, callback) => {
     const headers = { ...details.responseHeaders };
@@ -76,25 +76,25 @@ function createWindow() {
 
 // Auto-updater events
 autoUpdater.on('checking-for-update', () => {
-  console.log('Checking for update...');
+  console.info('Checking for update...');
 });
 
 autoUpdater.on('update-available', (info) => {
-  console.log('Update available.', info);
+  console.info('Update available.', info);
   if (mainWindow) {
     mainWindow.webContents.send('update-available', info);
   }
 });
 
 autoUpdater.on('update-not-available', (info) => {
-  console.log('Update not available.', info);
+  console.info('Update not available.', info);
   if (mainWindow) {
     mainWindow.webContents.send('update-not-available', info);
   }
 });
 
 autoUpdater.on('error', (err) => {
-  console.log('Error in auto-updater. ' + err);
+  console.error('Error in auto-updater.', err);
   if (mainWindow) {
     mainWindow.webContents.send('update-error', err);
   }
@@ -104,14 +104,14 @@ autoUpdater.on('download-progress', (progressObj) => {
   let log_message = "Download speed: " + progressObj.bytesPerSecond;
   log_message = log_message + ' - Downloaded ' + progressObj.percent + '%';
   log_message = log_message + ' (' + progressObj.transferred + "/" + progressObj.total + ')';
-  console.log(log_message);
+  console.info(log_message);
   if (mainWindow) {
     mainWindow.webContents.send('download-progress', progressObj);
   }
 });
 
 autoUpdater.on('update-downloaded', (info) => {
-  console.log('Update downloaded', info);
+  console.info('Update downloaded', info);
   if (mainWindow) {
     mainWindow.webContents.send('update-downloaded', info);
   }

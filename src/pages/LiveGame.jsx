@@ -1,7 +1,8 @@
 import { useState, useMemo } from 'react';
 import { useLiveGame } from '../hooks/useLiveGame';
 import { useApi } from '../hooks/useApi';
-import { getHeroes, getItems, getHeroImageUrl, getItemImageUrl } from '../api/deadlockApi';
+import { useData } from '../context/DataContext';
+import { getHeroImageUrl, getItemImageUrl } from '../api/deadlockApi';
 import {
   getHeroRole,
   analyzeTeamComposition,

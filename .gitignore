@@ -15,6 +15,7 @@ dist-ssr
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
+.cursor/
 .idea
 .DS_Store
 Thumbs.db
@@ -26,7 +27,9 @@ Thumbs.db
 
 # Build directories
 dist-electron
-build
+build/*
+!build/icon.ico
+!build/icon.png
 
 # TypeScript
 *.tsbuildinfo
@@ -34,6 +37,7 @@ build
 # Cache
 .cache
 *.eslintcache
+.vite/
 
 # Environment variables
 .env
@@ -42,7 +46,12 @@ build
 
 # Test coverage
 coverage
+coverage-final.json
+*.lcov
 
 # Lint reports
 lint-report.json
 lint-report2.json
+
+# Local agent/tooling state
+.commandcode/

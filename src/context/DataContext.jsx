@@ -1,0 +1,70 @@
+import { createContext, useContext, useMemo, useCallback } from 'react';
+import { useApi } from '../hooks/useApi';
+import { getHeroes, getItems, getHeroStats, invalidateCache, getApiVersion } from '../api/deadlockApi';
+
+const DataContext = createContext(null);
+
+export function DataProvider({ children }) {
+  // Prime the API version on mount so cache keys include the patch version
+  getApiVersion();
+
+  const { data: heroes, loading: heroesLoading, error: heroesError, refetch: refetchHeroes } = useApi(getHeroes, []);
+  const { data: items, loading: itemsLoading, error: itemsError, refetch: refetchItems } = useApi(getItems, []);
+  const { data: heroStats, loading: statsLoading, error: statsError, refetch: refetchStats } = useApi(getHeroStats, []);
+
+  const heroMap = useMemo(() => {
+    if (!heroes) return {};
+    const map = {};
+    Object.values(heroes).forEach(h => { if (h?.id) map[h.id] = h; });
+    return map;
+  }, [heroes]);
+
+  const itemMap = useMemo(() => {
+    if (!items) return {};
+    const map = {};
+    Object.values(items).forEach(i => { if (i?.id) map[i.id] = i; });
+    return map;
+  }, [items]);
+
+  const refreshAll = useCallback(() => {
+    invalidateCache('heroes');
+    invalidateCache('hero-stats');
+    invalidateCache('items');
+    refetchHeroes();
+    refetchItems();
+    refetchStats();
+  }, [refetchHeroes, refetchItems, refetchStats]);
+
+  const value = useMemo(() => ({
+    heroes,
+    heroMap,
+    items,
+    itemMap,
+    heroStats,
+    heroesLoading,
+    itemsLoading,
+    statsLoading,
+    heroesError,
+    itemsError,
+    statsError,
+    refetchHeroes,
+    refetchItems,
+    refetchStats,
+    refreshAll,
+    isReady: !!(heroes && items && heroStats),
+    isLoading: heroesLoading || itemsLoading || statsLoading,
+  }), [
+    heroes, heroMap, items, itemMap, heroStats,
+    heroesLoading, itemsLoading, statsLoading,
+    heroesError, itemsError, statsError,
+    refetchHeroes, refetchItems, refetchStats, refreshAll,
+  ]);
+
+  return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
+}
+
+export function useData() {
+  const ctx = useContext(DataContext);
+  if (!ctx) throw new Error('useData must be used within a DataProvider');
+  return ctx;
+}

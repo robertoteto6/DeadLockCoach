@@ -36,7 +36,7 @@ async function createIcons() {
 
   const icoBuffer = await toIco(tempFiles);
   fs.writeFileSync(path.join(buildDir, 'icon.ico'), icoBuffer);
-  console.log('Created icon.ico');
+  console.info('Created icon.ico');
 
   // Clean up temp files
   tempFiles.forEach(f => fs.unlinkSync(f));

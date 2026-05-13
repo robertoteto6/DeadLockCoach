@@ -1,11 +1,12 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useApi } from '../hooks/useApi';
+import { useData } from '../context/DataContext';
 import { useFavorites } from '../hooks/useFavorites';
 import { useRecentItems } from '../hooks/useRecentItems';
 import { useToast } from '../components/common/Toast';
 import useDebounce from '../hooks/useDebounce';
-import { getItems, getItemStats, getItemImageUrl } from '../api/deadlockApi';
+import { getItemStats, getItemImageUrl } from '../api/deadlockApi';
 import { WinRateIndicator } from '../components/common/StatBar';
 import { PageLoader } from '../components/common/LoadingSkeleton';
 import ErrorMessage from '../components/common/ErrorMessage';
@@ -24,7 +25,7 @@ const CATEGORY_MAP = {
 export default function Items() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { success, info } = useToast();
-  const { data: items, loading: itemsLoading, error: itemsError, refetch: refetchItems } = useApi((opts) => getItems(opts));
+  const { items, itemsLoading, itemsError, refetchItems } = useData();
   const { data: itemStats, loading: statsLoading, error: statsError, refetch: refetchStats } = useApi((opts) => getItemStats({ min_matches: 200 }, opts));
   const { favorites, toggleItem, isItemFavorite } = useFavorites();
   const { recentItems, addRecentItem } = useRecentItems();

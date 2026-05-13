@@ -19,23 +19,26 @@ export default function SearchModal({
   onPageSelect,
   onClose,
   modalRef,
+  clearHistory,
+  removeFromHistory,
 }) {
+  const handleResultAction = (result) => {
+    if (result.type === 'hero') onHeroSelect(result.hero.id);
+    else if (result.type === 'item') onItemSelect(result.item.id);
+    else onPageSelect(result.item.path);
+  };
+
   const renderResult = (result, i) => (
     <div
       key={`${result.type}-${i}`}
       className={`search-result-item search-result-${result.type} ${selectedIndex === i ? 'search-result-selected' : ''}`}
-      onClick={() => {
-        if (result.type === 'hero') onHeroSelect(result.hero.id);
-        else if (result.type === 'item') onItemSelect(result.item.id);
-        else onPageSelect(result.item.path);
-      }}
+      onClick={() => handleResultAction(result)}
       role="button"
       tabIndex={0}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') {
-          if (result.type === 'hero') onHeroSelect(result.hero.id);
-          else if (result.type === 'item') onItemSelect(result.item.id);
-          else onPageSelect(result.item.path);
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          handleResultAction(result);
         }
       }}
       onMouseEnter={() => setHoveredResult?.(result)}
@@ -91,6 +94,7 @@ export default function SearchModal({
               key={type}
               className={`search-type-filter ${searchFilterType === type ? 'active' : ''}`}
               onClick={() => setSearchFilterType(type)}
+              type="button"
               aria-label={`Mostrar ${type === 'all' ? 'todos los resultados' : type === 'hero' ? 'solo héroes' : type === 'item' ? 'solo ítems' : 'solo páginas'}`}
             >
               {type === 'all' ? 'Todos' : type === 'hero' ? '⚔️ Héroes' : type === 'item' ? '🛒 Ítems' : '📄 Páginas'}
@@ -104,7 +108,7 @@ export default function SearchModal({
                 <>
                   <div className="search-section-title">
                     Historial de búsqueda
-                    <button className="search-clear-history" onClick={(e) => { e.stopPropagation(); clearHistory?.(); }} aria-label="Limpiar historial">Limpiar</button>
+                    <button type="button" className="search-clear-history" onClick={(e) => { e.stopPropagation(); clearHistory?.(); }} aria-label="Limpiar historial">Limpiar</button>
                   </div>
                   {searchHistory.map((h, i) => (
                     <div
@@ -118,7 +122,12 @@ export default function SearchModal({
                       }}
                       role="button"
                       tabIndex={0}
-                      onKeyDown={(e) => { if (e.key === 'Enter') setSearchQuery(h.query); }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSearchQuery(h.query);
+                        }
+                      }}
                     >
                       <span className="search-result-icon">🕐</span>
                       <span>{h.query}</span>
@@ -142,7 +151,7 @@ export default function SearchModal({
                         onClick={() => onHeroSelect(hero.id)}
                         role="button"
                         tabIndex={0}
-                        onKeyDown={(e) => { if (e.key === 'Enter') onHeroSelect(hero.id); }}
+                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onHeroSelect(hero.id); } }}
                       >
                         <ImageWithFallback src={getHeroImageUrl(hero)} alt="" className="search-result-img" fallbackIcon="⚔️" />
                         <span>{hero.name}</span>

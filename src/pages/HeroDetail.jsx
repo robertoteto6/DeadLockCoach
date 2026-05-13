@@ -1,11 +1,12 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { useApi } from '../hooks/useApi';
+import { useApi, useLazyApi } from '../hooks/useApi';
+import { useData } from '../context/DataContext';
 import { useToast } from '../components/common/Toast';
 import ImageWithFallback from '../components/common/ImageWithFallback';
 import {
-  getHeroes, getHeroStats, getHeroCounterStats, getHeroSynergyStats,
-  getItemStats, getAbilityOrderStats, searchBuilds, getHeroImageUrl, getItems,
+  getHeroCounterStats, getHeroSynergyStats,
+  getItemStats, getAbilityOrderStats, searchBuilds, getHeroImageUrl,
   getHeroIconUrl, getItemImageUrl, getHeroWinRateHistory,
   getKillDeathStats
 } from '../api/deadlockApi';
@@ -79,50 +80,60 @@ export default function HeroDetail() {
   const [tabTransition, setTabTransition] = useState(false);
   const [showWinRateChart, setShowWinRateChart] = useState(false);
 
-  const { data: heroes } = useApi((opts) => getHeroes(opts));
-  const { data: allItems } = useApi((opts) => getItems(opts));
-  const { data: heroStats } = useApi((opts) => getHeroStats(opts));
+  const { heroes, heroMap, items: allItems, itemMap, heroStats } = useData();
+
+  // Eager: counters (shown on first tab) and killDeathStats (used in overview)
   const { data: counters } = useApi(
     (opts) => getHeroCounterStats({ same_lane_filter: false, min_matches: 50 }, opts), [heroId]
-  );
-  const { data: synergies } = useApi(
-    (opts) => getHeroSynergyStats({ same_lane_filter: false, min_matches: 50 }, opts), [heroId]
-  );
-  const { data: itemStats } = useApi(
-    (opts) => getItemStats({ hero_ids: heroId, min_matches: 50 }, opts), [heroId]
-  );
-  const { data: builds } = useApi(
-    (opts) => searchBuilds({ hero_id: heroId, limit: 10 }, opts), [heroId]
-  );
-  const { data: abilityOrder } = useApi(
-    (opts) => getAbilityOrderStats(heroId, { min_matches: 50 }, opts), [heroId]
   );
   const { data: killDeathStats } = useApi(
     (opts) => getKillDeathStats({ hero_id: heroId }, opts), [heroId]
   );
 
-  const handleTabChange = (newTab) => {
+  // Lazy: synergies, items, builds, abilities — loaded on tab switch
+  const [synergies, setSynergies] = useState(null);
+  const [itemStats, setItemStats] = useState(null);
+  const [builds, setBuilds] = useState(null);
+  const [abilityOrder, setAbilityOrder] = useState(null);
+  const [loadedTabs, setLoadedTabs] = useState(new Set());
+
+  const { execute: fetchSynergies } = useLazyApi(getHeroSynergyStats);
+  const { execute: fetchItemStats } = useLazyApi(getItemStats);
+  const { execute: fetchBuilds } = useLazyApi(searchBuilds);
+  const { execute: fetchAbilityOrder } = useLazyApi(getAbilityOrderStats);
+
+  const handleTabChange = async (newTab) => {
     if (newTab === activeTab) return;
+
+    if (!loadedTabs.has(newTab)) {
+      setTabLoading(true);
+      try {
+        if (newTab === 'synergies' && !synergies) {
+          const res = await fetchSynergies({ same_lane_filter: false, min_matches: 50 });
+          setSynergies(res);
+        } else if (newTab === 'items' && !itemStats) {
+          const res = await fetchItemStats({ hero_ids: heroId, min_matches: 50 });
+          setItemStats(res);
+        } else if (newTab === 'builds' && !builds) {
+          const res = await fetchBuilds({ hero_id: heroId, limit: 10 });
+          setBuilds(res);
+        } else if (newTab === 'abilities' && !abilityOrder) {
+          const res = await fetchAbilityOrder(heroId, { min_matches: 50 });
+          setAbilityOrder(res);
+        }
+      } finally {
+        setTabLoading(false);
+      }
+      setLoadedTabs(prev => new Set(prev).add(newTab));
+    }
+
     setTabLoading(false);
     setTabTransition(false);
     setActiveTab(newTab);
     setSearchParams({ tab: newTab }, { replace: true });
   };
 
-  // Hero info
-  const heroMap = useMemo(() => {
-    if (!heroes) return {};
-    const map = {};
-    Object.values(heroes).forEach(h => { map[h.id] = h; });
-    return map;
-  }, [heroes]);
 
-  const itemMap = useMemo(() => {
-    if (!allItems) return {};
-    const map = {};
-    Object.values(allItems).forEach(i => { map[i.id] = i; });
-    return map;
-  }, [allItems]);
 
   const hero = heroMap[parseInt(heroId)];
   const stats = heroStats?.find(s => s.hero_id === parseInt(heroId));

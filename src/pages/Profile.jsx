@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { useApi } from '../hooks/useApi';
+import { useData } from '../context/DataContext';
 import { useLazyApi } from '../hooks/useApi';
 import { useFavorites } from '../hooks/useFavorites';
 import {

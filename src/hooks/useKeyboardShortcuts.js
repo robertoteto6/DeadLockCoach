@@ -60,12 +60,22 @@ export default function useKeyboardShortcuts({
 
       if (searchOpen) {
         const hasQuery = searchQuery.trim().length > 0;
-        const resultsCount = hasQuery ? searchResults.length : searchHistory.length + recentHeroes.length;
+        const searchList = hasQuery
+          ? searchResults
+          : [
+              ...searchHistory.map((entry) => ({
+                type: 'history',
+                query: entry.query,
+                result: entry.result || null,
+              })),
+              ...recentHeroes.map((hero) => ({ type: 'hero', hero })),
+            ];
+        const resultsCount = searchList.length;
 
         if (e.key === 'ArrowDown') {
           e.preventDefault();
           if (resultsCount > 0) {
-            onResultSelect?.((selectedIndex + 1) % resultsCount);
+            onResultSelect?.((selectedIndex + 1) % resultsCount, searchList[(selectedIndex + 1) % resultsCount]);
           }
           return;
         }
@@ -73,15 +83,16 @@ export default function useKeyboardShortcuts({
         if (e.key === 'ArrowUp') {
           e.preventDefault();
           if (resultsCount > 0) {
-            onResultSelect?.(selectedIndex <= 0 ? resultsCount - 1 : selectedIndex - 1);
+            const nextIndex = selectedIndex <= 0 ? resultsCount - 1 : selectedIndex - 1;
+            onResultSelect?.(nextIndex, searchList[nextIndex]);
           }
           return;
         }
 
         if (e.key === 'Enter' && selectedIndex >= 0) {
           e.preventDefault();
-          if (hasQuery && searchResults[selectedIndex]) {
-            onResultSelect?.(selectedIndex, searchResults[selectedIndex]);
+          if (searchList[selectedIndex]) {
+            onResultSelect?.(selectedIndex, searchList[selectedIndex]);
           }
           return;
         }

@@ -18,18 +18,18 @@ export function UpdateNotifier() {
 
     // Set up event listeners
     const handleUpdateAvailable = (info) => {
-      console.log('Update available:', info);
+      console.info('Update available:', info);
       setUpdateAvailable(true);
       setError(null);
     };
 
     const handleUpdateNotAvailable = () => {
-      console.log('No update available');
+      console.info('No update available');
       setUpdateAvailable(false);
     };
 
     const handleUpdateDownloaded = () => {
-      console.log('Update downloaded');
+      console.info('Update downloaded');
       setUpdateDownloaded(true);
       setDownloadProgress(100);
     };
@@ -40,7 +40,7 @@ export function UpdateNotifier() {
     };
 
     const handleDownloadProgress = (progress) => {
-      console.log('Download progress:', progress);
+      console.info('Download progress:', progress);
       setDownloadProgress(Math.round(progress.percent));
     };
 

@@ -1,6 +1,7 @@
 import { useState, useMemo, useCallback } from 'react';
 import { useApi } from '../hooks/useApi';
-import { getHeroes, searchBuilds, getItems, getHeroImageUrl, getItemImageUrl } from '../api/deadlockApi';
+import { useData } from '../context/DataContext';
+import { searchBuilds, getHeroImageUrl, getItemImageUrl } from '../api/deadlockApi';
 import { getHeroRole } from '../utils/coachingEngine';
 import ImageWithFallback from '../components/common/ImageWithFallback';
 import { PageLoader } from '../components/common/LoadingSkeleton';
@@ -62,14 +63,13 @@ function CompareIcon() {
 }
 
 export default function Builds() {
-  const { data: heroes, loading: heroesLoading, error: heroesError, refetch: refetchHeroes } = useApi((opts) => getHeroes(opts));
+  const { heroes, heroMap, items, heroesLoading, itemsLoading, heroesError, itemsError, refetchHeroes, refetchItems } = useData();
   const [selectedHero, setSelectedHero] = useState('');
   const [sortBy, setSortBy] = useState('weekly_favorites');
   const [compareMode, setCompareMode] = useState(false);
   const [selectedBuilds, setSelectedBuilds] = useState([]);
   const [viewMode, setViewMode] = useState('grid');
 
-  const { data: items, loading: itemsLoading } = useApi((opts) => getItems(opts));
 
   const { data: builds, loading: buildsLoading } = useApi(
     (opts) => searchBuilds({
@@ -82,12 +82,6 @@ export default function Builds() {
     [selectedHero, sortBy]
   );
 
-  const heroMap = useMemo(() => {
-    if (!heroes) return {};
-    const map = {};
-    Object.values(heroes).forEach(h => { map[h.id] = h; });
-    return map;
-  }, [heroes]);
 
   const heroList = useMemo(() => {
     if (!heroes) return [];

@@ -5,153 +5,116 @@ const NOTES_KEY = 'deadlockcoach_notes';
 const CATEGORIES_KEY = 'deadlockcoach_categories';
 const PLAYER_PROFILES_KEY = 'deadlockcoach_player_profiles';
 
+const readStorage = (key, fallback) => {
+  if (typeof window === 'undefined') return fallback;
+
+  try {
+    const saved = window.localStorage.getItem(key);
+    return saved ? JSON.parse(saved) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+const writeStorage = (key, value) => {
+  if (typeof window === 'undefined') return;
+
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage failures so the app keeps working.
+  }
+};
+
+const defaultFavorites = { heroes: [], builds: [], items: [] };
+const defaultCategories = { heroes: {}, builds: {}, items: {} };
+
 export function useFavorites() {
-  const [favorites, setFavorites] = useState(() => {
-    try {
-      const saved = localStorage.getItem(FAVORITES_KEY);
-      return saved ? JSON.parse(saved) : { heroes: [], builds: [], items: [] };
-    } catch {
-      return { heroes: [], builds: [], items: [] };
-    }
-  });
-
-  const [notes, setNotes] = useState(() => {
-    try {
-      const saved = localStorage.getItem(NOTES_KEY);
-      return saved ? JSON.parse(saved) : {};
-    } catch {
-      return {};
-    }
-  });
-
-  const [categories, setCategories] = useState(() => {
-    try {
-      const saved = localStorage.getItem(CATEGORIES_KEY);
-      return saved ? JSON.parse(saved) : { heroes: {}, builds: {}, items: {} };
-    } catch {
-      return { heroes: {}, builds: {}, items: {} };
-    }
-  });
-
-  const [playerProfiles, setPlayerProfiles] = useState(() => {
-    try {
-      const saved = localStorage.getItem(PLAYER_PROFILES_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [favorites, setFavorites] = useState(() => readStorage(FAVORITES_KEY, defaultFavorites));
+  const [notes, setNotes] = useState(() => readStorage(NOTES_KEY, {}));
+  const [categories, setCategories] = useState(() => readStorage(CATEGORIES_KEY, defaultCategories));
+  const [playerProfiles, setPlayerProfiles] = useState(() => readStorage(PLAYER_PROFILES_KEY, []));
 
   useEffect(() => {
-    try {
-      localStorage.setItem(FAVORITES_KEY, JSON.stringify(favorites));
-    } catch (e) {
-      console.error('Failed to save favorites:', e);
-    }
+    writeStorage(FAVORITES_KEY, favorites);
   }, [favorites]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(NOTES_KEY, JSON.stringify(notes));
-    } catch (e) {
-      console.error('Failed to save notes:', e);
-    }
+    writeStorage(NOTES_KEY, notes);
   }, [notes]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(CATEGORIES_KEY, JSON.stringify(categories));
-    } catch (e) {
-      console.error('Failed to save categories:', e);
-    }
+    writeStorage(CATEGORIES_KEY, categories);
   }, [categories]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(PLAYER_PROFILES_KEY, JSON.stringify(playerProfiles));
-    } catch (e) {
-      console.error('Failed to save player profiles:', e);
-    }
+    writeStorage(PLAYER_PROFILES_KEY, playerProfiles);
   }, [playerProfiles]);
 
   const toggleHero = useCallback((heroId) => {
-    setFavorites(prev => ({
+    setFavorites((prev) => ({
       ...prev,
-      heroes: prev.heroes.includes(heroId)
-        ? prev.heroes.filter(id => id !== heroId)
-        : [...prev.heroes, heroId]
+      heroes: prev.heroes.includes(heroId) ? prev.heroes.filter((id) => id !== heroId) : [...prev.heroes, heroId],
     }));
   }, []);
 
   const toggleBuild = useCallback((buildId) => {
-    setFavorites(prev => ({
+    setFavorites((prev) => ({
       ...prev,
-      builds: prev.builds.includes(buildId)
-        ? prev.builds.filter(id => id !== buildId)
-        : [...prev.builds, buildId]
+      builds: prev.builds.includes(buildId) ? prev.builds.filter((id) => id !== buildId) : [...prev.builds, buildId],
     }));
   }, []);
 
-  const isHeroFavorite = useCallback((heroId) => {
-    return favorites.heroes.includes(heroId);
-  }, [favorites.heroes]);
+  const isHeroFavorite = useCallback((heroId) => favorites.heroes.includes(heroId), [favorites.heroes]);
 
   const isBuildFavorite = useCallback((buildId) => {
     return favorites.builds.includes(buildId);
   }, [favorites.builds]);
 
   const toggleItem = useCallback((itemId) => {
-    setFavorites(prev => ({
+    setFavorites((prev) => ({
       ...prev,
-      items: prev.items.includes(itemId)
-        ? prev.items.filter(id => id !== itemId)
-        : [...prev.items, itemId]
+      items: prev.items.includes(itemId) ? prev.items.filter((id) => id !== itemId) : [...prev.items, itemId],
     }));
   }, []);
 
-  const isItemFavorite = useCallback((itemId) => {
-    return favorites.items.includes(itemId);
-  }, [favorites.items]);
+  const isItemFavorite = useCallback((itemId) => favorites.items.includes(itemId), [favorites.items]);
 
   // Notes functionality
   const setNote = useCallback((type, id, note) => {
-    setNotes(prev => ({
+    setNotes((prev) => ({
       ...prev,
       [type]: {
         ...prev[type],
-        [id]: note
-      }
+        [id]: note,
+      },
     }));
   }, []);
 
-  const getNote = useCallback((type, id) => {
-    return notes[type]?.[id] || '';
-  }, [notes]);
+  const getNote = useCallback((type, id) => notes[type]?.[id] || '', [notes]);
 
   const removeNote = useCallback((type, id) => {
-    setNotes(prev => {
-      const newNotes = { ...prev };
-      if (newNotes[type]) {
-        delete newNotes[type][id];
+    setNotes((prev) => {
+      const nextNotes = { ...prev };
+      if (nextNotes[type]) {
+        delete nextNotes[type][id];
       }
-      return newNotes;
+      return nextNotes;
     });
   }, []);
 
   // Categories functionality
   const setCategory = useCallback((type, id, category) => {
-    setCategories(prev => ({
+    setCategories((prev) => ({
       ...prev,
       [type]: {
         ...prev[type],
-        [id]: category
-      }
+        [id]: category,
+      },
     }));
   }, []);
 
-  const getCategory = useCallback((type, id) => {
-    return categories[type]?.[id] || null;
-  }, [categories]);
+  const getCategory = useCallback((type, id) => categories[type]?.[id] || null, [categories]);
 
   const removeCategory = useCallback((type, id) => {
     setCategories(prev => {
@@ -177,28 +140,27 @@ export function useFavorites() {
 
   // Player profiles functionality
   const addPlayerProfile = useCallback((accountId, playerName, avatarUrl) => {
-    setPlayerProfiles(prev => {
-      if (prev.some(p => p.accountId === accountId)) return prev;
-      return [...prev, {
-        accountId,
-        playerName,
-        avatarUrl,
-        addedAt: new Date().toISOString()
-      }];
+    setPlayerProfiles((prev) => {
+      if (prev.some((profile) => profile.accountId === accountId)) return prev;
+      return [
+        ...prev,
+        {
+          accountId,
+          playerName,
+          avatarUrl,
+          addedAt: new Date().toISOString(),
+        },
+      ];
     });
   }, []);
 
   const removePlayerProfile = useCallback((accountId) => {
-    setPlayerProfiles(prev => prev.filter(p => p.accountId !== accountId));
+    setPlayerProfiles((prev) => prev.filter((profile) => profile.accountId !== accountId));
   }, []);
 
-  const isPlayerFavorite = useCallback((accountId) => {
-    return playerProfiles.some(p => p.accountId === accountId);
-  }, [playerProfiles]);
+  const isPlayerFavorite = useCallback((accountId) => playerProfiles.some((profile) => profile.accountId === accountId), [playerProfiles]);
 
-  const getPlayerProfiles = useCallback(() => {
-    return playerProfiles;
-  }, [playerProfiles]);
+  const getPlayerProfiles = useCallback(() => playerProfiles, [playerProfiles]);
 
   return {
     favorites,
@@ -225,6 +187,6 @@ export function useFavorites() {
     addPlayerProfile,
     removePlayerProfile,
     isPlayerFavorite,
-    getPlayerProfiles
+    getPlayerProfiles,
   };
 }

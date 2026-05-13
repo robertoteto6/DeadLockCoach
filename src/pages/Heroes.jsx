@@ -1,11 +1,10 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useApi } from '../hooks/useApi';
+import { useData } from '../context/DataContext';
 import { useFavorites } from '../hooks/useFavorites';
 import { useCustomTags } from '../hooks/useFilterPresets';
 import { useToast } from '../components/common/Toast';
 import useDebounce from '../hooks/useDebounce';
-import { getHeroes, getHeroStats } from '../api/deadlockApi';
 import HeroCard from '../components/common/HeroCard';
 import { HeroCardSkeleton } from '../components/common/LoadingSkeleton';
 import ErrorMessage from '../components/common/ErrorMessage';
@@ -20,8 +19,7 @@ export default function Heroes() {
   const navigate = useNavigate();
   const { success, info } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { data: heroes, loading: heroesLoading, error: heroesError, refetch: refetchHeroes } = useApi((opts) => getHeroes(opts));
-  const { data: heroStats, loading: statsLoading, error: statsError, refetch: refetchStats } = useApi((opts) => getHeroStats(opts));
+  const { heroes, heroStats, heroesLoading, statsLoading, heroesError, statsError, refetchHeroes, refetchStats } = useData();
   const { favorites } = useFavorites();
   const { tags, addTag, removeTag, getItemTags, getAllTags, getItemsByTag } = useCustomTags();
   const [tagFilter, setTagFilter] = useState('');

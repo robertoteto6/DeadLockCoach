@@ -1,50 +1,46 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 
 const RECENT_ITEMS_KEY = 'recentItems';
 const MAX_RECENT_ITEMS = 5;
 
+const readStorage = (key, fallback) => {
+  if (typeof window === 'undefined') return fallback;
+
+  try {
+    const saved = window.localStorage.getItem(key);
+    return saved ? JSON.parse(saved) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+const writeStorage = (key, value) => {
+  if (typeof window === 'undefined') return;
+
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage failures so the app keeps working.
+  }
+};
+
 export function useRecentItems() {
-  const [recentItems, setRecentItems] = useState([]);
+  const [recentItems, setRecentItems] = useState(() => readStorage(RECENT_ITEMS_KEY, []));
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(RECENT_ITEMS_KEY);
-      if (saved) {
-        setRecentItems(JSON.parse(saved));
-      }
-    } catch (e) {
-      console.error('Failed to load recent items:', e);
-    }
+    writeStorage(RECENT_ITEMS_KEY, recentItems);
+  }, [recentItems]);
+
+  const addRecentItem = useCallback((item) => {
+    setRecentItems((prev) => {
+      const filtered = prev.filter((entry) => entry.id !== item.id);
+      return [item, ...filtered].slice(0, MAX_RECENT_ITEMS);
+    });
   }, []);
 
-  const addRecentItem = (item) => {
-    setRecentItems(prev => {
-      const filtered = prev.filter(i => i.id !== item.id);
-      const updated = [item, ...filtered].slice(0, MAX_RECENT_ITEMS);
-      
-      try {
-        localStorage.setItem(RECENT_ITEMS_KEY, JSON.stringify(updated));
-      } catch (e) {
-        console.error('Failed to save recent items:', e);
-      }
-      
-      return updated;
-    });
-  };
-
-  const removeRecentItem = (itemId) => {
-    setRecentItems(prev => {
-      const updated = prev.filter(i => i.id !== itemId);
-      
-      try {
-        localStorage.setItem(RECENT_ITEMS_KEY, JSON.stringify(updated));
-      } catch (e) {
-        console.error('Failed to save recent items:', e);
-      }
-      
-      return updated;
-    });
-  };
+  const removeRecentItem = useCallback((itemId) => {
+    setRecentItems((prev) => prev.filter((entry) => entry.id !== itemId));
+  }, []);
 
   return { recentItems, addRecentItem, removeRecentItem };
 }

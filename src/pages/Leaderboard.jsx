@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useApi } from '../hooks/useApi';
+import { useData } from '../context/DataContext';
 import { 
   getLeaderboard, 
   getLeaderboardByHero, 

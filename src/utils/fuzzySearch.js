@@ -1,88 +1,78 @@
+const normalize = (value) => String(value ?? '').toLowerCase().trim();
+
 /**
- * Fuzzy search implementation using Levenshtein distance
- * Returns a score between 0 and 1, where 1 is exact match
+ * Fuzzy search implementation using Levenshtein distance.
+ * Returns a score between 0 and 1, where 1 is an exact match.
  */
 export function fuzzyMatch(query, target) {
-  if (!query || !target) return 0;
-  
-  const q = query.toLowerCase();
-  const t = target.toLowerCase();
-  
-  // Exact match
+  const q = normalize(query);
+  const t = normalize(target);
+
+  if (!q || !t) return 0;
   if (q === t) return 1;
-  
-  // Starts with query
   if (t.startsWith(q)) return 0.9;
-  
-  // Contains query
   if (t.includes(q)) return 0.8;
-  
-  // Levenshtein distance for fuzzy matching
+
   const distance = levenshteinDistance(q, t);
-  const maxLen = Math.max(q.length, t.length);
-  const similarity = 1 - (distance / maxLen);
-  
-  // Only return if similarity is high enough
+  const maxLen = Math.max(q.length, t.length) || 1;
+  const similarity = 1 - distance / maxLen;
+
   return similarity > 0.5 ? similarity * 0.7 : 0;
 }
 
 /**
- * Calculate Levenshtein distance between two strings
+ * Calculate Levenshtein distance between two strings.
  */
 function levenshteinDistance(a, b) {
-  const matrix = [];
-  
-  for (let i = 0; i <= b.length; i++) {
-    matrix[i] = [i];
+  const rows = b.length + 1;
+  const cols = a.length + 1;
+  const matrix = Array.from({ length: rows }, (_, row) => [row]);
+
+  for (let col = 0; col < cols; col += 1) {
+    matrix[0][col] = col;
   }
-  
-  for (let j = 0; j <= a.length; j++) {
-    matrix[0][j] = j;
-  }
-  
-  for (let i = 1; i <= b.length; i++) {
-    for (let j = 1; j <= a.length; j++) {
-      if (b.charAt(i - 1) === a.charAt(j - 1)) {
-        matrix[i][j] = matrix[i - 1][j - 1];
+
+  for (let row = 1; row < rows; row += 1) {
+    for (let col = 1; col < cols; col += 1) {
+      if (b.charAt(row - 1) === a.charAt(col - 1)) {
+        matrix[row][col] = matrix[row - 1][col - 1];
       } else {
-        matrix[i][j] = Math.min(
-          matrix[i - 1][j - 1] + 1,
-          matrix[i][j - 1] + 1,
-          matrix[i - 1][j] + 1
+        matrix[row][col] = Math.min(
+          matrix[row - 1][col - 1] + 1,
+          matrix[row][col - 1] + 1,
+          matrix[row - 1][col] + 1,
         );
       }
     }
   }
-  
+
   return matrix[b.length][a.length];
 }
 
 /**
- * Search with fuzzy matching and return sorted results with scores
+ * Search with fuzzy matching and return sorted results with scores.
  */
 export function fuzzySearch(query, items, getKey = (item) => item.name || item) {
-  if (!query.trim()) return [];
-  
-  const q = query.toLowerCase().trim();
-  const results = items.map(item => {
-    const key = getKey(item);
-    const score = fuzzyMatch(q, key);
-    return { item, score, key };
-  });
-  
-  // Filter out low scores and sort by score descending
-  return results
-    .filter(r => r.score > 0)
+  const q = normalize(query);
+  if (!q) return [];
+
+  return (Array.isArray(items) ? items : [])
+    .map((item) => {
+      const key = getKey(item);
+      const score = fuzzyMatch(q, key);
+      return { item, score, key };
+    })
+    .filter((result) => result.score > 0)
     .sort((a, b) => b.score - a.score)
-    .map(r => ({ ...r.item, _matchScore: r.score }));
+    .map((result) => ({ ...result.item, _matchScore: result.score }));
 }
 
 /**
- * Escape HTML special characters to prevent XSS
+ * Escape HTML special characters to prevent XSS.
  */
 function escapeHtml(str) {
-  if (!str) return str;
-  return str
+  const value = String(str ?? '');
+  return value
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -91,25 +81,26 @@ function escapeHtml(str) {
 }
 
 /**
- * Highlight matched parts in text — returns an array of React-safe fragments
- * Use with: {highlightMatch(query, text).map((f, i) => f.highlight ? <mark key={i}>{f.text}</mark> : <span key={i}>{f.text}</span>)}
+ * Highlight matched parts in text — returns an array of React-safe fragments.
  */
 export function highlightMatch(query, text) {
-  if (!query || !text) return [{ text: escapeHtml(text), highlight: false }];
+  const safeText = String(text ?? '');
+  const q = normalize(query);
 
-  const q = query.toLowerCase();
-  const t = text.toLowerCase();
+  if (!q || !safeText) return [{ text: escapeHtml(safeText), highlight: false }];
+
+  const t = safeText.toLowerCase();
   const index = t.indexOf(q);
 
-  if (index === -1) return [{ text: escapeHtml(text), highlight: false }];
+  if (index === -1) return [{ text: escapeHtml(safeText), highlight: false }];
 
-  const before = text.slice(0, index);
-  const match = text.slice(index, index + q.length);
-  const after = text.slice(index + q.length);
+  const before = safeText.slice(0, index);
+  const match = safeText.slice(index, index + q.length);
+  const after = safeText.slice(index + q.length);
 
   return [
     { text: escapeHtml(before), highlight: false },
     { text: escapeHtml(match), highlight: true },
     { text: escapeHtml(after), highlight: false },
-  ].filter(f => f.text);
+  ].filter((fragment) => fragment.text);
 }

@@ -1,7 +1,8 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useApi } from '../hooks/useApi';
+import { useData } from '../context/DataContext';
 import { useNavigate } from 'react-router-dom';
-import { getHeroes, getHeroCounterStats, getHeroImageUrl } from '../api/deadlockApi';
+import { getHeroCounterStats, getHeroImageUrl } from '../api/deadlockApi';
 import { analyzeWinRate } from '../utils/coachingEngine';
 import { WinRateIndicator } from '../components/common/StatBar';
 import { PageLoader } from '../components/common/LoadingSkeleton';
@@ -14,7 +15,7 @@ import './CounterPick.css';
 export default function CounterPick() {
   const navigate = useNavigate();
   const { success } = useToast();
-  const { data: heroes, loading: heroesLoading, error: heroesError, refetch: refetchHeroes } = useApi((opts) => getHeroes(opts));
+  const { heroes, heroMap, heroesLoading, heroesError, refetchHeroes } = useData();
   const { data: counters, loading: countersLoading, error: countersError, refetch: refetchCounters } = useApi(
     (opts) => getHeroCounterStats({ same_lane_filter: false, min_matches: 50 }, opts)
   );
@@ -39,12 +40,6 @@ export default function CounterPick() {
     }
   }, [history]);
 
-  const heroMap = useMemo(() => {
-    if (!heroes) return {};
-    const map = {};
-    Object.values(heroes).forEach(h => { map[h.id] = h; });
-    return map;
-  }, [heroes]);
 
   const heroList = useMemo(() => {
     if (!heroes) return [];

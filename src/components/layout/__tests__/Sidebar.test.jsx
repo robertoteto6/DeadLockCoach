@@ -81,6 +81,28 @@ vi.mock('../../../api/deadlockApi', () => ({
   getHeroStats: vi.fn(),
 }));
 
+vi.mock('../../../context/DataContext', () => ({
+  DataProvider: ({ children }) => children,
+  useData: vi.fn(() => ({
+    heroes: {},
+    heroMap: {},
+    items: {},
+    itemMap: {},
+    heroStats: [],
+    heroesLoading: false,
+    itemsLoading: false,
+    statsLoading: false,
+    heroesError: null,
+    itemsError: null,
+    statsError: null,
+    refetchHeroes: vi.fn(),
+    refetchItems: vi.fn(),
+    refetchStats: vi.fn(),
+    isReady: false,
+    isLoading: false,
+  })),
+}));
+
 vi.mock('../SearchModal', () => ({ default: () => <div data-testid="search-modal" /> }));
 vi.mock('../SettingsDropdown', () => ({ default: () => <div data-testid="settings-dropdown" /> }));
 vi.mock('../CategoryModal', () => ({ default: () => <div data-testid="category-modal" /> }));
