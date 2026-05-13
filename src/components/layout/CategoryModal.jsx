@@ -1,7 +1,5 @@
 export default function CategoryModal({
   isOpen,
-  type,
-  itemId,
   categoryName,
   setCategoryName,
   existingCategories,
@@ -12,7 +10,13 @@ export default function CategoryModal({
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-content" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Asignar categoría">
+      <div
+        className="modal-content"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Asignar categoría"
+      >
         <div className="modal-header">
           <h3>🏷️ Asignar Categoría</h3>
           <button className="modal-close" onClick={onClose} aria-label="Cerrar">
@@ -32,7 +36,7 @@ export default function CategoryModal({
             list="existing-categories"
           />
           <datalist id="existing-categories">
-            {existingCategories.map(cat => (
+            {existingCategories.map((cat) => (
               <option key={cat} value={cat} />
             ))}
           </datalist>

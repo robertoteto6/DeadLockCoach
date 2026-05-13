@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef } from "react";
 
 /**
  * Trap focus within a container (for modals, dialogs, etc.)
@@ -27,7 +27,7 @@ export function useFocusTrap(isActive, containerRef) {
     }
 
     const handleKeyDown = (e) => {
-      if (e.key !== 'Tab') return;
+      if (e.key !== "Tab") return;
 
       if (e.shiftKey) {
         // Shift + Tab
@@ -44,10 +44,11 @@ export function useFocusTrap(isActive, containerRef) {
       }
     };
 
-    containerRef.current.addEventListener('keydown', handleKeyDown);
+    const container = containerRef.current;
+    container.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      containerRef.current?.removeEventListener('keydown', handleKeyDown);
+      container.removeEventListener("keydown", handleKeyDown);
       // Restore focus to the previously focused element
       previousActiveElement.current?.focus();
     };
@@ -76,10 +77,11 @@ export function useReturnFocus(returnFocusRef) {
 
   useEffect(() => {
     previousFocusRef.current = document.activeElement;
+    const returnFocusElement = returnFocusRef?.current;
 
     return () => {
-      if (returnFocusRef?.current) {
-        returnFocusRef.current.focus();
+      if (returnFocusElement) {
+        returnFocusElement.focus();
       } else if (previousFocusRef.current) {
         previousFocusRef.current.focus();
       }
@@ -112,34 +114,45 @@ export function useKeyboardNavigation({
 
     const handleKeyDown = (e) => {
       switch (e.key) {
-        case 'ArrowUp':
+        case "ArrowUp":
           onArrowUp?.(e);
           break;
-        case 'ArrowDown':
+        case "ArrowDown":
           onArrowDown?.(e);
           break;
-        case 'ArrowLeft':
+        case "ArrowLeft":
           onArrowLeft?.(e);
           break;
-        case 'ArrowRight':
+        case "ArrowRight":
           onArrowRight?.(e);
           break;
-        case 'Enter':
+        case "Enter":
           onEnter?.(e);
           break;
-        case 'Escape':
+        case "Escape":
           onEscape?.(e);
           break;
-        case 'Home':
+        case "Home":
           onHome?.(e);
           break;
-        case 'End':
+        case "End":
           onEnd?.(e);
           break;
       }
     };
 
-    target.addEventListener('keydown', handleKeyDown);
-    return () => target.removeEventListener('keydown', handleKeyDown);
-  }, [isActive, containerRef, onArrowUp, onArrowDown, onArrowLeft, onArrowRight, onEnter, onEscape, onHome, onEnd]);
+    target.addEventListener("keydown", handleKeyDown);
+    return () => target.removeEventListener("keydown", handleKeyDown);
+  }, [
+    isActive,
+    containerRef,
+    onArrowUp,
+    onArrowDown,
+    onArrowLeft,
+    onArrowRight,
+    onEnter,
+    onEscape,
+    onHome,
+    onEnd,
+  ]);
 }

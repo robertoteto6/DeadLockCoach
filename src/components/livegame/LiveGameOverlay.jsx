@@ -1,18 +1,25 @@
-import { useMemo, useState } from 'react';
-import { getHeroImageUrl, getItemImageUrl } from '../../api/deadlockApi';
-import { getHeroRole } from '../../utils/coachingEngine';
-import { ActivityIcon, ClockIcon, ZapIcon, TrendingUpIcon, AlertTriangleIcon, Maximize2Icon, Minimize2Icon, XIcon } from '../common/Icon';
-import './LiveGameOverlay.css';
+import { useMemo, useState } from "react";
+import { getHeroImageUrl, getItemImageUrl } from "../../api/deadlockApi";
+import { getHeroRole } from "../../utils/coachingEngine";
+import {
+  ActivityIcon,
+  ZapIcon,
+  TrendingUpIcon,
+  AlertTriangleIcon,
+  Maximize2Icon,
+  Minimize2Icon,
+  XIcon,
+} from "../common/Icon";
+import "./LiveGameOverlay.css";
 
-export default function LiveGameOverlay({ 
-  matchData, 
-  playerHero, 
-  itemRecommendations, 
-  counterAnalysis, 
-  getElapsedTime, 
+export default function LiveGameOverlay({
+  playerHero,
+  itemRecommendations,
+  counterAnalysis,
+  getElapsedTime,
   getGamePhase,
   onExpand,
-  onClose 
+  onClose,
 }) {
   const [isMinimized, setIsMinimized] = useState(false);
   const [showItems, setShowItems] = useState(true);
@@ -27,19 +34,19 @@ export default function LiveGameOverlay({
 
   // Get overall counter status
   const counterStatus = useMemo(() => {
-    if (!counterAnalysis || counterAnalysis.length === 0) return 'neutral';
-    const dangerCount = counterAnalysis.filter(c => c.threat === 'danger').length;
-    const advantageCount = counterAnalysis.filter(c => c.threat === 'advantage').length;
-    if (dangerCount > advantageCount) return 'danger';
-    if (advantageCount > dangerCount) return 'advantage';
-    return 'neutral';
+    if (!counterAnalysis || counterAnalysis.length === 0) return "neutral";
+    const dangerCount = counterAnalysis.filter((c) => c.threat === "danger").length;
+    const advantageCount = counterAnalysis.filter((c) => c.threat === "advantage").length;
+    if (dangerCount > advantageCount) return "danger";
+    if (advantageCount > dangerCount) return "advantage";
+    return "neutral";
   }, [counterAnalysis]);
 
   // Phase colors
   const phaseColors = {
-    early: '#4ade80',
-    mid: '#fbbf24',
-    late: '#f87171'
+    early: "#4ade80",
+    mid: "#fbbf24",
+    late: "#f87171",
   };
 
   if (isMinimized) {
@@ -58,41 +65,26 @@ export default function LiveGameOverlay({
       <div className="overlay-header">
         <div className="overlay-title">
           <ActivityIcon className="pulse-icon" />
-          <span className="game-timer">{elapsedTime || '--:--'}</span>
-          <span 
-            className="phase-indicator" 
-            style={{ backgroundColor: phaseColors[gamePhase] }}
-          >
-            {gamePhase === 'early' ? 'E' : gamePhase === 'mid' ? 'M' : 'L'}
+          <span className="game-timer">{elapsedTime || "--:--"}</span>
+          <span className="phase-indicator" style={{ backgroundColor: phaseColors[gamePhase] }}>
+            {gamePhase === "early" ? "E" : gamePhase === "mid" ? "M" : "L"}
           </span>
         </div>
         <div className="overlay-controls">
-          <button 
-            className="control-btn" 
+          <button
+            className="control-btn"
             onClick={() => setShowItems(!showItems)}
-            title={showItems ? 'Ocultar items' : 'Mostrar items'}
+            title={showItems ? "Ocultar items" : "Mostrar items"}
           >
             <ZapIcon size={14} />
           </button>
-          <button 
-            className="control-btn" 
-            onClick={() => setIsMinimized(true)}
-            title="Minimizar"
-          >
+          <button className="control-btn" onClick={() => setIsMinimized(true)} title="Minimizar">
             <Minimize2Icon size={14} />
           </button>
-          <button 
-            className="control-btn expand" 
-            onClick={onExpand}
-            title="Expandir vista completa"
-          >
+          <button className="control-btn expand" onClick={onExpand} title="Expandir vista completa">
             <Maximize2Icon size={14} />
           </button>
-          <button 
-            className="control-btn close" 
-            onClick={onClose}
-            title="Cerrar"
-          >
+          <button className="control-btn close" onClick={onClose} title="Cerrar">
             <XIcon size={14} />
           </button>
         </div>
@@ -105,7 +97,9 @@ export default function LiveGameOverlay({
             src={getHeroImageUrl(playerHero)}
             alt={playerHero.name}
             className="overlay-hero-image"
-            onError={(e) => { e.target.style.display = 'none'; }}
+            onError={(e) => {
+              e.target.style.display = "none";
+            }}
           />
           <div className="overlay-hero-info">
             <span className="hero-name">{playerHero.name}</span>
@@ -120,12 +114,15 @@ export default function LiveGameOverlay({
       {counterAnalysis && counterAnalysis.length > 0 && (
         <div className={`overlay-counters ${counterStatus}`}>
           <div className="counter-header">
-            {counterStatus === 'danger' && <AlertTriangleIcon size={14} />}
-            {counterStatus === 'advantage' && <TrendingUpIcon size={14} />}
-            {counterStatus === 'neutral' && <ActivityIcon size={14} />}
+            {counterStatus === "danger" && <AlertTriangleIcon size={14} />}
+            {counterStatus === "advantage" && <TrendingUpIcon size={14} />}
+            {counterStatus === "neutral" && <ActivityIcon size={14} />}
             <span>
-              {counterStatus === 'danger' ? 'Counters desfavorables' :
-               counterStatus === 'advantage' ? 'Counters favorables' : 'Counters neutrales'}
+              {counterStatus === "danger"
+                ? "Counters desfavorables"
+                : counterStatus === "advantage"
+                  ? "Counters favorables"
+                  : "Counters neutrales"}
             </span>
           </div>
         </div>
@@ -137,15 +134,17 @@ export default function LiveGameOverlay({
           <span className="items-label">Items recomendados:</span>
           <div className="items-grid">
             {topItems.map((rec, idx) => (
-              <div 
-                key={idx} 
-                className={`item-thumb ${rec.matchesPhase ? 'phase-match' : ''}`}
+              <div
+                key={idx}
+                className={`item-thumb ${rec.matchesPhase ? "phase-match" : ""}`}
                 title={`${rec.item.name} - ${rec.winRate}% WR`}
               >
                 <img
                   src={getItemImageUrl(rec.item)}
                   alt={rec.item.name}
-                  onError={(e) => { e.target.style.display = 'none'; }}
+                  onError={(e) => {
+                    e.target.style.display = "none";
+                  }}
                 />
                 <span className="item-winrate">{rec.winRate}%</span>
               </div>
@@ -158,9 +157,9 @@ export default function LiveGameOverlay({
       <div className="overlay-tips">
         <span className="tips-label">Consejo:</span>
         <p className="tip-text">
-          {gamePhase === 'early' && 'Prioriza movilidad y sustain'}
-          {gamePhase === 'mid' && 'Agrúpate y controla objetivos'}
-          {gamePhase === 'late' && 'Teamfights decisivas - no te separes'}
+          {gamePhase === "early" && "Prioriza movilidad y sustain"}
+          {gamePhase === "mid" && "Agrúpate y controla objetivos"}
+          {gamePhase === "late" && "Teamfights decisivas - no te separes"}
         </p>
       </div>
     </div>

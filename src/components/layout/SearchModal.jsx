@@ -1,6 +1,6 @@
-import { highlightMatch } from '../../utils/fuzzySearch';
-import ImageWithFallback from '../common/ImageWithFallback';
-import { getHeroImageUrl, getItemImageUrl } from '../../api/deadlockApi';
+import { highlightMatch } from "../../utils/fuzzySearch";
+import ImageWithFallback from "../common/ImageWithFallback";
+import { getHeroImageUrl, getItemImageUrl } from "../../api/deadlockApi";
 
 export default function SearchModal({
   searchQuery,
@@ -13,6 +13,7 @@ export default function SearchModal({
   recentHeroes,
   selectedIndex,
   hoveredResult,
+  setHoveredResult,
   statsMap,
   onHeroSelect,
   onItemSelect,
@@ -23,20 +24,20 @@ export default function SearchModal({
   removeFromHistory,
 }) {
   const handleResultAction = (result) => {
-    if (result.type === 'hero') onHeroSelect(result.hero.id);
-    else if (result.type === 'item') onItemSelect(result.item.id);
+    if (result.type === "hero") onHeroSelect(result.hero.id);
+    else if (result.type === "item") onItemSelect(result.item.id);
     else onPageSelect(result.item.path);
   };
 
   const renderResult = (result, i) => (
     <div
       key={`${result.type}-${i}`}
-      className={`search-result-item search-result-${result.type} ${selectedIndex === i ? 'search-result-selected' : ''}`}
+      className={`search-result-item search-result-${result.type} ${selectedIndex === i ? "search-result-selected" : ""}`}
       onClick={() => handleResultAction(result)}
       role="button"
       tabIndex={0}
       onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
+        if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           handleResultAction(result);
         }
@@ -44,24 +45,46 @@ export default function SearchModal({
       onMouseEnter={() => setHoveredResult?.(result)}
       onMouseLeave={() => setHoveredResult?.(null)}
     >
-      {result.type === 'hero' && (
+      {result.type === "hero" && (
         <>
-          <ImageWithFallback src={getHeroImageUrl(result.hero)} alt="" className="search-result-img" fallbackIcon="⚔️" />
-          <span>{highlightMatch(searchQuery, result.hero.name).map((f, i) => f.highlight ? <mark key={i}>{f.text}</mark> : <span key={i}>{f.text}</span>)}</span>
+          <ImageWithFallback
+            src={getHeroImageUrl(result.hero)}
+            alt=""
+            className="search-result-img"
+            fallbackIcon="⚔️"
+          />
+          <span>
+            {highlightMatch(searchQuery, result.hero.name).map((f, i) =>
+              f.highlight ? <mark key={i}>{f.text}</mark> : <span key={i}>{f.text}</span>
+            )}
+          </span>
           <span className="search-result-type">Héroe</span>
         </>
       )}
-      {result.type === 'item' && (
+      {result.type === "item" && (
         <>
-          <ImageWithFallback src={getItemImageUrl(result.item)} alt="" className="search-result-img" fallbackIcon="📦" />
-          <span>{highlightMatch(searchQuery, result.item.name).map((f, i) => f.highlight ? <mark key={i}>{f.text}</mark> : <span key={i}>{f.text}</span>)}</span>
+          <ImageWithFallback
+            src={getItemImageUrl(result.item)}
+            alt=""
+            className="search-result-img"
+            fallbackIcon="📦"
+          />
+          <span>
+            {highlightMatch(searchQuery, result.item.name).map((f, i) =>
+              f.highlight ? <mark key={i}>{f.text}</mark> : <span key={i}>{f.text}</span>
+            )}
+          </span>
           <span className="search-result-type">Ítem</span>
         </>
       )}
-      {result.type === 'page' && (
+      {result.type === "page" && (
         <>
           <span className="search-result-icon">{result.item.icon}</span>
-          <span>{highlightMatch(searchQuery, result.item.label).map((f, i) => f.highlight ? <mark key={i}>{f.text}</mark> : <span key={i}>{f.text}</span>)}</span>
+          <span>
+            {highlightMatch(searchQuery, result.item.label).map((f, i) =>
+              f.highlight ? <mark key={i}>{f.text}</mark> : <span key={i}>{f.text}</span>
+            )}
+          </span>
           <span className="search-result-type">Página</span>
         </>
       )}
@@ -70,7 +93,14 @@ export default function SearchModal({
 
   return (
     <div className="sidebar-search-modal" onClick={onClose}>
-      <div className="search-modal-content" onClick={(e) => e.stopPropagation()} ref={modalRef} role="dialog" aria-modal="true" aria-label="Búsqueda">
+      <div
+        className="search-modal-content"
+        onClick={(e) => e.stopPropagation()}
+        ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Búsqueda"
+      >
         <input
           type="text"
           className="input search-modal-input"
@@ -83,21 +113,29 @@ export default function SearchModal({
         />
         <datalist id="search-suggestions">
           {searchSuggestions.map((suggestion, i) => (
-            <option key={i} value={typeof suggestion === 'string' ? suggestion : suggestion.text}>
-              {typeof suggestion === 'string' ? suggestion : `${suggestion.icon} ${suggestion.text}${suggestion.winRate ? ` (${suggestion.winRate.toFixed(1)}%)` : ''}`}
+            <option key={i} value={typeof suggestion === "string" ? suggestion : suggestion.text}>
+              {typeof suggestion === "string"
+                ? suggestion
+                : `${suggestion.icon} ${suggestion.text}${suggestion.winRate ? ` (${suggestion.winRate.toFixed(1)}%)` : ""}`}
             </option>
           ))}
         </datalist>
         <div className="search-type-filters">
-          {['all', 'hero', 'item', 'page'].map((type) => (
+          {["all", "hero", "item", "page"].map((type) => (
             <button
               key={type}
-              className={`search-type-filter ${searchFilterType === type ? 'active' : ''}`}
+              className={`search-type-filter ${searchFilterType === type ? "active" : ""}`}
               onClick={() => setSearchFilterType(type)}
               type="button"
-              aria-label={`Mostrar ${type === 'all' ? 'todos los resultados' : type === 'hero' ? 'solo héroes' : type === 'item' ? 'solo ítems' : 'solo páginas'}`}
+              aria-label={`Mostrar ${type === "all" ? "todos los resultados" : type === "hero" ? "solo héroes" : type === "item" ? "solo ítems" : "solo páginas"}`}
             >
-              {type === 'all' ? 'Todos' : type === 'hero' ? '⚔️ Héroes' : type === 'item' ? '🛒 Ítems' : '📄 Páginas'}
+              {type === "all"
+                ? "Todos"
+                : type === "hero"
+                  ? "⚔️ Héroes"
+                  : type === "item"
+                    ? "🛒 Ítems"
+                    : "📄 Páginas"}
             </button>
           ))}
         </div>
@@ -108,22 +146,32 @@ export default function SearchModal({
                 <>
                   <div className="search-section-title">
                     Historial de búsqueda
-                    <button type="button" className="search-clear-history" onClick={(e) => { e.stopPropagation(); clearHistory?.(); }} aria-label="Limpiar historial">Limpiar</button>
+                    <button
+                      type="button"
+                      className="search-clear-history"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        clearHistory?.();
+                      }}
+                      aria-label="Limpiar historial"
+                    >
+                      Limpiar
+                    </button>
                   </div>
                   {searchHistory.map((h, i) => (
                     <div
                       key={`history-${i}`}
-                      className={`search-result-item search-result-history ${selectedIndex === i ? 'search-result-selected' : ''}`}
+                      className={`search-result-item search-result-history ${selectedIndex === i ? "search-result-selected" : ""}`}
                       onClick={() => {
                         setSearchQuery(h.query);
-                        if (h.result?.type === 'hero') onHeroSelect(h.result.id);
-                        else if (h.result?.type === 'item') onItemSelect(h.result.id);
-                        else if (h.result?.type === 'page') onPageSelect(h.result.path);
+                        if (h.result?.type === "hero") onHeroSelect(h.result.id);
+                        else if (h.result?.type === "item") onItemSelect(h.result.id);
+                        else if (h.result?.type === "page") onPageSelect(h.result.path);
                       }}
                       role="button"
                       tabIndex={0}
                       onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
+                        if (e.key === "Enter" || e.key === " ") {
                           e.preventDefault();
                           setSearchQuery(h.query);
                         }
@@ -131,7 +179,16 @@ export default function SearchModal({
                     >
                       <span className="search-result-icon">🕐</span>
                       <span>{h.query}</span>
-                      <button className="search-history-remove" onClick={(e) => { e.stopPropagation(); removeFromHistory?.(h.query); }} aria-label={`Eliminar ${h.query} del historial`}>✕</button>
+                      <button
+                        className="search-history-remove"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          removeFromHistory?.(h.query);
+                        }}
+                        aria-label={`Eliminar ${h.query} del historial`}
+                      >
+                        ✕
+                      </button>
                     </div>
                   ))}
                 </>
@@ -147,13 +204,23 @@ export default function SearchModal({
                     return (
                       <div
                         key={`recent-${hero.id}`}
-                        className={`search-result-item ${selectedIndex === historyOffset + i ? 'search-result-selected' : ''}`}
+                        className={`search-result-item ${selectedIndex === historyOffset + i ? "search-result-selected" : ""}`}
                         onClick={() => onHeroSelect(hero.id)}
                         role="button"
                         tabIndex={0}
-                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onHeroSelect(hero.id); } }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            onHeroSelect(hero.id);
+                          }
+                        }}
                       >
-                        <ImageWithFallback src={getHeroImageUrl(hero)} alt="" className="search-result-img" fallbackIcon="⚔️" />
+                        <ImageWithFallback
+                          src={getHeroImageUrl(hero)}
+                          alt=""
+                          className="search-result-img"
+                          fallbackIcon="⚔️"
+                        />
                         <span>{hero.name}</span>
                         <span className="search-result-type">Héroe</span>
                       </div>
@@ -165,14 +232,19 @@ export default function SearchModal({
           )}
           {searchQuery.trim() && (
             <>
-              <div className="search-section-title">Resultados<span className="search-result-count">{searchResults.length} encontrados</span></div>
+              <div className="search-section-title">
+                Resultados
+                <span className="search-result-count">{searchResults.length} encontrados</span>
+              </div>
               <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
                 {searchResults.length} resultados encontrados para "{searchQuery}"
               </div>
               {searchResults.length === 0 && (
                 <div className="search-empty">
                   <p>No se encontraron resultados para "{searchQuery}"</p>
-                  <p className="search-suggestion">Intenta con términos más generales o verifica la ortografía</p>
+                  <p className="search-suggestion">
+                    Intenta con términos más generales o verifica la ortografía
+                  </p>
                 </div>
               )}
               {searchResults.map(renderResult)}
@@ -180,10 +252,12 @@ export default function SearchModal({
           )}
         </div>
         <div className="search-footer">
-          <span className="search-hint">Presiona <kbd>Esc</kbd> para cerrar</span>
+          <span className="search-hint">
+            Presiona <kbd>Esc</kbd> para cerrar
+          </span>
           <span className="search-hint">Busca héroes, ítems y páginas</span>
         </div>
-        {hoveredResult && hoveredResult.type === 'hero' && (
+        {hoveredResult && hoveredResult.type === "hero" && (
           <SearchResultPreview result={hoveredResult} statsMap={statsMap} />
         )}
       </div>
@@ -192,39 +266,52 @@ export default function SearchModal({
 }
 
 function SearchResultPreview({ result, statsMap }) {
-  if (!result || result.type !== 'hero') return null;
+  if (!result || result.type !== "hero") return null;
 
   return (
     <div className="search-result-preview">
       <div className="preview-header">
-        <ImageWithFallback src={getHeroImageUrl(result.hero)} alt={result.hero.name} fallbackIcon="⚔️" style={{ width: '48px', height: '48px' }} />
+        <ImageWithFallback
+          src={getHeroImageUrl(result.hero)}
+          alt={result.hero.name}
+          fallbackIcon="⚔️"
+          style={{ width: "48px", height: "48px" }}
+        />
         <div>
           <h4>{result.hero.name}</h4>
-          <span className="preview-role">{result.hero.role || ''}</span>
+          <span className="preview-role">{result.hero.role || ""}</span>
         </div>
       </div>
       <div className="preview-stats">
-        {statsMap[result.hero.id] && (() => {
-          const stats = statsMap[result.hero.id];
-          const winRate = ((stats.wins / stats.matches) * 100).toFixed(1);
-          const kda = ((stats.total_kills + stats.total_assists) / Math.max(stats.total_deaths, 1)).toFixed(2);
-          return (
-            <>
-              <div className="preview-stat">
-                <span className="preview-stat-label">Win Rate</span>
-                <span className={`preview-stat-value ${parseFloat(winRate) >= 50 ? 'positive' : 'negative'}`}>{winRate}%</span>
-              </div>
-              <div className="preview-stat">
-                <span className="preview-stat-label">KDA</span>
-                <span className="preview-stat-value">{kda}</span>
-              </div>
-              <div className="preview-stat">
-                <span className="preview-stat-label">Partidas</span>
-                <span className="preview-stat-value">{stats.matches.toLocaleString()}</span>
-              </div>
-            </>
-          );
-        })()}
+        {statsMap[result.hero.id] &&
+          (() => {
+            const stats = statsMap[result.hero.id];
+            const winRate = ((stats.wins / stats.matches) * 100).toFixed(1);
+            const kda = (
+              (stats.total_kills + stats.total_assists) /
+              Math.max(stats.total_deaths, 1)
+            ).toFixed(2);
+            return (
+              <>
+                <div className="preview-stat">
+                  <span className="preview-stat-label">Win Rate</span>
+                  <span
+                    className={`preview-stat-value ${parseFloat(winRate) >= 50 ? "positive" : "negative"}`}
+                  >
+                    {winRate}%
+                  </span>
+                </div>
+                <div className="preview-stat">
+                  <span className="preview-stat-label">KDA</span>
+                  <span className="preview-stat-value">{kda}</span>
+                </div>
+                <div className="preview-stat">
+                  <span className="preview-stat-label">Partidas</span>
+                  <span className="preview-stat-value">{stats.matches.toLocaleString()}</span>
+                </div>
+              </>
+            );
+          })()}
       </div>
     </div>
   );

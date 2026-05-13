@@ -1,63 +1,70 @@
-import { useState, useMemo } from 'react';
-import { useApi } from '../hooks/useApi';
-import { useData } from '../context/DataContext';
-import { 
-  getLeaderboard, 
-  getLeaderboardByHero, 
+import { useState, useMemo } from "react";
+import { useApi } from "../hooks/useApi";
+import {
+  getLeaderboard,
+  getLeaderboardByHero,
   getHeroes,
-  getHeroImageUrl 
-} from '../api/deadlockApi';
-import { PageLoader } from '../components/common/LoadingSkeleton';
-import ErrorMessage from '../components/common/ErrorMessage';
-import Breadcrumb from '../components/common/Breadcrumb';
-import Pagination from '../components/common/Pagination';
-import { exportLeaderboard } from '../utils/exportData';
-import './Leaderboard.css';
+  getHeroImageUrl,
+} from "../api/deadlockApi";
+import { PageLoader } from "../components/common/LoadingSkeleton";
+import ErrorMessage from "../components/common/ErrorMessage";
+import Breadcrumb from "../components/common/Breadcrumb";
+import Pagination from "../components/common/Pagination";
+import { exportLeaderboard } from "../utils/exportData";
+import "./Leaderboard.css";
 
 const REGIONS = [
-  { value: 'Europe', label: '🇪🇺 Europa' },
-  { value: 'NorthAmerica', label: '🇺🇸 Norteamérica' },
-  { value: 'SouthAmerica', label: '🌎 Sudamérica' },
-  { value: 'Asia', label: '🌏 Asia' },
-  { value: 'Oceania', label: '🌏 Oceanía' },
+  { value: "Europe", label: "🇪🇺 Europa" },
+  { value: "NorthAmerica", label: "🇺🇸 Norteamérica" },
+  { value: "SouthAmerica", label: "🌎 Sudamérica" },
+  { value: "Asia", label: "🌏 Asia" },
+  { value: "Oceania", label: "🌏 Oceanía" },
 ];
 
 export default function Leaderboard() {
-  const [region, setRegion] = useState('Europe');
-  const [search, setSearch] = useState('');
+  const [region, setRegion] = useState("Europe");
+  const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-  const [viewMode, setViewMode] = useState('global'); // 'global' or 'hero'
-  const [selectedHero, setSelectedHero] = useState('');
+  const [viewMode, setViewMode] = useState("global"); // 'global' or 'hero'
+  const [selectedHero, setSelectedHero] = useState("");
   const PAGE_SIZE = 25;
-  
+
   const { data: heroes, loading: heroesLoading } = useApi((opts) => getHeroes(opts));
-  const { data: leaderboard, loading: globalLoading, error: globalError, refetch: refetchGlobal } = useApi(
-    (opts) => getLeaderboard(region, opts),
-    [region],
-    { enabled: viewMode === 'global' }
-  );
-  const { data: heroLeaderboard, loading: heroLoading, error: heroError, refetch: refetchHero } = useApi(
-    (opts) => selectedHero ? getLeaderboardByHero(region, selectedHero, opts) : null,
+  const {
+    data: leaderboard,
+    loading: globalLoading,
+    error: globalError,
+    refetch: refetchGlobal,
+  } = useApi((opts) => getLeaderboard(region, opts), [region], { enabled: viewMode === "global" });
+  const {
+    data: heroLeaderboard,
+    loading: heroLoading,
+    error: heroError,
+    refetch: refetchHero,
+  } = useApi(
+    (opts) => (selectedHero ? getLeaderboardByHero(region, selectedHero, opts) : null),
     [region, selectedHero],
-    { enabled: viewMode === 'hero' && !!selectedHero }
+    { enabled: viewMode === "hero" && !!selectedHero }
   );
 
   const heroList = useMemo(() => {
     if (!heroes) return [];
-    return Object.values(heroes).filter(h => h.name).sort((a, b) => a.name.localeCompare(b.name));
+    return Object.values(heroes)
+      .filter((h) => h.name)
+      .sort((a, b) => a.name.localeCompare(b.name));
   }, [heroes]);
 
-  const currentLeaderboard = viewMode === 'hero' ? heroLeaderboard : leaderboard;
+  const currentLeaderboard = viewMode === "hero" ? heroLeaderboard : leaderboard;
   const currentLeaderboardData = Array.isArray(currentLeaderboard) ? currentLeaderboard : [];
-  const loading = viewMode === 'hero' ? heroLoading || heroesLoading : globalLoading;
-  const error = viewMode === 'hero' ? heroError : globalError;
-  const refetch = viewMode === 'hero' ? refetchHero : refetchGlobal;
+  const loading = viewMode === "hero" ? heroLoading || heroesLoading : globalLoading;
+  const error = viewMode === "hero" ? heroError : globalError;
+  const refetch = viewMode === "hero" ? refetchHero : refetchGlobal;
 
   const filteredLeaderboard = currentLeaderboardData
-    ? currentLeaderboardData.filter(entry => {
+    ? currentLeaderboardData.filter((entry) => {
         if (!search) return true;
         const q = search.toLowerCase();
-        const name = (entry.steam_name || entry.name || '').toLowerCase();
+        const name = (entry.steam_name || entry.name || "").toLowerCase();
         return name.includes(q);
       })
     : [];
@@ -67,46 +74,61 @@ export default function Leaderboard() {
 
   return (
     <div className="page-content animate-in">
-      <Breadcrumb items={[{ label: 'Leaderboard' }]} />
+      <Breadcrumb items={[{ label: "Leaderboard" }]} />
       <div className="page-header">
         <h1>🏆 Leaderboard</h1>
         <p>Clasificación global de los mejores jugadores de Deadlock.</p>
       </div>
 
       {/* View Mode Tabs */}
-      <div className="tabs" style={{ marginBottom: 'var(--space-md)' }}>
+      <div className="tabs" style={{ marginBottom: "var(--space-md)" }}>
         <button
-          className={`tab ${viewMode === 'global' ? 'active' : ''}`}
-          onClick={() => { setViewMode('global'); setSelectedHero(''); setPage(1); }}
+          className={`tab ${viewMode === "global" ? "active" : ""}`}
+          onClick={() => {
+            setViewMode("global");
+            setSelectedHero("");
+            setPage(1);
+          }}
         >
           🌍 Global
         </button>
         <button
-          className={`tab ${viewMode === 'hero' ? 'active' : ''}`}
-          onClick={() => { setViewMode('hero'); setPage(1); }}
+          className={`tab ${viewMode === "hero" ? "active" : ""}`}
+          onClick={() => {
+            setViewMode("hero");
+            setPage(1);
+          }}
         >
           🦸 Por Héroe
         </button>
       </div>
 
       {/* Hero Selector (when in hero mode) */}
-      {viewMode === 'hero' && (
-        <div className="glass-card hero-selector" style={{ marginBottom: 'var(--space-md)' }}>
-          <label style={{ display: 'block', marginBottom: 'var(--space-sm)', color: 'var(--text-secondary)' }}>
+      {viewMode === "hero" && (
+        <div className="glass-card hero-selector" style={{ marginBottom: "var(--space-md)" }}>
+          <label
+            style={{
+              display: "block",
+              marginBottom: "var(--space-sm)",
+              color: "var(--text-secondary)",
+            }}
+          >
             Selecciona un héroe para ver su leaderboard específico:
           </label>
           <div className="hero-select-grid">
-            {heroList.map(hero => (
+            {heroList.map((hero) => (
               <button
                 key={hero.id}
-                className={`hero-select-btn ${selectedHero === hero.id ? 'active' : ''}`}
+                className={`hero-select-btn ${selectedHero === hero.id ? "active" : ""}`}
                 onClick={() => setSelectedHero(hero.id)}
               >
                 <img
                   src={getHeroImageUrl(hero)}
                   alt={hero.name}
                   className="hero-select-img"
-                  onError={(e) => { e.target.style.display = 'none'; }}
+                  onError={(e) => {
+                    e.target.style.display = "none";
+                  }}
                 />
                 <span>{hero.name}</span>
               </button>
@@ -118,10 +140,10 @@ export default function Leaderboard() {
       {/* Region Selector */}
       <div className="leaderboard-controls">
         <div className="tabs">
-          {REGIONS.map(r => (
+          {REGIONS.map((r) => (
             <button
               key={r.value}
-              className={`tab ${region === r.value ? 'active' : ''}`}
+              className={`tab ${region === r.value ? "active" : ""}`}
               onClick={() => setRegion(r.value)}
             >
               {r.label}
@@ -142,13 +164,16 @@ export default function Leaderboard() {
 
       {/* Search */}
       {currentLeaderboardData.length > 0 && (
-        <div style={{ marginBottom: 'var(--space-md)' }}>
+        <div style={{ marginBottom: "var(--space-md)" }}>
           <input
             type="text"
             className="input"
             placeholder="🔍 Buscar jugador..."
             value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             style={{ maxWidth: 320 }}
           />
         </div>
@@ -171,36 +196,44 @@ export default function Leaderboard() {
               </tr>
             </thead>
             <tbody>
-              {paginatedData
-                .map((entry, i) => {
-                const wr = entry.matches > 0 ? ((entry.wins / entry.matches) * 100).toFixed(1) : '—';
+              {paginatedData.map((entry, i) => {
+                const wr =
+                  entry.matches > 0 ? ((entry.wins / entry.matches) * 100).toFixed(1) : "—";
                 return (
-                  <tr key={entry.account_id || i} className={i < 3 ? 'leaderboard-top' : ''}>
+                  <tr key={entry.account_id || i} className={i < 3 ? "leaderboard-top" : ""}>
                     <td data-label="#">
-                      <span className={`leaderboard-rank rank-${i + 1}`}>
-                        {i + 1}
-                      </span>
+                      <span className={`leaderboard-rank rank-${i + 1}`}>{i + 1}</span>
                     </td>
                     <td data-label="Jugador" style={{ fontWeight: 600 }}>
                       {entry.steam_name || entry.name || `Jugador #${entry.account_id}`}
                     </td>
                     <td data-label="MMR">
-                      <span className="leaderboard-mmr">{entry.mmr || entry.rating || '—'}</span>
+                      <span className="leaderboard-mmr">{entry.mmr || entry.rating || "—"}</span>
                     </td>
                     <td data-label="Rango">
                       {entry.rank_tier !== undefined ? (
                         <span className="badge badge-amber">{entry.rank_tier}</span>
-                      ) : '—'}
+                      ) : (
+                        "—"
+                      )}
                     </td>
                     <td data-label="Win Rate">
-                      {wr !== '—' ? (
-                        <span className={parseFloat(wr) >= 50 ? 'positive' : 'negative'} style={{ fontWeight: 600 }}>
+                      {wr !== "—" ? (
+                        <span
+                          className={parseFloat(wr) >= 50 ? "positive" : "negative"}
+                          style={{ fontWeight: 600 }}
+                        >
                           {wr}%
                         </span>
-                      ) : '—'}
+                      ) : (
+                        "—"
+                      )}
                     </td>
-                    <td data-label="Partidas" style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                      {entry.matches?.toLocaleString() || '—'}
+                    <td
+                      data-label="Partidas"
+                      style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}
+                    >
+                      {entry.matches?.toLocaleString() || "—"}
                     </td>
                   </tr>
                 );

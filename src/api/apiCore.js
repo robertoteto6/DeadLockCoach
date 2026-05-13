@@ -1,16 +1,16 @@
 // ── Deadlock API Core ──
 // Shared fetch infrastructure: caching, deduplication, retry, offline fallback.
 
-import { ApiError } from './ApiError';
+import { ApiError } from "./ApiError";
 
-export const API_BASE = 'https://api.deadlock-api.com';
-export const ASSETS_BASE = 'https://assets.deadlock-api.com';
+export const API_BASE = "https://api.deadlock-api.com";
+export const ASSETS_BASE = "https://assets.deadlock-api.com";
 
-const CACHE_KEY_PREFIX = 'deadlockcoach_cache_';
+const CACHE_KEY_PREFIX = "deadlockcoach_cache_";
 const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
-const URL_REGISTRY_KEY = 'deadlockcoach_cache_registry';
+const URL_REGISTRY_KEY = "deadlockcoach_cache_registry";
 
-const hasStorage = typeof window !== 'undefined' && window.localStorage;
+const hasStorage = typeof window !== "undefined" && window.localStorage;
 
 let _apiVersion = null;
 let _versionFetchPromise = null;
@@ -21,14 +21,16 @@ export async function getApiVersion() {
 
   _versionFetchPromise = (async () => {
     try {
-      const res = await fetch(`${API_BASE}/v1/info`, { headers: { 'Accept': 'application/json' } });
+      const res = await fetch(`${API_BASE}/v1/info`, { headers: { Accept: "application/json" } });
       if (res.ok) {
         const info = await res.json();
-        _apiVersion = info?.version || info?.patch || 'unknown';
+        _apiVersion = info?.version || info?.patch || "unknown";
         return _apiVersion;
       }
-    } catch { /* ignore */ }
-    _apiVersion = 'unknown';
+    } catch {
+      /* ignore */
+    }
+    _apiVersion = "unknown";
     return _apiVersion;
   })();
 
@@ -49,8 +51,8 @@ function simpleHash(str) {
 }
 
 export function getCacheKey(url) {
-  const ver = _apiVersion || 'unknown';
-  return CACHE_KEY_PREFIX + ver + '_' + simpleHash(url);
+  const ver = _apiVersion || "unknown";
+  return CACHE_KEY_PREFIX + ver + "_" + simpleHash(url);
 }
 
 export function getCachedData(key) {
@@ -68,7 +70,7 @@ export function getCachedData(key) {
     _removeRegistryEntry(key);
     return null;
   } catch (e) {
-    console.error('Failed to read from cache:', e);
+    console.error("Failed to read from cache:", e);
     return null;
   }
 }
@@ -80,13 +82,13 @@ function setCachedData(key, data, url) {
     localStorage.setItem(key, JSON.stringify(entry));
     if (url) _registerUrlMapping(url, key);
   } catch (e) {
-    console.error('Failed to write to cache:', e);
+    console.error("Failed to write to cache:", e);
     try {
       clearExpiredCache();
       localStorage.setItem(key, JSON.stringify({ data, timestamp: Date.now() }));
       if (url) _registerUrlMapping(url, key);
     } catch (e2) {
-      console.error('Failed to write to cache after cleanup:', e2);
+      console.error("Failed to write to cache after cleanup:", e2);
     }
   }
 }
@@ -94,26 +96,30 @@ function setCachedData(key, data, url) {
 function _registerUrlMapping(url, cacheKey) {
   if (!hasStorage) return;
   try {
-    const registry = JSON.parse(localStorage.getItem(URL_REGISTRY_KEY) || '{}');
+    const registry = JSON.parse(localStorage.getItem(URL_REGISTRY_KEY) || "{}");
     registry[cacheKey] = { url, timestamp: Date.now() };
     localStorage.setItem(URL_REGISTRY_KEY, JSON.stringify(registry));
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 }
 
 function _removeRegistryEntry(cacheKey) {
   if (!hasStorage) return;
   try {
-    const registry = JSON.parse(localStorage.getItem(URL_REGISTRY_KEY) || '{}');
+    const registry = JSON.parse(localStorage.getItem(URL_REGISTRY_KEY) || "{}");
     delete registry[cacheKey];
     localStorage.setItem(URL_REGISTRY_KEY, JSON.stringify(registry));
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 }
 
 function clearExpiredCache() {
   if (!hasStorage) return;
   try {
     const keys = Object.keys(localStorage);
-    keys.forEach(key => {
+    keys.forEach((key) => {
       if (key.startsWith(CACHE_KEY_PREFIX)) {
         try {
           const cached = localStorage.getItem(key);
@@ -131,7 +137,7 @@ function clearExpiredCache() {
       }
     });
   } catch (e) {
-    console.error('Failed to clear expired cache:', e);
+    console.error("Failed to clear expired cache:", e);
   }
 }
 
@@ -148,30 +154,32 @@ export function getCacheTimestamp(url) {
 }
 
 export function isOnline() {
-  return typeof navigator !== 'undefined' ? navigator.onLine : false;
+  return typeof navigator !== "undefined" ? navigator.onLine : false;
 }
 
 export function getAllCachedData() {
   if (!hasStorage) return {};
   try {
     const cachedData = {};
-    const registry = JSON.parse(localStorage.getItem(URL_REGISTRY_KEY) || '{}');
+    const registry = JSON.parse(localStorage.getItem(URL_REGISTRY_KEY) || "{}");
     const keys = Object.keys(localStorage);
-    keys.forEach(key => {
+    keys.forEach((key) => {
       if (key.startsWith(CACHE_KEY_PREFIX)) {
         try {
           const cached = localStorage.getItem(key);
           if (cached) {
             const entry = JSON.parse(cached);
-            const urlKey = registry[key]?.url || key.replace(CACHE_KEY_PREFIX, '');
+            const urlKey = registry[key]?.url || key.replace(CACHE_KEY_PREFIX, "");
             cachedData[urlKey] = entry.data;
           }
-        } catch { /* skip */ }
+        } catch {
+          /* skip */
+        }
       }
     });
     return cachedData;
   } catch (e) {
-    console.error('Failed to get all cached data:', e);
+    console.error("Failed to get all cached data:", e);
     return {};
   }
 }
@@ -180,21 +188,21 @@ export function invalidateCache(matchPattern) {
   if (!hasStorage) return 0;
   let count = 0;
   try {
-    const registry = JSON.parse(localStorage.getItem(URL_REGISTRY_KEY) || '{}');
+    const registry = JSON.parse(localStorage.getItem(URL_REGISTRY_KEY) || "{}");
     const toRemove = [];
     Object.entries(registry).forEach(([cacheKey, { url }]) => {
       if (url.includes(matchPattern)) {
         toRemove.push(cacheKey);
       }
     });
-    toRemove.forEach(cacheKey => {
+    toRemove.forEach((cacheKey) => {
       localStorage.removeItem(cacheKey);
       delete registry[cacheKey];
       count++;
     });
     localStorage.setItem(URL_REGISTRY_KEY, JSON.stringify(registry));
   } catch (e) {
-    console.error('Failed to invalidate cache:', e);
+    console.error("Failed to invalidate cache:", e);
   }
   return count;
 }
@@ -203,14 +211,14 @@ export function clearAllCache() {
   if (!hasStorage) return;
   try {
     const keys = Object.keys(localStorage);
-    keys.forEach(key => {
+    keys.forEach((key) => {
       if (key.startsWith(CACHE_KEY_PREFIX)) {
         localStorage.removeItem(key);
       }
     });
     localStorage.removeItem(URL_REGISTRY_KEY);
   } catch (e) {
-    console.error('Failed to clear cache:', e);
+    console.error("Failed to clear cache:", e);
   }
 }
 
@@ -237,7 +245,7 @@ export async function apiFetch(url, options = {}, retryCount = 0) {
       const response = await fetch(url, {
         ...fetchOptions,
         headers: {
-          'Accept': 'application/json',
+          Accept: "application/json",
           ...fetchOptions.headers,
         },
       });
@@ -246,18 +254,18 @@ export async function apiFetch(url, options = {}, retryCount = 0) {
         if ((response.status >= 500 || response.status === 429) && retryCount < MAX_RETRIES) {
           const delay = RETRY_DELAY_BASE * Math.pow(2, retryCount);
           console.warn(`Retry ${retryCount + 1}/${MAX_RETRIES} for ${url} after ${delay}ms`);
-          await new Promise(resolve => setTimeout(resolve, delay));
+          await new Promise((resolve) => setTimeout(resolve, delay));
           return apiFetch(url, options, retryCount + 1);
         }
 
-        let errorMessage = 'Error al conectar con la API';
+        let errorMessage = "Error al conectar con la API";
 
         if (response.status === 404) {
-          errorMessage = 'Recurso no encontrado';
+          errorMessage = "Recurso no encontrado";
         } else if (response.status === 429) {
-          errorMessage = 'Demasiadas solicitudes. Por favor, espera unos minutos.';
+          errorMessage = "Demasiadas solicitudes. Por favor, espera unos minutos.";
         } else if (response.status === 500) {
-          errorMessage = 'Error del servidor. Inténtalo de nuevo más tarde.';
+          errorMessage = "Error del servidor. Inténtalo de nuevo más tarde.";
         } else if (response.status >= 400 && response.status < 500) {
           errorMessage = `Error de solicitud (${response.status})`;
         } else {
@@ -273,37 +281,49 @@ export async function apiFetch(url, options = {}, retryCount = 0) {
       }
       return data;
     } catch (error) {
-      if (error.name === 'AbortError') {
+      if (error.name === "AbortError") {
         throw error;
       }
 
       console.error(`Failed to fetch ${url}:`, error);
 
-      if (error.name === 'TypeError' && (error.message === 'Failed to fetch' || !navigator.onLine)) {
+      if (
+        error.name === "TypeError" &&
+        (error.message === "Failed to fetch" || !navigator.onLine)
+      ) {
         if (!skipCache) {
           try {
             const fallbackCached = localStorage.getItem(cacheKey);
             if (fallbackCached) {
               const entry = JSON.parse(fallbackCached);
-              console.warn('Returning cached data in offline mode');
+              console.warn("Returning cached data in offline mode");
               return { ...entry.data, _offline: true, _cached: true };
             }
-          } catch (e) {
+          } catch {
             // Ignore cache read errors
           }
         }
-        throw new ApiError('No hay conexión a internet. Por favor, verifica tu conexión.', { offline: true, url, cause: error });
+        throw new ApiError("No hay conexión a internet. Por favor, verifica tu conexión.", {
+          offline: true,
+          url,
+          cause: error,
+        });
       }
 
-      throw new ApiError('Error al conectar con la API. Por favor, inténtalo de nuevo más tarde.', { url, cause: error });
+      throw new ApiError("Error al conectar con la API. Por favor, inténtalo de nuevo más tarde.", {
+        url,
+        cause: error,
+      });
     }
   })();
 
   if (!skipCache) {
     pendingRequests.set(url, requestPromise);
-    requestPromise.finally(() => {
-      pendingRequests.delete(url);
-    }).catch(() => {});
+    requestPromise
+      .finally(() => {
+        pendingRequests.delete(url);
+      })
+      .catch(() => {});
   }
 
   return requestPromise;

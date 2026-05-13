@@ -1,10 +1,10 @@
-import { useState } from 'react';
-import { getHeroImageUrl, getHeroStats } from '../../api/deadlockApi';
-import { useFavorites } from '../../hooks/useFavorites';
-import { useToast } from './Toast';
-import ImageWithFallback from './ImageWithFallback';
-import { getHeroRole } from '../../utils/coachingEngine';
-import './HeroCard.css';
+import { useState } from "react";
+import { getHeroImageUrl, getHeroStats } from "../../api/deadlockApi";
+import { useFavorites } from "../../hooks/useFavorites";
+import { useToast } from "./Toast";
+import ImageWithFallback from "./ImageWithFallback";
+import { getHeroRole } from "../../utils/coachingEngine";
+import "./HeroCard.css";
 
 export default function HeroCard({ hero, stats, onClick, showFavorite = false, compact = false }) {
   const { isHeroFavorite, toggleHero } = useFavorites();
@@ -17,13 +17,17 @@ export default function HeroCard({ hero, stats, onClick, showFavorite = false, c
   const isFav = isHeroFavorite(hero.id);
   const heroRole = getHeroRole(hero.name);
   const [animating, setAnimating] = useState(false);
-  
+
   const getRoleIcon = (role) => {
     switch (role) {
-      case 'carries': return '⚔️';
-      case 'tanks': return '🛡️';
-      case 'supports': return '💚';
-      default: return '';
+      case "carries":
+        return "⚔️";
+      case "tanks":
+        return "🛡️";
+      case "supports":
+        return "💚";
+      default:
+        return "";
     }
   };
 
@@ -44,7 +48,7 @@ export default function HeroCard({ hero, stats, onClick, showFavorite = false, c
     // Prefetch hero stats on hover
     try {
       getHeroStats({ hero_ids: hero.id, min_matches: 50 });
-    } catch (e) {
+    } catch {
       // Silent fail for prefetch
     }
   };
@@ -52,12 +56,17 @@ export default function HeroCard({ hero, stats, onClick, showFavorite = false, c
   if (compact) {
     return (
       <div
-        className={`hero-card hero-card-compact glass-card ${animating ? 'animate-success' : ''}`}
+        className={`hero-card hero-card-compact glass-card ${animating ? "animate-success" : ""}`}
         onClick={onClick}
         onMouseEnter={handlePrefetch}
         role="button"
         tabIndex={0}
-        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick?.(); } }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onClick?.();
+          }
+        }}
       >
         <div className="hero-card-image-compact">
           <ImageWithFallback
@@ -69,18 +78,22 @@ export default function HeroCard({ hero, stats, onClick, showFavorite = false, c
           />
           <span className="hero-role-badge-compact">{getRoleIcon(heroRole)}</span>
           {winRate && (
-            <span className={`hero-winrate-compact ${parseFloat(winRate) >= 50 ? 'positive' : 'negative'}`}>
+            <span
+              className={`hero-winrate-compact ${parseFloat(winRate) >= 50 ? "positive" : "negative"}`}
+            >
               {winRate}%
             </span>
           )}
           {showFavorite && (
             <button
-              className={`hero-favorite-btn hero-favorite-btn-compact ${isFav ? 'active' : ''}`}
+              className={`hero-favorite-btn hero-favorite-btn-compact ${isFav ? "active" : ""}`}
               onClick={handleFavoriteClick}
-              aria-label={isFav ? `Quitar ${hero.name} de favoritos` : `Añadir ${hero.name} a favoritos`}
+              aria-label={
+                isFav ? `Quitar ${hero.name} de favoritos` : `Añadir ${hero.name} a favoritos`
+              }
               type="button"
             >
-              <span className="favorite-icon">{isFav ? '★' : '☆'}</span>
+              <span className="favorite-icon">{isFav ? "★" : "☆"}</span>
             </button>
           )}
         </div>
@@ -92,8 +105,19 @@ export default function HeroCard({ hero, stats, onClick, showFavorite = false, c
   }
 
   return (
-    <div className={`hero-card glass-card ${animating ? 'animate-success' : ''}`} onClick={onClick} onMouseEnter={handlePrefetch} role="button" tabIndex={0}
-      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick?.(); } }}>
+    <div
+      className={`hero-card glass-card ${animating ? "animate-success" : ""}`}
+      onClick={onClick}
+      onMouseEnter={handlePrefetch}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onClick?.();
+        }
+      }}
+    >
       <div className="hero-card-image">
         <ImageWithFallback
           src={getHeroImageUrl(hero)}
@@ -105,19 +129,21 @@ export default function HeroCard({ hero, stats, onClick, showFavorite = false, c
         <span className="hero-role-badge">{getRoleIcon(heroRole)}</span>
         <div className="hero-card-overlay">
           {winRate && (
-            <span className={`hero-winrate ${parseFloat(winRate) >= 50 ? 'positive' : 'negative'}`}>
+            <span className={`hero-winrate ${parseFloat(winRate) >= 50 ? "positive" : "negative"}`}>
               {winRate}%
             </span>
           )}
         </div>
         {showFavorite && (
-          <button 
-            className={`hero-favorite-btn ${isFav ? 'active' : ''}`}
+          <button
+            className={`hero-favorite-btn ${isFav ? "active" : ""}`}
             onClick={handleFavoriteClick}
-            aria-label={isFav ? `Quitar ${hero.name} de favoritos` : `Añadir ${hero.name} a favoritos`}
+            aria-label={
+              isFav ? `Quitar ${hero.name} de favoritos` : `Añadir ${hero.name} a favoritos`
+            }
             type="button"
           >
-            <span className="favorite-icon">{isFav ? '★' : '☆'}</span>
+            <span className="favorite-icon">{isFav ? "★" : "☆"}</span>
           </button>
         )}
       </div>
@@ -125,7 +151,9 @@ export default function HeroCard({ hero, stats, onClick, showFavorite = false, c
         <h4 className="hero-card-name">{hero.name}</h4>
         {stats && (
           <div className="hero-card-stats">
-            <span className="hero-kda">{avgKills}/{avgDeaths}/{avgAssists}</span>
+            <span className="hero-kda">
+              {avgKills}/{avgDeaths}/{avgAssists}
+            </span>
             {pickRate && <span className="hero-picks">{pickRate.toLocaleString()} games</span>}
           </div>
         )}

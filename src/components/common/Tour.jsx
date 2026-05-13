@@ -1,15 +1,10 @@
-import { useState, useEffect } from 'react';
-import './Tour.css';
+import { useState } from "react";
+import "./Tour.css";
 
-export default function Tour({ steps, onComplete, onSkip, isActive: externalActive, onActivate }) {
+export default function Tour({ steps, onComplete, onSkip, isActive: externalActive }) {
   const [currentStep, setCurrentStep] = useState(0);
-  const [isActive, setIsActive] = useState(false);
-
-  useEffect(() => {
-    if (externalActive !== undefined) {
-      setIsActive(externalActive);
-    }
-  }, [externalActive]);
+  const [internalActive, setInternalActive] = useState(false);
+  const isActive = externalActive ?? internalActive;
 
   const handleNext = () => {
     if (currentStep < steps.length - 1) {
@@ -26,14 +21,14 @@ export default function Tour({ steps, onComplete, onSkip, isActive: externalActi
   };
 
   const handleComplete = () => {
-    setIsActive(false);
-    localStorage.setItem('deadlock_tour_seen', 'true');
+    setInternalActive(false);
+    localStorage.setItem("deadlock_tour_seen", "true");
     onComplete?.();
   };
 
   const handleSkip = () => {
-    setIsActive(false);
-    localStorage.setItem('deadlock_tour_seen', 'true');
+    setInternalActive(false);
+    localStorage.setItem("deadlock_tour_seen", "true");
     onSkip?.();
   };
 
@@ -57,25 +52,19 @@ export default function Tour({ steps, onComplete, onSkip, isActive: externalActi
           <p className="tour-description">{step?.content}</p>
         </div>
         <div className="tour-tooltip-footer">
-          <button 
-            className="btn btn-ghost btn-sm" 
-            onClick={handleSkip}
-          >
+          <button className="btn btn-ghost btn-sm" onClick={handleSkip}>
             Saltar tour
           </button>
           <div className="tour-navigation">
-            <button 
-              className="btn btn-secondary btn-sm" 
+            <button
+              className="btn btn-secondary btn-sm"
               onClick={handlePrevious}
               disabled={currentStep === 0}
             >
               Anterior
             </button>
-            <button 
-              className="btn btn-primary btn-sm" 
-              onClick={handleNext}
-            >
-              {currentStep === steps.length - 1 ? 'Finalizar' : 'Siguiente'}
+            <button className="btn btn-primary btn-sm" onClick={handleNext}>
+              {currentStep === steps.length - 1 ? "Finalizar" : "Siguiente"}
             </button>
           </div>
         </div>
@@ -84,11 +73,11 @@ export default function Tour({ steps, onComplete, onSkip, isActive: externalActi
   );
 }
 
-export function Tooltip({ children, content, position = 'top' }) {
+export function Tooltip({ children, content, position = "top" }) {
   const [isVisible, setIsVisible] = useState(false);
 
   return (
-    <div 
+    <div
       className="tooltip-wrapper"
       onMouseEnter={() => setIsVisible(true)}
       onMouseLeave={() => setIsVisible(false)}

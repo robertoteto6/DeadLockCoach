@@ -1,23 +1,32 @@
-import { useState, useMemo, useCallback } from 'react';
-import { useApi } from '../hooks/useApi';
-import { useData } from '../context/DataContext';
-import { searchBuilds, getHeroImageUrl, getItemImageUrl } from '../api/deadlockApi';
-import { getHeroRole } from '../utils/coachingEngine';
-import ImageWithFallback from '../components/common/ImageWithFallback';
-import { PageLoader } from '../components/common/LoadingSkeleton';
-import ErrorMessage from '../components/common/ErrorMessage';
-import Breadcrumb from '../components/common/Breadcrumb';
-import './Builds.css';
+import { useState, useMemo, useCallback } from "react";
+import { useApi } from "../hooks/useApi";
+import { useData } from "../context/DataContext";
+import { searchBuilds, getHeroImageUrl, getItemImageUrl } from "../api/deadlockApi";
+import { getHeroRole } from "../utils/coachingEngine";
+import ImageWithFallback from "../components/common/ImageWithFallback";
+import { PageLoader } from "../components/common/LoadingSkeleton";
+import ErrorMessage from "../components/common/ErrorMessage";
+import Breadcrumb from "../components/common/Breadcrumb";
+import "./Builds.css";
 
 const ROLE_MAP = {
-  carries: { label: 'Carry', badge: 'badge-weapon', color: 'var(--color-weapon)', icon: '⚔️' },
-  tanks: { label: 'Tank', badge: 'badge-vitality', color: 'var(--color-vitality)', icon: '🛡️' },
-  supports: { label: 'Support', badge: 'badge-spirit', color: 'var(--color-spirit)', icon: '💚' },
+  carries: { label: "Carry", badge: "badge-weapon", color: "var(--color-weapon)", icon: "⚔️" },
+  tanks: { label: "Tank", badge: "badge-vitality", color: "var(--color-vitality)", icon: "🛡️" },
+  supports: { label: "Support", badge: "badge-spirit", color: "var(--color-spirit)", icon: "💚" },
 };
 
 function BuildIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="48" height="48">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      width="48"
+      height="48"
+    >
       <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
     </svg>
   );
@@ -25,7 +34,16 @@ function BuildIcon() {
 
 function GridIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="16" height="16">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      width="16"
+      height="16"
+    >
       <rect x="3" y="3" width="7" height="7" />
       <rect x="14" y="3" width="7" height="7" />
       <rect x="3" y="14" width="7" height="7" />
@@ -36,7 +54,16 @@ function GridIcon() {
 
 function ListIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="16" height="16">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      width="16"
+      height="16"
+    >
       <line x1="3" y1="6" x2="21" y2="6" />
       <line x1="3" y1="12" x2="21" y2="12" />
       <line x1="3" y1="18" x2="21" y2="18" />
@@ -46,7 +73,16 @@ function ListIcon() {
 
 function CheckIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" width="14" height="14">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="3"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      width="14"
+      height="14"
+    >
       <polyline points="20 6 9 17 4 12" />
     </svg>
   );
@@ -54,7 +90,16 @@ function CheckIcon() {
 
 function CompareIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="16" height="16">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      width="16"
+      height="16"
+    >
       <line x1="18" y1="20" x2="18" y2="10" />
       <line x1="12" y1="20" x2="12" y2="4" />
       <line x1="6" y1="20" x2="6" y2="14" />
@@ -63,42 +108,46 @@ function CompareIcon() {
 }
 
 export default function Builds() {
-  const { heroes, heroMap, items, heroesLoading, itemsLoading, heroesError, itemsError, refetchHeroes, refetchItems } = useData();
-  const [selectedHero, setSelectedHero] = useState('');
-  const [sortBy, setSortBy] = useState('weekly_favorites');
+  const { heroes, heroMap, items, heroesLoading, itemsLoading, heroesError, refetchHeroes } =
+    useData();
+  const [selectedHero, setSelectedHero] = useState("");
+  const [sortBy, setSortBy] = useState("weekly_favorites");
   const [compareMode, setCompareMode] = useState(false);
   const [selectedBuilds, setSelectedBuilds] = useState([]);
-  const [viewMode, setViewMode] = useState('grid');
-
+  const [viewMode, setViewMode] = useState("grid");
 
   const { data: builds, loading: buildsLoading } = useApi(
-    (opts) => searchBuilds({
-      ...(selectedHero ? { hero_id: selectedHero } : {}),
-      sort_by: sortBy,
-      sort_direction: 'desc',
-      only_latest: true,
-      limit: 30,
-    }),
+    () =>
+      searchBuilds({
+        ...(selectedHero ? { hero_id: selectedHero } : {}),
+        sort_by: sortBy,
+        sort_direction: "desc",
+        only_latest: true,
+        limit: 30,
+      }),
     [selectedHero, sortBy]
   );
 
-
   const heroList = useMemo(() => {
     if (!heroes) return [];
-    return Object.values(heroes).filter(h => h.name).sort((a, b) => a.name.localeCompare(b.name));
+    return Object.values(heroes)
+      .filter((h) => h.name)
+      .sort((a, b) => a.name.localeCompare(b.name));
   }, [heroes]);
 
   const itemMap = useMemo(() => {
     if (!items) return {};
     const map = {};
-    Object.values(items).forEach(i => { if (i.id) map[i.id] = i; });
+    Object.values(items).forEach((i) => {
+      if (i.id) map[i.id] = i;
+    });
     return map;
   }, [items]);
 
   const toggleBuildSelection = useCallback((buildIndex) => {
-    setSelectedBuilds(prev => {
+    setSelectedBuilds((prev) => {
       if (prev.includes(buildIndex)) {
-        return prev.filter(i => i !== buildIndex);
+        return prev.filter((i) => i !== buildIndex);
       }
       if (prev.length >= 3) return prev;
       return [...prev, buildIndex];
@@ -111,15 +160,16 @@ export default function Builds() {
 
   const loading = heroesLoading || itemsLoading;
   if (loading) return <PageLoader />;
-  if (heroesError) return (
-    <div className="page-content animate-in">
-      <ErrorMessage error={heroesError} onRetry={refetchHeroes} />
-    </div>
-  );
+  if (heroesError)
+    return (
+      <div className="page-content animate-in">
+        <ErrorMessage error={heroesError} onRetry={refetchHeroes} />
+      </div>
+    );
 
   return (
     <div className="page-content animate-in">
-      <Breadcrumb items={[{ label: 'Builds' }]} />
+      <Breadcrumb items={[{ label: "Builds" }]} />
       <div className="builds-page-header">
         <div className="builds-header-icon">
           <BuildIcon />
@@ -140,21 +190,32 @@ export default function Builds() {
             id="build-hero-select"
           >
             <option value="">Todos los héroes</option>
-            {heroList.map(h => (
-              <option key={h.id} value={h.id}>{h.name}</option>
+            {heroList.map((h) => (
+              <option key={h.id} value={h.id}>
+                {h.name}
+              </option>
             ))}
           </select>
 
           <div className="builds-tabs">
-            <button className={`tab ${sortBy === 'weekly_favorites' ? 'active' : ''}`} onClick={() => setSortBy('weekly_favorites')}>
+            <button
+              className={`tab ${sortBy === "weekly_favorites" ? "active" : ""}`}
+              onClick={() => setSortBy("weekly_favorites")}
+            >
               <span className="tab-icon">🔥</span>
               <span className="tab-label">Trending</span>
             </button>
-            <button className={`tab ${sortBy === 'favorites' ? 'active' : ''}`} onClick={() => setSortBy('favorites')}>
+            <button
+              className={`tab ${sortBy === "favorites" ? "active" : ""}`}
+              onClick={() => setSortBy("favorites")}
+            >
               <span className="tab-icon">⭐</span>
               <span className="tab-label">Favoritos</span>
             </button>
-            <button className={`tab ${sortBy === 'updated_at' ? 'active' : ''}`} onClick={() => setSortBy('updated_at')}>
+            <button
+              className={`tab ${sortBy === "updated_at" ? "active" : ""}`}
+              onClick={() => setSortBy("updated_at")}
+            >
               <span className="tab-icon">🕐</span>
               <span className="tab-label">Recientes</span>
             </button>
@@ -164,16 +225,16 @@ export default function Builds() {
         <div className="builds-controls-right">
           <div className="builds-view-toggle">
             <button
-              className={`btn btn-ghost btn-sm ${viewMode === 'grid' ? 'active' : ''}`}
-              onClick={() => setViewMode('grid')}
+              className={`btn btn-ghost btn-sm ${viewMode === "grid" ? "active" : ""}`}
+              onClick={() => setViewMode("grid")}
               aria-label="Vista de cuadrícula"
               title="Vista de cuadrícula"
             >
               <GridIcon />
             </button>
             <button
-              className={`btn btn-ghost btn-sm ${viewMode === 'list' ? 'active' : ''}`}
-              onClick={() => setViewMode('list')}
+              className={`btn btn-ghost btn-sm ${viewMode === "list" ? "active" : ""}`}
+              onClick={() => setViewMode("list")}
               aria-label="Vista de lista"
               title="Vista de lista"
             >
@@ -182,9 +243,9 @@ export default function Builds() {
           </div>
 
           <button
-            className={`btn btn-ghost btn-sm builds-compare-btn ${compareMode ? 'active' : ''}`}
+            className={`btn btn-ghost btn-sm builds-compare-btn ${compareMode ? "active" : ""}`}
             onClick={() => setCompareMode(!compareMode)}
-            title={compareMode ? 'Salir de modo comparación' : 'Activar modo comparación'}
+            title={compareMode ? "Salir de modo comparación" : "Activar modo comparación"}
           >
             <CompareIcon />
             <span>Comparar</span>
@@ -209,9 +270,7 @@ export default function Builds() {
             {selectedBuilds.length}/3 seleccionados
           </span>
           {selectedBuilds.length >= 2 && (
-            <button className="btn btn-primary btn-sm">
-              Ver comparación
-            </button>
+            <button className="btn btn-primary btn-sm">Ver comparación</button>
           )}
         </div>
       )}
@@ -220,63 +279,193 @@ export default function Builds() {
       {buildsLoading ? (
         <PageLoader />
       ) : (
-        <div className={`builds-container ${viewMode === 'grid' ? 'builds-grid' : 'builds-list'} stagger-children`}>
-          {builds && builds.length > 0 ? builds.map((build, i) => {
-            const hero = heroMap[build.hero_build?.hero_id];
-            const isSelected = selectedBuilds.includes(i);
-            const heroRole = hero ? getHeroRole(hero.name) : null;
-            const roleInfo = heroRole ? ROLE_MAP[heroRole] : null;
-            const buildSlots = build.hero_build?.slots || [];
-            const buildItems = buildSlots
-              .map(s => itemMap[s.item_id])
-              .filter(Boolean)
-              .slice(0, 6);
+        <div
+          className={`builds-container ${viewMode === "grid" ? "builds-grid" : "builds-list"} stagger-children`}
+        >
+          {builds && builds.length > 0 ? (
+            builds.map((build, i) => {
+              const hero = heroMap[build.hero_build?.hero_id];
+              const isSelected = selectedBuilds.includes(i);
+              const heroRole = hero ? getHeroRole(hero.name) : null;
+              const roleInfo = heroRole ? ROLE_MAP[heroRole] : null;
+              const buildSlots = build.hero_build?.slots || [];
+              const buildItems = buildSlots
+                .map((s) => itemMap[s.item_id])
+                .filter(Boolean)
+                .slice(0, 6);
 
-            if (viewMode === 'grid') {
+              if (viewMode === "grid") {
+                return (
+                  <div
+                    key={i}
+                    className={`glass-card build-card ${isSelected ? "build-card-selected" : ""} ${compareMode ? "build-card-compare" : ""}`}
+                  >
+                    {compareMode && (
+                      <button
+                        className={`build-select-toggle ${isSelected ? "checked" : ""}`}
+                        onClick={() => toggleBuildSelection(i)}
+                        aria-label={isSelected ? "Deseleccionar build" : "Seleccionar build"}
+                        type="button"
+                      >
+                        {isSelected && <CheckIcon />}
+                      </button>
+                    )}
+
+                    <div className="build-card-hero">
+                      {hero && (
+                        <ImageWithFallback
+                          src={getHeroImageUrl(hero)}
+                          alt={hero.name}
+                          fallbackIcon="⚔️"
+                          className="build-hero-img"
+                          loading="lazy"
+                        />
+                      )}
+                      {roleInfo && (
+                        <span
+                          className={`build-role-badge ${roleInfo.badge}`}
+                          title={roleInfo.label}
+                        >
+                          {roleInfo.icon}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="build-card-body">
+                      <div className="build-card-header">
+                        <div className="build-card-titles">
+                          <h3 className="build-name">
+                            {build.hero_build?.name || "Build sin nombre"}
+                          </h3>
+                          {hero && (
+                            <span
+                              className="build-hero-tag"
+                              style={roleInfo ? { color: roleInfo.color } : undefined}
+                            >
+                              {hero.name}
+                            </span>
+                          )}
+                        </div>
+                        <div className="build-card-badges">
+                          {build.num_weekly_favorites > 0 && (
+                            <span className="badge badge-trending">
+                              <span className="badge-icon">🔥</span>
+                              {build.num_weekly_favorites}
+                            </span>
+                          )}
+                          {build.num_favorites > 0 && (
+                            <span className="badge badge-fav">
+                              <span className="badge-icon">⭐</span>
+                              {build.num_favorites}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {build.hero_build?.description && (
+                        <p className="build-card-desc">{build.hero_build.description}</p>
+                      )}
+
+                      {buildItems.length > 0 && (
+                        <div className="build-items-row">
+                          {buildItems.map((slotItem, idx) => (
+                            <div key={idx} className="build-item-thumb" title={slotItem.name}>
+                              <img
+                                src={getItemImageUrl(slotItem)}
+                                alt={slotItem.name}
+                                loading="lazy"
+                                onError={(e) => {
+                                  e.target.style.display = "none";
+                                }}
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="build-card-footer">
+                        {build.hero_build?.last_updated_timestamp && (
+                          <span className="build-date">
+                            {new Date(
+                              build.hero_build.last_updated_timestamp * 1000
+                            ).toLocaleDateString("es-ES")}
+                          </span>
+                        )}
+                        <span className="build-version">v{build.hero_build?.version || "?"}</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              }
+
+              // List view
               return (
                 <div
                   key={i}
-                  className={`glass-card build-card ${isSelected ? 'build-card-selected' : ''} ${compareMode ? 'build-card-compare' : ''}`}
+                  className={`glass-card build-list-item ${isSelected ? "build-card-selected" : ""} ${compareMode ? "build-card-compare" : ""}`}
                 >
                   {compareMode && (
                     <button
-                      className={`build-select-toggle ${isSelected ? 'checked' : ''}`}
+                      className={`build-select-toggle ${isSelected ? "checked" : ""}`}
                       onClick={() => toggleBuildSelection(i)}
-                      aria-label={isSelected ? 'Deseleccionar build' : 'Seleccionar build'}
+                      aria-label={isSelected ? "Deseleccionar build" : "Seleccionar build"}
                       type="button"
                     >
                       {isSelected && <CheckIcon />}
                     </button>
                   )}
 
-                  <div className="build-card-hero">
+                  <div className="build-list-hero">
                     {hero && (
                       <ImageWithFallback
                         src={getHeroImageUrl(hero)}
                         alt={hero.name}
                         fallbackIcon="⚔️"
-                        className="build-hero-img"
+                        className="build-list-hero-img"
                         loading="lazy"
                       />
                     )}
-                    {roleInfo && (
-                      <span className={`build-role-badge ${roleInfo.badge}`} title={roleInfo.label}>
-                        {roleInfo.icon}
-                      </span>
-                    )}
                   </div>
 
-                  <div className="build-card-body">
-                    <div className="build-card-header">
-                      <div className="build-card-titles">
-                        <h3 className="build-name">{build.hero_build?.name || 'Build sin nombre'}</h3>
+                  <div className="build-list-content">
+                    <div className="build-list-main">
+                      <div className="build-list-titles">
+                        <h3 className="build-name">
+                          {build.hero_build?.name || "Build sin nombre"}
+                        </h3>
                         {hero && (
-                          <span className="build-hero-tag" style={roleInfo ? { color: roleInfo.color } : undefined}>
+                          <span
+                            className="build-hero-tag"
+                            style={roleInfo ? { color: roleInfo.color } : undefined}
+                          >
                             {hero.name}
                           </span>
                         )}
                       </div>
-                      <div className="build-card-badges">
+                      {build.hero_build?.description && (
+                        <p className="build-list-desc">{build.hero_build.description}</p>
+                      )}
+                    </div>
+
+                    {buildItems.length > 0 && (
+                      <div className="build-list-items">
+                        {buildItems.map((slotItem, idx) => (
+                          <div key={idx} className="build-item-thumb" title={slotItem.name}>
+                            <img
+                              src={getItemImageUrl(slotItem)}
+                              alt={slotItem.name}
+                              loading="lazy"
+                              onError={(e) => {
+                                e.target.style.display = "none";
+                              }}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="build-list-meta">
+                      <div className="build-list-badges">
                         {build.num_weekly_favorites > 0 && (
                           <span className="badge badge-trending">
                             <span className="badge-icon">🔥</span>
@@ -290,130 +479,25 @@ export default function Builds() {
                           </span>
                         )}
                       </div>
-                    </div>
-
-                    {build.hero_build?.description && (
-                      <p className="build-card-desc">{build.hero_build.description}</p>
-                    )}
-
-                    {buildItems.length > 0 && (
-                      <div className="build-items-row">
-                        {buildItems.map((slotItem, idx) => (
-                          <div key={idx} className="build-item-thumb" title={slotItem.name}>
-                            <img
-                              src={getItemImageUrl(slotItem)}
-                              alt={slotItem.name}
-                              loading="lazy"
-                              onError={(e) => { e.target.style.display = 'none'; }}
-                            />
-                          </div>
-                        ))}
+                      <div className="build-list-date">
+                        {build.hero_build?.last_updated_timestamp && (
+                          <span className="build-date">
+                            {new Date(
+                              build.hero_build.last_updated_timestamp * 1000
+                            ).toLocaleDateString("es-ES")}
+                          </span>
+                        )}
+                        <span className="build-version">v{build.hero_build?.version || "?"}</span>
                       </div>
-                    )}
-
-                    <div className="build-card-footer">
-                      {build.hero_build?.last_updated_timestamp && (
-                        <span className="build-date">
-                          {new Date(build.hero_build.last_updated_timestamp * 1000).toLocaleDateString('es-ES')}
-                        </span>
-                      )}
-                      <span className="build-version">v{build.hero_build?.version || '?'}</span>
                     </div>
                   </div>
                 </div>
               );
-            }
-
-            // List view
-            return (
-              <div
-                key={i}
-                className={`glass-card build-list-item ${isSelected ? 'build-card-selected' : ''} ${compareMode ? 'build-card-compare' : ''}`}
-              >
-                {compareMode && (
-                  <button
-                    className={`build-select-toggle ${isSelected ? 'checked' : ''}`}
-                    onClick={() => toggleBuildSelection(i)}
-                    aria-label={isSelected ? 'Deseleccionar build' : 'Seleccionar build'}
-                    type="button"
-                  >
-                    {isSelected && <CheckIcon />}
-                  </button>
-                )}
-
-                <div className="build-list-hero">
-                  {hero && (
-                    <ImageWithFallback
-                      src={getHeroImageUrl(hero)}
-                      alt={hero.name}
-                      fallbackIcon="⚔️"
-                      className="build-list-hero-img"
-                      loading="lazy"
-                    />
-                  )}
-                </div>
-
-                <div className="build-list-content">
-                  <div className="build-list-main">
-                    <div className="build-list-titles">
-                      <h3 className="build-name">{build.hero_build?.name || 'Build sin nombre'}</h3>
-                      {hero && (
-                        <span className="build-hero-tag" style={roleInfo ? { color: roleInfo.color } : undefined}>
-                          {hero.name}
-                        </span>
-                      )}
-                    </div>
-                    {build.hero_build?.description && (
-                      <p className="build-list-desc">{build.hero_build.description}</p>
-                    )}
-                  </div>
-
-                  {buildItems.length > 0 && (
-                    <div className="build-list-items">
-                      {buildItems.map((slotItem, idx) => (
-                        <div key={idx} className="build-item-thumb" title={slotItem.name}>
-                          <img
-                            src={getItemImageUrl(slotItem)}
-                            alt={slotItem.name}
-                            loading="lazy"
-                            onError={(e) => { e.target.style.display = 'none'; }}
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="build-list-meta">
-                    <div className="build-list-badges">
-                      {build.num_weekly_favorites > 0 && (
-                        <span className="badge badge-trending">
-                          <span className="badge-icon">🔥</span>
-                          {build.num_weekly_favorites}
-                        </span>
-                      )}
-                      {build.num_favorites > 0 && (
-                        <span className="badge badge-fav">
-                          <span className="badge-icon">⭐</span>
-                          {build.num_favorites}
-                        </span>
-                      )}
-                    </div>
-                    <div className="build-list-date">
-                      {build.hero_build?.last_updated_timestamp && (
-                        <span className="build-date">
-                          {new Date(build.hero_build.last_updated_timestamp * 1000).toLocaleDateString('es-ES')}
-                        </span>
-                      )}
-                      <span className="build-version">v{build.hero_build?.version || '?'}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          }) : (
-            <div className="empty-state" style={{ gridColumn: '1 / -1' }}>
+            })
+          ) : (
+            <div className="empty-state" style={{ gridColumn: "1 / -1" }}>
               <span className="empty-icon">📋</span>
-              <p>No se encontraron builds{selectedHero ? ' para este héroe' : ''}</p>
+              <p>No se encontraron builds{selectedHero ? " para este héroe" : ""}</p>
             </div>
           )}
         </div>

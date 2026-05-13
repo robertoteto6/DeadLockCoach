@@ -1,6 +1,15 @@
-import './CacheIndicator.css';
+import { useEffect, useState } from "react";
+import "./CacheIndicator.css";
 
 export default function CacheIndicator({ isCached, lastUpdated, size }) {
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!isCached || !lastUpdated) return undefined;
+    const timer = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, [isCached, lastUpdated]);
+
   if (!isCached) return null;
 
   const formatBytes = (bytes) => {
@@ -10,7 +19,7 @@ export default function CacheIndicator({ isCached, lastUpdated, size }) {
   };
 
   const formatTime = (timestamp) => {
-    const seconds = Math.floor((Date.now() - timestamp) / 1000);
+    const seconds = Math.floor((now - timestamp) / 1000);
     if (seconds < 60) return `${seconds}s ago`;
     if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
     return `${Math.floor(seconds / 3600)}h ago`;

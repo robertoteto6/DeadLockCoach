@@ -1,44 +1,53 @@
-import { useState, useMemo, useEffect, useCallback } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useData } from '../context/DataContext';
-import { useFavorites } from '../hooks/useFavorites';
-import { useCustomTags } from '../hooks/useFilterPresets';
-import { useToast } from '../components/common/Toast';
-import useDebounce from '../hooks/useDebounce';
-import HeroCard from '../components/common/HeroCard';
-import { HeroCardSkeleton } from '../components/common/LoadingSkeleton';
-import ErrorMessage from '../components/common/ErrorMessage';
-import Breadcrumb from '../components/common/Breadcrumb';
-import Pagination from '../components/common/Pagination';
-import Confetti from '../components/common/Confetti';
-import { getHeroRole } from '../utils/coachingEngine';
-import { exportHeroes, exportHeroesJSON } from '../utils/exportData';
-import './Heroes.css';
+import { useState, useMemo, useEffect, useCallback } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { useData } from "../context/DataContext";
+import { useFavorites } from "../hooks/useFavorites";
+import { useCustomTags } from "../hooks/useFilterPresets";
+import { useToast } from "../components/common/Toast";
+import useDebounce from "../hooks/useDebounce";
+import HeroCard from "../components/common/HeroCard";
+import { HeroCardSkeleton } from "../components/common/LoadingSkeleton";
+import ErrorMessage from "../components/common/ErrorMessage";
+import Breadcrumb from "../components/common/Breadcrumb";
+import Pagination from "../components/common/Pagination";
+import Confetti from "../components/common/Confetti";
+import { getHeroRole } from "../utils/coachingEngine";
+import { exportHeroes, exportHeroesJSON } from "../utils/exportData";
+import "./Heroes.css";
 
 export default function Heroes() {
   const navigate = useNavigate();
   const { success, info } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { heroes, heroStats, heroesLoading, statsLoading, heroesError, statsError, refetchHeroes, refetchStats } = useData();
+  const {
+    heroes,
+    heroStats,
+    heroesLoading,
+    statsLoading,
+    heroesError,
+    statsError,
+    refetchHeroes,
+    refetchStats,
+  } = useData();
   const { favorites } = useFavorites();
-  const { tags, addTag, removeTag, getItemTags, getAllTags, getItemsByTag } = useCustomTags();
-  const [tagFilter, setTagFilter] = useState('');
+  const { addTag, removeTag, getItemTags, getAllTags } = useCustomTags();
+  const [tagFilter, setTagFilter] = useState("");
   const [tagModalOpen, setTagModalOpen] = useState(false);
-  const [tagModalHeroId, setTagModalHeroId] = useState(null);
-  const [newTagName, setNewTagName] = useState('');
+  const [tagModalHeroId] = useState(null);
+  const [newTagName, setNewTagName] = useState("");
 
   // Read initial state from URL
-  const [search, setSearch] = useState(searchParams.get('search') || '');
+  const [search, setSearch] = useState(searchParams.get("search") || "");
   const debouncedSearch = useDebounce(search, 300);
-  const [sortBy, setSortBy] = useState(searchParams.get('sort') || 'winrate');
-  const [roleFilter, setRoleFilter] = useState(searchParams.get('role') || 'all');
-  const [favFilter, setFavFilter] = useState(searchParams.get('favorites') === 'true');
-  const [viewMode, setViewMode] = useState(searchParams.get('view') || 'grid');
-  const [page, setPage] = useState(parseInt(searchParams.get('page') || '1', 10));
+  const [sortBy, setSortBy] = useState(searchParams.get("sort") || "winrate");
+  const [roleFilter, setRoleFilter] = useState(searchParams.get("role") || "all");
+  const [favFilter, setFavFilter] = useState(searchParams.get("favorites") === "true");
+  const [viewMode, setViewMode] = useState(searchParams.get("view") || "grid");
+  const [page, setPage] = useState(parseInt(searchParams.get("page") || "1", 10));
   const [advancedSearchOpen, setAdvancedSearchOpen] = useState(true);
-  const [minWinRate, setMinWinRate] = useState(searchParams.get('minWinRate') || '');
-  const [maxWinRate, setMaxWinRate] = useState(searchParams.get('maxWinRate') || '');
-  const [minPickRate, setMinPickRate] = useState(searchParams.get('minPickRate') || '');
+  const [minWinRate, setMinWinRate] = useState(searchParams.get("minWinRate") || "");
+  const [maxWinRate, setMaxWinRate] = useState(searchParams.get("maxWinRate") || "");
+  const [minPickRate, setMinPickRate] = useState(searchParams.get("minPickRate") || "");
   const [filterPresets, setFilterPresets] = useState([]);
   const [selectedPreset, setSelectedPreset] = useState(null);
   const [compareMode, setCompareMode] = useState(false);
@@ -52,20 +61,20 @@ export default function Heroes() {
     const hasUrlParams = searchParams.toString().length > 0;
     if (!hasUrlParams) {
       try {
-        const savedFilters = localStorage.getItem('deadlockcoach_heroesFilters');
+        const savedFilters = localStorage.getItem("deadlockcoach_heroesFilters");
         if (savedFilters) {
           const filters = JSON.parse(savedFilters);
-          setSearch(filters.search || '');
-          setSortBy(filters.sortBy || 'winrate');
-          setRoleFilter(filters.roleFilter || 'all');
+          setSearch(filters.search || "");
+          setSortBy(filters.sortBy || "winrate");
+          setRoleFilter(filters.roleFilter || "all");
           setFavFilter(filters.favFilter || false);
-          setViewMode(filters.viewMode || 'grid');
-          setMinWinRate(filters.minWinRate || '');
-          setMaxWinRate(filters.maxWinRate || '');
-          setMinPickRate(filters.minPickRate || '');
+          setViewMode(filters.viewMode || "grid");
+          setMinWinRate(filters.minWinRate || "");
+          setMaxWinRate(filters.maxWinRate || "");
+          setMinPickRate(filters.minPickRate || "");
         }
       } catch (e) {
-        console.error('Failed to load saved filters:', e);
+        console.error("Failed to load saved filters:", e);
       }
     }
   }, []);
@@ -77,7 +86,9 @@ export default function Heroes() {
   const statsMap = useMemo(() => {
     const map = {};
     if (heroStats) {
-      heroStats.forEach(s => { map[s.hero_id] = s; });
+      heroStats.forEach((s) => {
+        map[s.hero_id] = s;
+      });
     }
     return map;
   }, [heroStats]);
@@ -85,21 +96,21 @@ export default function Heroes() {
   // Build sorted hero list
   const heroList = useMemo(() => {
     if (!heroes) return [];
-    let list = Object.values(heroes).filter(h => h.name && h.id);
+    let list = Object.values(heroes).filter((h) => h.name && h.id);
 
     // Filter by role
-    if (roleFilter !== 'all') {
-      list = list.filter(h => getHeroRole(h.name) === roleFilter);
+    if (roleFilter !== "all") {
+      list = list.filter((h) => getHeroRole(h.name) === roleFilter);
     }
 
     // Filter by favorites
     if (favFilter) {
-      list = list.filter(i => favorites.heroes.includes(i.id));
+      list = list.filter((i) => favorites.heroes.includes(i.id));
     }
 
     // Filter by custom tags
     if (tagFilter) {
-      list = list.filter(i => {
+      list = list.filter((i) => {
         const heroTags = getItemTags(i.id);
         return heroTags.includes(tagFilter);
       });
@@ -108,12 +119,12 @@ export default function Heroes() {
     // Filter by search
     if (debouncedSearch) {
       const q = debouncedSearch.toLowerCase();
-      list = list.filter(h => h.name.toLowerCase().includes(q));
+      list = list.filter((h) => h.name.toLowerCase().includes(q));
     }
 
     // Advanced filters
     if (minWinRate || maxWinRate) {
-      list = list.filter(h => {
+      list = list.filter((h) => {
         const stats = statsMap[h.id];
         if (!stats) return false;
         const wr = (stats.wins / stats.matches) * 100;
@@ -124,7 +135,7 @@ export default function Heroes() {
     }
 
     if (minPickRate) {
-      list = list.filter(h => {
+      list = list.filter((h) => {
         const stats = statsMap[h.id];
         if (!stats) return false;
         return stats.matches >= parseInt(minPickRate);
@@ -140,13 +151,13 @@ export default function Heroes() {
       if (!sb) return -1;
 
       switch (sortBy) {
-        case 'winrate':
-          return (sb.wins / sb.matches) - (sa.wins / sa.matches);
-        case 'pickrate':
+        case "winrate":
+          return sb.wins / sb.matches - sa.wins / sa.matches;
+        case "pickrate":
           return sb.matches - sa.matches;
-        case 'name':
+        case "name":
           return a.name.localeCompare(b.name);
-        case 'kda': {
+        case "kda": {
           const kdaA = (sa.total_kills + sa.total_assists) / Math.max(sa.total_deaths, 1);
           const kdaB = (sb.total_kills + sb.total_assists) / Math.max(sb.total_deaths, 1);
           return kdaB / sb.matches - kdaA / sa.matches;
@@ -157,7 +168,18 @@ export default function Heroes() {
     });
 
     return list;
-  }, [heroes, debouncedSearch, sortBy, roleFilter, favFilter, favorites.heroes, statsMap, minWinRate, maxWinRate, minPickRate]);
+  }, [
+    heroes,
+    debouncedSearch,
+    sortBy,
+    roleFilter,
+    favFilter,
+    favorites.heroes,
+    statsMap,
+    minWinRate,
+    maxWinRate,
+    minPickRate,
+  ]);
 
   const totalPages = Math.ceil(heroList.length / PAGE_SIZE);
   const paginatedHeroes = heroList.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -170,21 +192,41 @@ export default function Heroes() {
   // Update URL when filters change
   useEffect(() => {
     const params = new URLSearchParams();
-    if (search) params.set('search', search);
-    if (sortBy !== 'winrate') params.set('sort', sortBy);
-    if (roleFilter !== 'all') params.set('role', roleFilter);
-    if (favFilter) params.set('favorites', 'true');
-    if (viewMode !== 'grid') params.set('view', viewMode);
-    if (page > 1) params.set('page', page.toString());
-    if (minWinRate) params.set('minWinRate', minWinRate);
-    if (maxWinRate) params.set('maxWinRate', maxWinRate);
-    if (minPickRate) params.set('minPickRate', minPickRate);
+    if (search) params.set("search", search);
+    if (sortBy !== "winrate") params.set("sort", sortBy);
+    if (roleFilter !== "all") params.set("role", roleFilter);
+    if (favFilter) params.set("favorites", "true");
+    if (viewMode !== "grid") params.set("view", viewMode);
+    if (page > 1) params.set("page", page.toString());
+    if (minWinRate) params.set("minWinRate", minWinRate);
+    if (maxWinRate) params.set("maxWinRate", maxWinRate);
+    if (minPickRate) params.set("minPickRate", minPickRate);
     setSearchParams(params, { replace: true });
-    
+
     // Persist filters in localStorage
-    const filters = { search, sortBy, roleFilter, favFilter, viewMode, minWinRate, maxWinRate, minPickRate };
-    localStorage.setItem('deadlockcoach_heroesFilters', JSON.stringify(filters));
-  }, [search, sortBy, roleFilter, favFilter, viewMode, page, minWinRate, maxWinRate, minPickRate, setSearchParams]);
+    const filters = {
+      search,
+      sortBy,
+      roleFilter,
+      favFilter,
+      viewMode,
+      minWinRate,
+      maxWinRate,
+      minPickRate,
+    };
+    localStorage.setItem("deadlockcoach_heroesFilters", JSON.stringify(filters));
+  }, [
+    search,
+    sortBy,
+    roleFilter,
+    favFilter,
+    viewMode,
+    page,
+    minWinRate,
+    maxWinRate,
+    minPickRate,
+    setSearchParams,
+  ]);
 
   const handleExportCSV = useCallback(() => {
     if (heroes && heroStats) {
@@ -201,14 +243,14 @@ export default function Heroes() {
   const shareCurrentView = useCallback(() => {
     const url = window.location.href;
     navigator.clipboard.writeText(url).then(() => {
-      success('Enlace con filtros actuales copiado al portapapeles');
+      success("Enlace con filtros actuales copiado al portapapeles");
     });
   }, [success]);
 
   const saveFilterPreset = useCallback(() => {
-    const presetName = prompt('Nombre del preset de filtros:');
+    const presetName = prompt("Nombre del preset de filtros:");
     if (!presetName) return;
-    
+
     const preset = {
       id: Date.now(),
       name: presetName,
@@ -218,12 +260,12 @@ export default function Heroes() {
       favFilter,
       minWinRate,
       maxWinRate,
-      minPickRate
+      minPickRate,
     };
-    
-    const savedPresets = JSON.parse(localStorage.getItem('heroFilterPresets') || '[]');
+
+    const savedPresets = JSON.parse(localStorage.getItem("heroFilterPresets") || "[]");
     savedPresets.push(preset);
-    localStorage.setItem('heroFilterPresets', JSON.stringify(savedPresets));
+    localStorage.setItem("heroFilterPresets", JSON.stringify(savedPresets));
     setFilterPresets(savedPresets);
     setConfettiTrigger(true);
     setTimeout(() => setConfettiTrigger(false), 100);
@@ -231,17 +273,11 @@ export default function Heroes() {
   }, [search, sortBy, roleFilter, favFilter, minWinRate, maxWinRate, minPickRate, success]);
 
   // Tag modal handlers
-  const handleOpenTagModal = (heroId) => {
-    setTagModalHeroId(heroId);
-    setNewTagName('');
-    setTagModalOpen(true);
-  };
-
   const handleAddTag = () => {
     if (tagModalHeroId && newTagName.trim()) {
       addTag(tagModalHeroId, newTagName.trim());
       success(`Tag "${newTagName}" añadido`);
-      setNewTagName('');
+      setNewTagName("");
     }
   };
 
@@ -252,177 +288,207 @@ export default function Heroes() {
 
   const allTags = getAllTags();
 
-  const loadFilterPreset = useCallback((preset) => {
-    setSearch(preset.search);
-    setSortBy(preset.sortBy);
-    setRoleFilter(preset.roleFilter);
-    setFavFilter(preset.favFilter);
-    setMinWinRate(preset.minWinRate);
-    setMaxWinRate(preset.maxWinRate);
-    setMinPickRate(preset.minPickRate);
-    setSelectedPreset(preset.id);
-    success(`Preset "${preset.name}" cargado`);
-  }, [success]);
+  const loadFilterPreset = useCallback(
+    (preset) => {
+      setSearch(preset.search);
+      setSortBy(preset.sortBy);
+      setRoleFilter(preset.roleFilter);
+      setFavFilter(preset.favFilter);
+      setMinWinRate(preset.minWinRate);
+      setMaxWinRate(preset.maxWinRate);
+      setMinPickRate(preset.minPickRate);
+      setSelectedPreset(preset.id);
+      success(`Preset "${preset.name}" cargado`);
+    },
+    [success]
+  );
 
-  const deleteFilterPreset = useCallback((presetId) => {
-    if (window.confirm('¿Estás seguro de que deseas eliminar este preset de filtros? Esta acción no se puede deshacer.')) {
-      const savedPresets = JSON.parse(localStorage.getItem('heroFilterPresets') || '[]');
-      const filtered = savedPresets.filter(p => p.id !== presetId);
-      localStorage.setItem('heroFilterPresets', JSON.stringify(filtered));
-      setFilterPresets(filtered);
-      if (selectedPreset === presetId) setSelectedPreset(null);
-      info('Preset eliminado');
-    }
-  }, [selectedPreset, info]);
+  const deleteFilterPreset = useCallback(
+    (presetId) => {
+      if (
+        window.confirm(
+          "¿Estás seguro de que deseas eliminar este preset de filtros? Esta acción no se puede deshacer."
+        )
+      ) {
+        const savedPresets = JSON.parse(localStorage.getItem("heroFilterPresets") || "[]");
+        const filtered = savedPresets.filter((p) => p.id !== presetId);
+        localStorage.setItem("heroFilterPresets", JSON.stringify(filtered));
+        setFilterPresets(filtered);
+        if (selectedPreset === presetId) setSelectedPreset(null);
+        info("Preset eliminado");
+      }
+    },
+    [selectedPreset, info]
+  );
 
   const exportCSV = useCallback(() => {
     if (!heroList.length) return;
-    const headers = ['ID', 'Nombre', 'Rol', 'Win Rate', 'Pick Rate', 'KDA', 'Matches'];
-    const rows = heroList.map(h => [
+    const headers = ["ID", "Nombre", "Rol", "Win Rate", "Pick Rate", "KDA", "Matches"];
+    const rows = heroList.map((h) => [
       h.id,
       h.name,
-      statsMap[h.id]?.role || 'Unknown',
-      statsMap[h.id] ? ((statsMap[h.id].wins / statsMap[h.id].matches) * 100).toFixed(2) + '%' : 'N/A',
-      statsMap[h.id] ? ((statsMap[h.id].matches / (heroStats?.reduce((acc, s) => acc + s.matches, 1)) * 100).toFixed(2)) + '%' : 'N/A',
-      statsMap[h.id] ? ((statsMap[h.id].total_kills + statsMap[h.id].total_assists) / Math.max(statsMap[h.id].total_deaths, 1)).toFixed(2) : 'N/A',
-      statsMap[h.id]?.matches || 'N/A'
+      statsMap[h.id]?.role || "Unknown",
+      statsMap[h.id]
+        ? ((statsMap[h.id].wins / statsMap[h.id].matches) * 100).toFixed(2) + "%"
+        : "N/A",
+      statsMap[h.id]
+        ? (
+            (statsMap[h.id].matches / heroStats?.reduce((acc, s) => acc + s.matches, 1)) *
+            100
+          ).toFixed(2) + "%"
+        : "N/A",
+      statsMap[h.id]
+        ? (
+            (statsMap[h.id].total_kills + statsMap[h.id].total_assists) /
+            Math.max(statsMap[h.id].total_deaths, 1)
+          ).toFixed(2)
+        : "N/A",
+      statsMap[h.id]?.matches || "N/A",
     ]);
-    const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
+    const a = document.createElement("a");
     a.href = url;
-    a.download = 'deadlockcoach-heroes.csv';
+    a.download = "deadlockcoach-heroes.csv";
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    success('Datos exportados como CSV');
+    success("Datos exportados como CSV");
   }, [heroList, statsMap, heroStats, success]);
 
   const exportJSON = useCallback(() => {
     if (!heroList.length) return;
-    const data = heroList.map(h => ({
+    const data = heroList.map((h) => ({
       id: h.id,
       name: h.name,
-      stats: statsMap[h.id] || null
+      stats: statsMap[h.id] || null,
     }));
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
+    const a = document.createElement("a");
     a.href = url;
-    a.download = 'deadlockcoach-heroes.json';
+    a.download = "deadlockcoach-heroes.json";
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    success('Datos exportados como JSON');
+    success("Datos exportados como JSON");
   }, [heroList, statsMap, success]);
 
   const exportPNG = useCallback(() => {
     if (!heroList.length) return;
     // Create a simple HTML table for export
-    const table = document.createElement('table');
-    table.style.borderCollapse = 'collapse';
-    table.style.width = '100%';
-    table.style.backgroundColor = '#1a1a2e';
-    table.style.color = '#fff';
-    table.style.padding = '20px';
+    const table = document.createElement("table");
+    table.style.borderCollapse = "collapse";
+    table.style.width = "100%";
+    table.style.backgroundColor = "#1a1a2e";
+    table.style.color = "#fff";
+    table.style.padding = "20px";
 
-    const headers = ['Nombre', 'Rol', 'Win Rate', 'Pick Rate', 'KDA', 'Matches'];
+    const headers = ["Nombre", "Rol", "Win Rate", "Pick Rate", "KDA", "Matches"];
     const headerRow = table.insertRow();
-    headers.forEach(h => {
+    headers.forEach((h) => {
       const cell = headerRow.insertCell();
       cell.textContent = h;
-      cell.style.border = '1px solid #333';
-      cell.style.padding = '10px';
-      cell.style.backgroundColor = '#16213e';
-      cell.style.fontWeight = 'bold';
+      cell.style.border = "1px solid #333";
+      cell.style.padding = "10px";
+      cell.style.backgroundColor = "#16213e";
+      cell.style.fontWeight = "bold";
     });
 
-    heroList.forEach(h => {
+    heroList.forEach((h) => {
       const row = table.insertRow();
       const stats = statsMap[h.id];
       const totalMatches = heroStats?.reduce((acc, s) => acc + s.matches, 0) || 1;
       const data = [
         h.name,
-        stats?.role || 'Unknown',
-        stats ? ((stats.wins / stats.matches) * 100).toFixed(2) + '%' : 'N/A',
-        stats ? ((stats.matches / totalMatches) * 100).toFixed(2) + '%' : 'N/A',
-        stats ? ((stats.total_kills + stats.total_assists) / Math.max(stats.total_deaths, 1)).toFixed(2) : 'N/A',
-        stats?.matches?.toLocaleString() || 'N/A'
+        stats?.role || "Unknown",
+        stats ? ((stats.wins / stats.matches) * 100).toFixed(2) + "%" : "N/A",
+        stats ? ((stats.matches / totalMatches) * 100).toFixed(2) + "%" : "N/A",
+        stats
+          ? ((stats.total_kills + stats.total_assists) / Math.max(stats.total_deaths, 1)).toFixed(2)
+          : "N/A",
+        stats?.matches?.toLocaleString() || "N/A",
       ];
-      data.forEach(d => {
+      data.forEach((d) => {
         const cell = row.insertCell();
         cell.textContent = d;
-        cell.style.border = '1px solid #333';
-        cell.style.padding = '8px';
+        cell.style.border = "1px solid #333";
+        cell.style.padding = "8px";
       });
     });
 
     // Convert to image using canvas (simplified approach)
     // Note: This is a basic implementation. For production, consider using html2canvas library
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d');
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
     canvas.width = 800;
     canvas.height = 400 + Math.min(heroList.length, 20) * 30;
-    ctx.fillStyle = '#1a1a2e';
+    ctx.fillStyle = "#1a1a2e";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = '#fff';
-    ctx.font = '16px Arial';
-    ctx.fillText('DeadlockCoach - Heroes Export', 20, 30);
+    ctx.fillStyle = "#fff";
+    ctx.font = "16px Arial";
+    ctx.fillText("DeadlockCoach - Heroes Export", 20, 30);
 
     let y = 60;
-    ctx.font = '14px Arial';
-    ctx.fillStyle = '#aaa';
+    ctx.font = "14px Arial";
+    ctx.fillStyle = "#aaa";
     headers.forEach((h, i) => {
       ctx.fillText(h, 20 + i * 120, y);
     });
     y += 30;
 
-    heroList.slice(0, 20).forEach(h => {
+    heroList.slice(0, 20).forEach((h) => {
       const stats = statsMap[h.id];
       const totalMatches = heroStats?.reduce((acc, s) => acc + s.matches, 0) || 1;
-      ctx.fillStyle = '#fff';
+      ctx.fillStyle = "#fff";
       ctx.fillText(h.name.substring(0, 15), 20, y);
-      ctx.fillStyle = '#aaa';
-      ctx.fillText(stats?.role || 'Unknown', 140, y);
-      ctx.fillText(stats ? ((stats.wins / stats.matches) * 100).toFixed(2) + '%' : 'N/A', 260, y);
-      ctx.fillText(stats ? ((stats.matches / totalMatches) * 100).toFixed(2) + '%' : 'N/A', 380, y);
-      ctx.fillText(stats ? ((stats.total_kills + stats.total_assists) / Math.max(stats.total_deaths, 1)).toFixed(2) : 'N/A', 500, y);
-      ctx.fillText(stats?.matches?.toLocaleString() || 'N/A', 620, y);
+      ctx.fillStyle = "#aaa";
+      ctx.fillText(stats?.role || "Unknown", 140, y);
+      ctx.fillText(stats ? ((stats.wins / stats.matches) * 100).toFixed(2) + "%" : "N/A", 260, y);
+      ctx.fillText(stats ? ((stats.matches / totalMatches) * 100).toFixed(2) + "%" : "N/A", 380, y);
+      ctx.fillText(
+        stats
+          ? ((stats.total_kills + stats.total_assists) / Math.max(stats.total_deaths, 1)).toFixed(2)
+          : "N/A",
+        500,
+        y
+      );
+      ctx.fillText(stats?.matches?.toLocaleString() || "N/A", 620, y);
       y += 25;
     });
 
-    const url = canvas.toDataURL('image/png');
-    const a = document.createElement('a');
+    const url = canvas.toDataURL("image/png");
+    const a = document.createElement("a");
     a.href = url;
-    a.download = 'deadlockcoach-heroes.png';
+    a.download = "deadlockcoach-heroes.png";
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    success('Datos exportados como PNG');
+    success("Datos exportados como PNG");
   }, [heroList, statsMap, heroStats, success]);
 
   const exportPresets = useCallback(() => {
-    const presetsToExport = JSON.parse(localStorage.getItem('heroFilterPresets') || '[]');
-    const blob = new Blob([JSON.stringify(presetsToExport, null, 2)], { type: 'application/json' });
+    const presetsToExport = JSON.parse(localStorage.getItem("heroFilterPresets") || "[]");
+    const blob = new Blob([JSON.stringify(presetsToExport, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
+    const a = document.createElement("a");
     a.href = url;
-    a.download = 'deadlockcoach-presets.json';
+    a.download = "deadlockcoach-presets.json";
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    success('Presets exportados correctamente');
+    success("Presets exportados correctamente");
   }, [success]);
 
   const importPresets = useCallback(() => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = 'application/json';
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "application/json";
     input.onchange = (e) => {
       const file = e.target.files[0];
       if (!file) return;
@@ -431,16 +497,16 @@ export default function Heroes() {
         try {
           const importedPresets = JSON.parse(event.target.result);
           if (!Array.isArray(importedPresets)) {
-            error('Formato de archivo inválido');
+            error("Formato de archivo inválido");
             return;
           }
-          const savedPresets = JSON.parse(localStorage.getItem('heroFilterPresets') || '[]');
-          const merged = [...savedPresets, ...importedPresets.filter(p => p.name && p.id)];
-          localStorage.setItem('heroFilterPresets', JSON.stringify(merged));
+          const savedPresets = JSON.parse(localStorage.getItem("heroFilterPresets") || "[]");
+          const merged = [...savedPresets, ...importedPresets.filter((p) => p.name && p.id)];
+          localStorage.setItem("heroFilterPresets", JSON.stringify(merged));
           setFilterPresets(merged);
           success(`${importedPresets.length} presets importados correctamente`);
-        } catch (err) {
-          error('Error al leer el archivo');
+        } catch {
+          error("Error al leer el archivo");
         }
       };
       reader.readAsText(file);
@@ -448,24 +514,27 @@ export default function Heroes() {
     input.click();
   }, [success, error]);
 
-  const toggleHeroSelection = useCallback((heroId) => {
-    setSelectedHeroesForCompare(prev => {
-      if (prev.includes(heroId)) {
-        return prev.filter(id => id !== heroId);
-      }
-      if (prev.length >= 4) {
-        info('Máximo 4 héroes para comparar');
-        return prev;
-      }
-      return [...prev, heroId];
-    });
-  }, [info]);
+  const toggleHeroSelection = useCallback(
+    (heroId) => {
+      setSelectedHeroesForCompare((prev) => {
+        if (prev.includes(heroId)) {
+          return prev.filter((id) => id !== heroId);
+        }
+        if (prev.length >= 4) {
+          info("Máximo 4 héroes para comparar");
+          return prev;
+        }
+        return [...prev, heroId];
+      });
+    },
+    [info]
+  );
 
   const handleGoToCompare = useCallback(() => {
     if (selectedHeroesForCompare.length >= 2) {
-      navigate(`/compare?heroes=${selectedHeroesForCompare.join(',')}`);
+      navigate(`/compare?heroes=${selectedHeroesForCompare.join(",")}`);
     } else {
-      info('Selecciona al menos 2 héroes para comparar');
+      info("Selecciona al menos 2 héroes para comparar");
     }
   }, [selectedHeroesForCompare, navigate, info]);
 
@@ -475,19 +544,26 @@ export default function Heroes() {
   }, []);
 
   useEffect(() => {
-    const savedPresets = JSON.parse(localStorage.getItem('heroFilterPresets') || '[]');
+    const savedPresets = JSON.parse(localStorage.getItem("heroFilterPresets") || "[]");
     setFilterPresets(savedPresets);
   }, []);
 
-  if (error) return (
-    <div className="page-content animate-in">
-      <ErrorMessage error={error} onRetry={() => { refetchHeroes(); refetchStats(); }} />
-    </div>
-  );
+  if (error)
+    return (
+      <div className="page-content animate-in">
+        <ErrorMessage
+          error={error}
+          onRetry={() => {
+            refetchHeroes();
+            refetchStats();
+          }}
+        />
+      </div>
+    );
 
   return (
     <div className="page-content animate-in">
-      <Breadcrumb items={[{ label: 'Héroes' }]} />
+      <Breadcrumb items={[{ label: "Héroes" }]} />
       <div className="page-header">
         <h1>⚔️ Héroes</h1>
         <p>Explora todos los héroes de Deadlock con estadísticas actualizadas del meta.</p>
@@ -506,7 +582,7 @@ export default function Heroes() {
         </button>
       </div>
       <div className="heroes-controls">
-        <button 
+        <button
           className="btn btn-ghost btn-sm mobile-filters-toggle"
           onClick={() => setMobileFiltersOpen(true)}
           aria-label="Abrir filtros"
@@ -532,17 +608,23 @@ export default function Heroes() {
           </button>
         </div>
         <div className="heroes-export-buttons">
-          {(search || sortBy !== 'winrate' || roleFilter !== 'all' || favFilter || minWinRate || maxWinRate || minPickRate) && (
+          {(search ||
+            sortBy !== "winrate" ||
+            roleFilter !== "all" ||
+            favFilter ||
+            minWinRate ||
+            maxWinRate ||
+            minPickRate) && (
             <button
               className="btn btn-ghost btn-sm"
               onClick={() => {
-                setSearch('');
-                setSortBy('winrate');
-                setRoleFilter('all');
+                setSearch("");
+                setSortBy("winrate");
+                setRoleFilter("all");
                 setFavFilter(false);
-                setMinWinRate('');
-                setMaxWinRate('');
-                setMinPickRate('');
+                setMinWinRate("");
+                setMaxWinRate("");
+                setMinPickRate("");
                 setAdvancedSearchOpen(false);
               }}
               aria-label="Limpiar todos los filtros"
@@ -554,7 +636,9 @@ export default function Heroes() {
           <button
             className="btn btn-ghost btn-sm"
             onClick={() => setAdvancedSearchOpen(!advancedSearchOpen)}
-            aria-label={advancedSearchOpen ? 'Ocultar búsqueda avanzada' : 'Mostrar búsqueda avanzada'}
+            aria-label={
+              advancedSearchOpen ? "Ocultar búsqueda avanzada" : "Mostrar búsqueda avanzada"
+            }
             title="Búsqueda avanzada"
           >
             🔍 Avanzada
@@ -572,7 +656,7 @@ export default function Heroes() {
             onClick={handleExportCSV}
             disabled={!heroes || !heroStats}
             aria-label="Exportar estadísticas de héroes a archivo CSV"
-            title={loading ? 'Cargando datos...' : 'Exportar CSV'}
+            title={loading ? "Cargando datos..." : "Exportar CSV"}
           >
             📥 CSV
           </button>
@@ -581,7 +665,7 @@ export default function Heroes() {
             onClick={handleExportJSON}
             disabled={!heroes || !heroStats}
             aria-label="Exportar estadísticas de héroes a archivo JSON"
-            title={loading ? 'Cargando datos...' : 'Exportar JSON'}
+            title={loading ? "Cargando datos..." : "Exportar JSON"}
           >
             📄 JSON
           </button>
@@ -634,15 +718,15 @@ export default function Heroes() {
             <span className="sort-label">Presets:</span>
             <div className="tabs">
               <button
-                className={`tab ${selectedPreset === null ? 'active' : ''}`}
+                className={`tab ${selectedPreset === null ? "active" : ""}`}
                 onClick={() => setSelectedPreset(null)}
               >
                 Ninguno
               </button>
-              {filterPresets.map(preset => (
+              {filterPresets.map((preset) => (
                 <button
                   key={preset.id}
-                  className={`tab ${selectedPreset === preset.id ? 'active' : ''}`}
+                  className={`tab ${selectedPreset === preset.id ? "active" : ""}`}
                   onClick={() => loadFilterPreset(preset)}
                 >
                   {preset.name}
@@ -681,14 +765,14 @@ export default function Heroes() {
           <span className="sort-label">Rol:</span>
           <div className="tabs">
             {[
-              { value: 'all', label: 'Todos' },
-              { value: 'carries', label: '⚔️ Carry' },
-              { value: 'tanks', label: '🛡️ Tank' },
-              { value: 'supports', label: '💚 Support' }
-            ].map(role => (
+              { value: "all", label: "Todos" },
+              { value: "carries", label: "⚔️ Carry" },
+              { value: "tanks", label: "🛡️ Tank" },
+              { value: "supports", label: "💚 Support" },
+            ].map((role) => (
               <button
                 key={role.value}
-                className={`tab ${roleFilter === role.value ? 'active' : ''}`}
+                className={`tab ${roleFilter === role.value ? "active" : ""}`}
                 onClick={() => setRoleFilter(role.value)}
               >
                 {role.label}
@@ -712,10 +796,16 @@ export default function Heroes() {
         {allTags.length > 0 && (
           <div className="heroes-tags-filter">
             <span className="sort-label">Tags:</span>
-            <select className="input" value={tagFilter} onChange={(e) => setTagFilter(e.target.value)}>
+            <select
+              className="input"
+              value={tagFilter}
+              onChange={(e) => setTagFilter(e.target.value)}
+            >
               <option value="">Todos</option>
-              {allTags.map(tag => (
-                <option key={tag} value={tag}>{tag}</option>
+              {allTags.map((tag) => (
+                <option key={tag} value={tag}>
+                  {tag}
+                </option>
               ))}
             </select>
           </div>
@@ -733,15 +823,15 @@ export default function Heroes() {
 
         <div className="heroes-view-toggle">
           <button
-            className={`btn btn-ghost btn-sm ${viewMode === 'grid' ? 'active' : ''}`}
-            onClick={() => setViewMode('grid')}
+            className={`btn btn-ghost btn-sm ${viewMode === "grid" ? "active" : ""}`}
+            onClick={() => setViewMode("grid")}
             aria-label="Vista de cuadrícula"
           >
             ⊞
           </button>
           <button
-            className={`btn btn-ghost btn-sm ${viewMode === 'compact' ? 'active' : ''}`}
-            onClick={() => setViewMode('compact')}
+            className={`btn btn-ghost btn-sm ${viewMode === "compact" ? "active" : ""}`}
+            onClick={() => setViewMode("compact")}
             aria-label="Vista compacta"
           >
             ☰
@@ -775,8 +865,8 @@ export default function Heroes() {
           <div className="mobile-filters-drawer" onClick={(e) => e.stopPropagation()}>
             <div className="mobile-filters-header">
               <h3>Filtros</h3>
-              <button 
-                className="btn btn-ghost btn-sm" 
+              <button
+                className="btn btn-ghost btn-sm"
                 onClick={() => setMobileFiltersOpen(false)}
                 aria-label="Cerrar filtros"
               >
@@ -788,15 +878,17 @@ export default function Heroes() {
                 <label>Rol</label>
                 <div className="tabs">
                   {[
-                    { value: 'all', label: 'Todos' },
-                    { value: 'carries', label: '⚔️ Carry' },
-                    { value: 'tanks', label: '🛡️ Tank' },
-                    { value: 'supports', label: '💚 Support' }
-                  ].map(role => (
+                    { value: "all", label: "Todos" },
+                    { value: "carries", label: "⚔️ Carry" },
+                    { value: "tanks", label: "🛡️ Tank" },
+                    { value: "supports", label: "💚 Support" },
+                  ].map((role) => (
                     <button
                       key={role.value}
-                      className={`tab ${roleFilter === role.value ? 'active' : ''}`}
-                      onClick={() => { setRoleFilter(role.value); }}
+                      className={`tab ${roleFilter === role.value ? "active" : ""}`}
+                      onClick={() => {
+                        setRoleFilter(role.value);
+                      }}
                     >
                       {role.label}
                     </button>
@@ -815,7 +907,11 @@ export default function Heroes() {
               </div>
               <div className="mobile-filter-section">
                 <label>Ordenar por</label>
-                <select className="input" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+                <select
+                  className="input"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                >
                   <option value="winrate">Win Rate</option>
                   <option value="pickrate">Partidas</option>
                   <option value="kda">KDA</option>
@@ -826,30 +922,36 @@ export default function Heroes() {
                 <label>Vista</label>
                 <div className="heroes-view-toggle">
                   <button
-                    className={`btn btn-ghost btn-sm ${viewMode === 'grid' ? 'active' : ''}`}
-                    onClick={() => setViewMode('grid')}
+                    className={`btn btn-ghost btn-sm ${viewMode === "grid" ? "active" : ""}`}
+                    onClick={() => setViewMode("grid")}
                   >
                     ⊞
                   </button>
                   <button
-                    className={`btn btn-ghost btn-sm ${viewMode === 'compact' ? 'active' : ''}`}
-                    onClick={() => setViewMode('compact')}
+                    className={`btn btn-ghost btn-sm ${viewMode === "compact" ? "active" : ""}`}
+                    onClick={() => setViewMode("compact")}
                   >
                     ☰
                   </button>
                 </div>
               </div>
-              {(search || sortBy !== 'winrate' || roleFilter !== 'all' || favFilter || minWinRate || maxWinRate || minPickRate) && (
-                <button 
+              {(search ||
+                sortBy !== "winrate" ||
+                roleFilter !== "all" ||
+                favFilter ||
+                minWinRate ||
+                maxWinRate ||
+                minPickRate) && (
+                <button
                   className="btn btn-secondary btn-sm mobile-clear-filters"
                   onClick={() => {
-                    setSearch('');
-                    setSortBy('winrate');
-                    setRoleFilter('all');
+                    setSearch("");
+                    setSortBy("winrate");
+                    setRoleFilter("all");
                     setFavFilter(false);
-                    setMinWinRate('');
-                    setMaxWinRate('');
-                    setMinPickRate('');
+                    setMinWinRate("");
+                    setMaxWinRate("");
+                    setMinPickRate("");
                     setAdvancedSearchOpen(false);
                     setMobileFiltersOpen(false);
                   }}
@@ -866,9 +968,9 @@ export default function Heroes() {
 
       {/* Hero Grid */}
       {loading ? (
-        <div className={`grid-heroes ${viewMode === 'compact' ? 'grid-compact' : ''}`}>
+        <div className={`grid-heroes ${viewMode === "compact" ? "grid-compact" : ""}`}>
           {[...Array(PAGE_SIZE)].map((_, i) => (
-            <HeroCardSkeleton key={i} compact={viewMode === 'compact'} />
+            <HeroCardSkeleton key={i} compact={viewMode === "compact"} />
           ))}
         </div>
       ) : heroList.length === 0 ? (
@@ -879,26 +981,29 @@ export default function Heroes() {
             Intenta ajustar los filtros de búsqueda o ver todos los héroes.
           </p>
           <div className="empty-state-actions">
-            <button className="btn btn-primary" onClick={() => {
-              setSearch('');
-              setRoleFilter('all');
-              setFavFilter(false);
-              setMinWinRate('');
-              setMaxWinRate('');
-              setMinPickRate('');
-            }}>
+            <button
+              className="btn btn-primary"
+              onClick={() => {
+                setSearch("");
+                setRoleFilter("all");
+                setFavFilter(false);
+                setMinWinRate("");
+                setMaxWinRate("");
+                setMinPickRate("");
+              }}
+            >
               Ver todos los héroes
             </button>
-            {(search || roleFilter !== 'all' || favFilter) && (
-              <button 
-                className="btn btn-secondary" 
+            {(search || roleFilter !== "all" || favFilter) && (
+              <button
+                className="btn btn-secondary"
                 onClick={() => {
-                  setSearch('');
-                  setRoleFilter('all');
+                  setSearch("");
+                  setRoleFilter("all");
                   setFavFilter(false);
-                  setMinWinRate('');
-                  setMaxWinRate('');
-                  setMinPickRate('');
+                  setMinWinRate("");
+                  setMaxWinRate("");
+                  setMinPickRate("");
                 }}
               >
                 Limpiar filtros
@@ -916,15 +1021,15 @@ export default function Heroes() {
         </div>
       ) : (
         <>
-          <div className={`grid-heroes ${viewMode === 'compact' ? 'grid-compact' : ''}`}>
-            {paginatedHeroes.map(hero => (
+          <div className={`grid-heroes ${viewMode === "compact" ? "grid-compact" : ""}`}>
+            {paginatedHeroes.map((hero) => (
               <HeroCard
                 key={hero.id}
                 hero={hero}
                 stats={statsMap[hero.id]}
                 onClick={() => navigate(`/heroes/${hero.id}`)}
                 showFavorite
-                compact={viewMode === 'compact'}
+                compact={viewMode === "compact"}
                 selected={selectedHeroesForCompare.includes(hero.id)}
                 onCompareToggle={() => {
                   if (compareMode) {
@@ -948,11 +1053,7 @@ export default function Heroes() {
           )}
 
           {totalPages > 1 && (
-            <Pagination
-              currentPage={page}
-              totalPages={totalPages}
-              onPageChange={setPage}
-            />
+            <Pagination currentPage={page} totalPages={totalPages} onPageChange={setPage} />
           )}
         </>
       )}
@@ -963,12 +1064,14 @@ export default function Heroes() {
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3>🏷️ Gestionar Tags</h3>
-              <button className="modal-close" onClick={() => setTagModalOpen(false)}>✕</button>
+              <button className="modal-close" onClick={() => setTagModalOpen(false)}>
+                ✕
+              </button>
             </div>
             <div className="modal-body">
               <div className="tag-add-section">
                 <label>Añadir nuevo tag:</label>
-                <div style={{ display: 'flex', gap: '8px' }}>
+                <div style={{ display: "flex", gap: "8px" }}>
                   <input
                     type="text"
                     className="input"
@@ -986,11 +1089,11 @@ export default function Heroes() {
                 <div className="existing-tags-section">
                   <label>Tags actuales:</label>
                   <div className="tags-list">
-                    {getItemTags(tagModalHeroId).map(tag => (
+                    {getItemTags(tagModalHeroId).map((tag) => (
                       <span key={tag} className="tag-badge">
                         {tag}
-                        <button 
-                          className="tag-remove" 
+                        <button
+                          className="tag-remove"
                           onClick={() => handleRemoveTag(tagModalHeroId, tag)}
                         >
                           ✕
@@ -1004,10 +1107,10 @@ export default function Heroes() {
                 <div className="all-tags-section">
                   <label>Tags disponibles:</label>
                   <div className="tags-list">
-                    {allTags.map(tag => (
-                      <span 
-                        key={tag} 
-                        className={`tag-badge ${getItemTags(tagModalHeroId)?.includes(tag) ? 'active' : ''}`}
+                    {allTags.map((tag) => (
+                      <span
+                        key={tag}
+                        className={`tag-badge ${getItemTags(tagModalHeroId)?.includes(tag) ? "active" : ""}`}
                         onClick={() => {
                           if (tagModalHeroId) {
                             if (getItemTags(tagModalHeroId).includes(tag)) {

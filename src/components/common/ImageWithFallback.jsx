@@ -1,15 +1,21 @@
-import { useState, useRef, useEffect } from 'react';
-import './ImageWithFallback.css';
+import { useState, useRef, useEffect } from "react";
+import "./ImageWithFallback.css";
 
-export default function ImageWithFallback({ src, alt, fallbackIcon = '📷', className, loading = 'lazy', ...props }) {
+export default function ImageWithFallback({
+  src,
+  alt,
+  fallbackIcon = "📷",
+  className,
+  loading = "lazy",
+  ...props
+}) {
   const [hasError, setHasError] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
-  const [isInView, setIsInView] = useState(loading === 'eager');
+  const [isInView, setIsInView] = useState(loading === "eager");
   const imgRef = useRef(null);
 
   useEffect(() => {
-    if (loading === 'eager') {
-      setIsInView(true);
+    if (loading === "eager") {
       return;
     }
 
@@ -20,7 +26,7 @@ export default function ImageWithFallback({ src, alt, fallbackIcon = '📷', cla
           observer.disconnect();
         }
       },
-      { rootMargin: '50px' }
+      { rootMargin: "50px" }
     );
 
     if (imgRef.current) {
@@ -41,28 +47,28 @@ export default function ImageWithFallback({ src, alt, fallbackIcon = '📷', cla
 
   if (hasError || !src) {
     return (
-      <div className={`image-fallback ${className || ''}`} {...props}>
+      <div className={`image-fallback ${className || ""}`} {...props}>
         <span className="fallback-icon">{fallbackIcon}</span>
       </div>
     );
   }
 
   return (
-    <div ref={imgRef} className={`image-wrapper ${className || ''}`} {...props}>
+    <div ref={imgRef} className={`image-wrapper ${className || ""}`} {...props}>
       {!isLoaded && (
-        <div className={`image-placeholder ${className || ''}`}>
+        <div className={`image-placeholder ${className || ""}`}>
           <span className="placeholder-icon">{fallbackIcon}</span>
         </div>
       )}
       {isInView && (
-        <img 
-          src={src} 
-          alt={alt} 
-          className={`${className || ''} ${isLoaded ? 'image-loaded' : 'image-loading'}`}
+        <img
+          src={src}
+          alt={alt}
+          className={`${className || ""} ${isLoaded ? "image-loaded" : "image-loading"}`}
           onError={handleError}
           onLoad={handleLoad}
           loading={loading}
-          style={{ display: isLoaded ? 'block' : 'none' }}
+          style={{ display: isLoaded ? "block" : "none" }}
         />
       )}
     </div>

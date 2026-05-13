@@ -1,15 +1,15 @@
-import { Link, useLocation } from 'react-router-dom';
-import './Breadcrumb.css';
+import { Link, useLocation } from "react-router-dom";
+import "./Breadcrumb.css";
 
 const breadcrumbMap = {
-  '/': { label: 'Dashboard', icon: '🏠' },
-  '/heroes': { label: 'Héroes', icon: '⚔️' },
-  '/items': { label: 'Ítems', icon: '🛒' },
-  '/builds': { label: 'Builds', icon: '📋' },
-  '/counter-pick': { label: 'Counter-Pick', icon: '🎯' },
-  '/compare': { label: 'Comparador', icon: '⚖️' },
-  '/leaderboard': { label: 'Leaderboard', icon: '🏆' },
-  '/profile': { label: 'Perfil', icon: '👤' },
+  "/": { label: "Dashboard", icon: "🏠" },
+  "/heroes": { label: "Héroes", icon: "⚔️" },
+  "/items": { label: "Ítems", icon: "🛒" },
+  "/builds": { label: "Builds", icon: "📋" },
+  "/counter-pick": { label: "Counter-Pick", icon: "🎯" },
+  "/compare": { label: "Comparador", icon: "⚖️" },
+  "/leaderboard": { label: "Leaderboard", icon: "🏆" },
+  "/profile": { label: "Perfil", icon: "👤" },
 };
 
 export default function Breadcrumb({ items }) {
@@ -42,16 +42,16 @@ export default function Breadcrumb({ items }) {
   }
 
   // Auto-generate breadcrumbs from current route
-  const pathnames = location.pathname.split('/').filter(x => x);
+  const pathnames = location.pathname.split("/").filter((x) => x);
   if (pathnames.length === 0) return null;
 
-  const breadcrumbs = [{ label: 'Inicio', to: '/', icon: '🏠' }];
-  let currentPath = '';
+  const breadcrumbs = [{ label: "Inicio", to: "/", icon: "🏠" }];
+  let currentPath = "";
 
-  pathnames.forEach((segment, index) => {
+  pathnames.forEach((segment) => {
     currentPath += `/${segment}`;
     const routeInfo = breadcrumbMap[currentPath];
-    
+
     if (routeInfo) {
       breadcrumbs.push({ ...routeInfo, to: currentPath });
     } else {
@@ -61,7 +61,7 @@ export default function Breadcrumb({ items }) {
       breadcrumbs.push({
         label: segment,
         to: currentPath,
-        icon: parentInfo?.icon || '📄',
+        icon: parentInfo?.icon || "📄",
       });
     }
   });

@@ -1,37 +1,78 @@
-import { useState, useRef } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
-import { HomeIcon, SwordIcon, ShoppingIcon, ClipboardIcon, TargetIcon, TrophyIcon, UserIcon, LightningIcon, ActivityIcon, RadioIcon } from '../common/Icon';
-import { useData } from '../../context/DataContext';
-import { useTheme } from '../../hooks/useTheme';
-import { useColorblind } from '../../hooks/useColorblind';
-import { useRecentHeroes } from '../../hooks/useRecentHeroes';
-import { useRecentItems } from '../../hooks/useRecentItems';
-import { useSearchHistory } from '../../hooks/useSearchHistory';
-import { useFavorites } from '../../hooks/useFavorites';
-import useFocusTrap from '../../hooks/useFocusTrap';
-import { useTourContext } from '../common/TourContext';
-import KeyboardShortcuts from '../common/KeyboardShortcuts';
-import SearchModal from './SearchModal';
-import SettingsDropdown from './SettingsDropdown';
-import CategoryModal from './CategoryModal';
-import RecentSection from './RecentSection';
-import useSidebarPreferences from '../../hooks/useSidebarPreferences';
-import useSidebarSearch from '../../hooks/useSidebarSearch';
-import useSidebarRecentFilters from '../../hooks/useSidebarRecentFilters';
-import useKeyboardShortcuts from '../../hooks/useKeyboardShortcuts';
-import './Sidebar.css';
+import { useState } from "react";
+import { NavLink, useNavigate } from "react-router-dom";
+import {
+  HomeIcon,
+  SwordIcon,
+  ShoppingIcon,
+  ClipboardIcon,
+  TargetIcon,
+  TrophyIcon,
+  UserIcon,
+  LightningIcon,
+  ActivityIcon,
+  RadioIcon,
+} from "../common/Icon";
+import { useData } from "../../context/DataContext";
+import { useTheme } from "../../hooks/useTheme";
+import { useColorblind } from "../../hooks/useColorblind";
+import { useRecentHeroes } from "../../hooks/useRecentHeroes";
+import { useRecentItems } from "../../hooks/useRecentItems";
+import { useSearchHistory } from "../../hooks/useSearchHistory";
+import { useFavorites } from "../../hooks/useFavorites";
+import useFocusTrap from "../../hooks/useFocusTrap";
+import { useTourContext } from "../common/TourContext";
+import KeyboardShortcuts from "../common/KeyboardShortcuts";
+import SearchModal from "./SearchModal";
+import SettingsDropdown from "./SettingsDropdown";
+import CategoryModal from "./CategoryModal";
+import RecentSection from "./RecentSection";
+import useSidebarPreferences from "../../hooks/useSidebarPreferences";
+import useSidebarSearch from "../../hooks/useSidebarSearch";
+import useSidebarRecentFilters from "../../hooks/useSidebarRecentFilters";
+import useKeyboardShortcuts from "../../hooks/useKeyboardShortcuts";
+import "./Sidebar.css";
 
 const navItems = [
-  { path: '/', icon: <HomeIcon />, label: 'Dashboard', keywords: 'inicio home principal' },
-  { path: '/live-game', icon: <ActivityIcon />, label: 'Juego en Directo', keywords: 'live directo partida activa en vivo' },
-  { path: '/active-matches', icon: <RadioIcon />, label: 'Partidas Activas', keywords: 'partidas en vivo espectador active matches' },
-  { path: '/heroes', icon: <SwordIcon />, label: 'Héroes', keywords: 'heroes personajes campeones' },
-  { path: '/items', icon: <ShoppingIcon />, label: 'Ítems', keywords: 'items objetos equipo' },
-  { path: '/builds', icon: <ClipboardIcon />, label: 'Builds', keywords: 'builds configuraciones' },
-  { path: '/counter-pick', icon: <TargetIcon />, label: 'Counter-Pick', keywords: 'counter counterpick counters' },
-  { path: '/compare', icon: <TrophyIcon />, label: 'Comparador', keywords: 'comparar vs versus comparacion' },
-  { path: '/leaderboard', icon: <TrophyIcon />, label: 'Leaderboard', keywords: 'ranking clasificacion top' },
-  { path: '/profile', icon: <UserIcon />, label: 'Perfil', keywords: 'perfil jugador stats' },
+  { path: "/", icon: <HomeIcon />, label: "Dashboard", keywords: "inicio home principal" },
+  {
+    path: "/live-game",
+    icon: <ActivityIcon />,
+    label: "Juego en Directo",
+    keywords: "live directo partida activa en vivo",
+  },
+  {
+    path: "/active-matches",
+    icon: <RadioIcon />,
+    label: "Partidas Activas",
+    keywords: "partidas en vivo espectador active matches",
+  },
+  {
+    path: "/heroes",
+    icon: <SwordIcon />,
+    label: "Héroes",
+    keywords: "heroes personajes campeones",
+  },
+  { path: "/items", icon: <ShoppingIcon />, label: "Ítems", keywords: "items objetos equipo" },
+  { path: "/builds", icon: <ClipboardIcon />, label: "Builds", keywords: "builds configuraciones" },
+  {
+    path: "/counter-pick",
+    icon: <TargetIcon />,
+    label: "Counter-Pick",
+    keywords: "counter counterpick counters",
+  },
+  {
+    path: "/compare",
+    icon: <TrophyIcon />,
+    label: "Comparador",
+    keywords: "comparar vs versus comparacion",
+  },
+  {
+    path: "/leaderboard",
+    icon: <TrophyIcon />,
+    label: "Leaderboard",
+    keywords: "ranking clasificacion top",
+  },
+  { path: "/profile", icon: <UserIcon />, label: "Perfil", keywords: "perfil jugador stats" },
 ];
 
 export default function Sidebar() {
@@ -41,12 +82,17 @@ export default function Sidebar() {
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const [categoryModalType, setCategoryModalType] = useState(null);
   const [categoryModalId, setCategoryModalId] = useState(null);
-  const [newCategoryName, setNewCategoryName] = useState('');
+  const [newCategoryName, setNewCategoryName] = useState("");
   const navigate = useNavigate();
   const { heroes, items, heroStats } = useData();
   const { recentHeroes, removeRecentHero } = useRecentHeroes();
   const { recentItems, removeRecentItem } = useRecentItems();
-  const { history: searchHistory, addToHistory, clearHistory, removeFromHistory } = useSearchHistory();
+  const {
+    history: searchHistory,
+    addToHistory,
+    clearHistory,
+    removeFromHistory,
+  } = useSearchHistory();
   const { theme, toggleTheme } = useTheme();
   const { colorblindMode, setColorblind } = useColorblind();
   const { setCategory, getCategory, getAllCategories } = useFavorites();
@@ -96,15 +142,13 @@ export default function Sidebar() {
   const searchModalRef = useFocusTrap(searchOpen);
   const settingsRef = useFocusTrap(settingsOpen);
   const shortcutsRef = useFocusTrap(shortcutsOpen);
-  const gKeyPressedRef = useRef(false);
-  const gKeyTimeoutRef = useRef(null);
 
   const closeMobile = () => setMobileOpen(false);
 
   const handleOpenCategoryModal = (type, id) => {
     setCategoryModalType(type);
     setCategoryModalId(id);
-    setNewCategoryName(getCategory(type, id) || '');
+    setNewCategoryName(getCategory(type, id) || "");
     setCategoryModalOpen(true);
   };
 
@@ -112,13 +156,13 @@ export default function Sidebar() {
     if (categoryModalType && categoryModalId) {
       setCategory(categoryModalType, categoryModalId, newCategoryName);
       setCategoryModalOpen(false);
-      setNewCategoryName('');
+      setNewCategoryName("");
     }
   };
 
   const handleHeroSelect = (heroId) => {
     const hero = heroList.find((h) => h.id === heroId);
-    if (hero) addToHistory(searchQuery, { type: 'hero', id: heroId, name: hero.name });
+    if (hero) addToHistory(searchQuery, { type: "hero", id: heroId, name: hero.name });
     navigate(`/heroes/${heroId}`);
     resetSearch();
     closeMobile();
@@ -126,15 +170,15 @@ export default function Sidebar() {
 
   const handleItemSelect = (itemId) => {
     const item = itemList.find((i) => i.id === itemId);
-    if (item) addToHistory(searchQuery, { type: 'item', id: itemId, name: item.name });
-    navigate(`/items?search=${encodeURIComponent(item?.name || '')}`);
+    if (item) addToHistory(searchQuery, { type: "item", id: itemId, name: item.name });
+    navigate(`/items?search=${encodeURIComponent(item?.name || "")}`);
     resetSearch();
     closeMobile();
   };
 
   const handlePageSelect = (path) => {
     const page = navItems.find((n) => n.path === path);
-    if (page) addToHistory(searchQuery, { type: 'page', path, label: page.label });
+    if (page) addToHistory(searchQuery, { type: "page", path, label: page.label });
     navigate(path);
     resetSearch();
     closeMobile();
@@ -145,10 +189,10 @@ export default function Sidebar() {
   const handleShortcutsClose = () => setShortcutsOpen(false);
 
   const handleSearchResultSelect = (index, result) => {
-    if (typeof result === 'object' && result) {
-      if (result.type === 'hero') handleHeroSelect(result.hero.id);
-      else if (result.type === 'item') handleItemSelect(result.item.id);
-      else if (result.type === 'page') handlePageSelect(result.item.path);
+    if (typeof result === "object" && result) {
+      if (result.type === "hero") handleHeroSelect(result.hero.id);
+      else if (result.type === "item") handleItemSelect(result.item.id);
+      else if (result.type === "page") handlePageSelect(result.item.path);
       return;
     }
     setSelectedIndex(index);
@@ -157,7 +201,7 @@ export default function Sidebar() {
   useKeyboardShortcuts({
     onOpenSearch: () => setSearchOpen(true),
     onCloseSearch: () => setSearchOpen(false),
-    onToggleShortcuts: () => setShortcutsOpen(prev => !prev),
+    onToggleShortcuts: () => setShortcutsOpen((prev) => !prev),
     onEscape: () => {
       if (settingsOpen) setSettingsOpen(false);
       if (shortcutsOpen) setShortcutsOpen(false);
@@ -174,14 +218,30 @@ export default function Sidebar() {
 
   return (
     <>
-      <button className="sidebar-hamburger" onClick={() => setMobileOpen(true)} aria-label="Abrir menú de navegación" aria-expanded={mobileOpen}>
+      <button
+        className="sidebar-hamburger"
+        onClick={() => setMobileOpen(true)}
+        aria-label="Abrir menú de navegación"
+        aria-expanded={mobileOpen}
+      >
         <span className="hamburger-line" />
         <span className="hamburger-line" />
         <span className="hamburger-line" />
       </button>
-      {mobileOpen && <button className="sidebar-overlay" onClick={closeMobile} aria-label="Cerrar menú" type="button" />}
+      {mobileOpen && (
+        <button
+          className="sidebar-overlay"
+          onClick={closeMobile}
+          aria-label="Cerrar menú"
+          type="button"
+        />
+      )}
 
-      <button className="sidebar-search-trigger" onClick={() => setSearchOpen(true)} aria-label="Búsqueda rápida">
+      <button
+        className="sidebar-search-trigger"
+        onClick={() => setSearchOpen(true)}
+        aria-label="Búsqueda rápida"
+      >
         <span>🔍</span>
         <span>Búsqueda rápida</span>
         <span className="search-shortcut">/</span>
@@ -199,6 +259,7 @@ export default function Sidebar() {
           recentHeroes={recentHeroes}
           selectedIndex={selectedIndex}
           hoveredResult={hoveredResult}
+          setHoveredResult={setHoveredResult}
           statsMap={statsMap}
           onHeroSelect={handleHeroSelect}
           onItemSelect={handleItemSelect}
@@ -210,9 +271,14 @@ export default function Sidebar() {
         />
       )}
 
-      <aside className={`sidebar${mobileOpen ? ' sidebar-open' : ''}`} aria-label="Navegación principal">
+      <aside
+        className={`sidebar${mobileOpen ? " sidebar-open" : ""}`}
+        aria-label="Navegación principal"
+      >
         <div className="sidebar-brand">
-          <div className="brand-icon"><LightningIcon /></div>
+          <div className="brand-icon">
+            <LightningIcon />
+          </div>
           <div className="brand-text">
             <span className="brand-name">Deadlock</span>
             <span className="brand-sub">Coach</span>
@@ -225,7 +291,7 @@ export default function Sidebar() {
           filteredItems={filteredRecentHeroes}
           type="heroes"
           categoryFilter={heroCategoryFilter}
-          categories={getAllCategories('heroes')}
+          categories={getAllCategories("heroes")}
           onCategoryFilterChange={setHeroCategoryFilter}
           onRemoveItem={removeRecentHero}
           onOpenCategoryModal={handleOpenCategoryModal}
@@ -239,7 +305,7 @@ export default function Sidebar() {
           filteredItems={filteredRecentItems}
           type="items"
           categoryFilter={itemCategoryFilter}
-          categories={getAllCategories('items')}
+          categories={getAllCategories("items")}
           onCategoryFilterChange={setItemCategoryFilter}
           onRemoveItem={removeRecentItem}
           onOpenCategoryModal={handleOpenCategoryModal}
@@ -249,8 +315,16 @@ export default function Sidebar() {
 
         <nav className="sidebar-nav">
           {navItems.map((item) => (
-            <NavLink key={item.path} to={item.path} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} end={item.path === '/'} onClick={closeMobile}>
-              <span className="nav-icon" aria-hidden="true">{item.icon}</span>
+            <NavLink
+              key={item.path}
+              to={item.path}
+              className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
+              end={item.path === "/"}
+              onClick={closeMobile}
+            >
+              <span className="nav-icon" aria-hidden="true">
+                {item.icon}
+              </span>
               <span className="nav-label">{item.label}</span>
             </NavLink>
           ))}
@@ -261,10 +335,29 @@ export default function Sidebar() {
             <span className="footer-dot" />
             <span>Deadlock API</span>
           </div>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <button className="theme-toggle-btn" onClick={() => setShortcutsOpen(true)} aria-label="Ver atajos de teclado" title="Atajos de teclado">⌨️</button>
-            <button className="theme-toggle-btn" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}>{theme === 'dark' ? '☀️' : '🌙'}</button>
-            <button className="theme-toggle-btn" onClick={() => setSettingsOpen(!settingsOpen)} aria-label="Configuración de accesibilidad">⚙️</button>
+          <div style={{ display: "flex", gap: "8px" }}>
+            <button
+              className="theme-toggle-btn"
+              onClick={() => setShortcutsOpen(true)}
+              aria-label="Ver atajos de teclado"
+              title="Atajos de teclado"
+            >
+              ⌨️
+            </button>
+            <button
+              className="theme-toggle-btn"
+              onClick={toggleTheme}
+              aria-label={theme === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
+            >
+              {theme === "dark" ? "☀️" : "🌙"}
+            </button>
+            <button
+              className="theme-toggle-btn"
+              onClick={() => setSettingsOpen(!settingsOpen)}
+              aria-label="Configuración de accesibilidad"
+            >
+              ⚙️
+            </button>
           </div>
         </div>
 
@@ -275,16 +368,23 @@ export default function Sidebar() {
             fontSize={fontSize}
             onFontSizeChange={setFontSize}
             highContrast={highContrast}
-            onContrastToggle={() => setHighContrast(prev => !prev)}
+            onContrastToggle={() => setHighContrast((prev) => !prev)}
             tourEnabled={tourEnabled}
             onTourToggle={toggleTourEnabled}
-            onStartTour={() => { startTour(); setSettingsOpen(false); }}
+            onStartTour={() => {
+              startTour();
+              setSettingsOpen(false);
+            }}
             onClose={handleSettingsClose}
             settingsRef={settingsRef}
           />
         )}
 
-        <KeyboardShortcuts isOpen={shortcutsOpen} onClose={handleShortcutsClose} modalRef={shortcutsRef} />
+        <KeyboardShortcuts
+          isOpen={shortcutsOpen}
+          onClose={handleShortcutsClose}
+          modalRef={shortcutsRef}
+        />
 
         <CategoryModal
           isOpen={categoryModalOpen}
@@ -292,7 +392,9 @@ export default function Sidebar() {
           itemId={categoryModalId}
           categoryName={newCategoryName}
           setCategoryName={setNewCategoryName}
-          existingCategories={categoryModalType === 'heroes' ? getAllCategories('heroes') : getAllCategories('items')}
+          existingCategories={
+            categoryModalType === "heroes" ? getAllCategories("heroes") : getAllCategories("items")
+          }
           onSave={handleSaveCategory}
           onClose={() => setCategoryModalOpen(false)}
         />

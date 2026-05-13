@@ -4,11 +4,11 @@
  */
 
 const SOUNDS = {
-  matchStart: 'match-start',
-  phaseChange: 'phase-change',
-  gameEnd: 'game-end',
-  alert: 'alert',
-  success: 'success',
+  matchStart: "match-start",
+  phaseChange: "phase-change",
+  gameEnd: "game-end",
+  alert: "alert",
+  success: "success",
 };
 
 // Simple beep sounds using Web Audio API
@@ -23,27 +23,27 @@ class AudioAlertSystem {
 
   loadPreference() {
     try {
-      const stored = localStorage.getItem('deadlockcoach_sound_enabled');
-      return stored !== null ? stored === 'true' : true;
-    } catch (e) {
+      const stored = localStorage.getItem("deadlockcoach_sound_enabled");
+      return stored !== null ? stored === "true" : true;
+    } catch {
       return true;
     }
   }
 
   savePreference(enabled) {
     try {
-      localStorage.setItem('deadlockcoach_sound_enabled', enabled.toString());
+      localStorage.setItem("deadlockcoach_sound_enabled", enabled.toString());
     } catch (e) {
-      console.warn('Failed to save sound preference:', e);
+      console.warn("Failed to save sound preference:", e);
     }
   }
 
   init() {
     if (!AUDIO_CONTEXT) {
-      console.warn('Web Audio API not supported');
+      console.warn("Web Audio API not supported");
       return false;
     }
-    
+
     if (!this.context) {
       this.context = new AUDIO_CONTEXT();
     }
@@ -66,7 +66,7 @@ class AudioAlertSystem {
   }
 
   // Generate a pleasant beep
-  playBeep(frequency = 440, duration = 200, type = 'sine') {
+  playBeep(frequency = 440, duration = 200, type = "sine") {
     if (!this.enabled) return;
     if (!this.init()) return;
 
@@ -89,7 +89,7 @@ class AudioAlertSystem {
       oscillator.start(now);
       oscillator.stop(now + duration / 1000 + 0.05);
     } catch (e) {
-      console.warn('Failed to play beep:', e);
+      console.warn("Failed to play beep:", e);
     }
   }
 
@@ -101,7 +101,7 @@ class AudioAlertSystem {
     const now = this.context.currentTime;
     notes.forEach((freq, index) => {
       if (freq === 0) return; // Rest
-      
+
       const oscillator = this.context.createOscillator();
       const gainNode = this.context.createGain();
 
@@ -109,7 +109,7 @@ class AudioAlertSystem {
       gainNode.connect(this.context.destination);
 
       oscillator.frequency.value = freq;
-      oscillator.type = 'sine';
+      oscillator.type = "sine";
 
       const noteTime = now + (index * duration) / 1000;
       const noteDuration = duration / 1000;
@@ -141,7 +141,7 @@ class AudioAlertSystem {
 
   playAlert() {
     // Warning beep
-    this.playBeep(880, 300, 'square');
+    this.playBeep(880, 300, "square");
   }
 
   playSuccess() {
@@ -173,14 +173,14 @@ export function useGameAudioAlerts(gameState, previousGameState, gamePhase, prev
 
   // Play sounds on state changes
   if (previousGameState !== gameState) {
-    if (gameState === 'in_game') {
+    if (gameState === "in_game") {
       audio.playMatchStart();
-    } else if (gameState === 'game_ended') {
+    } else if (gameState === "game_ended") {
       audio.playGameEnd();
     }
   }
 
-  if (previousPhase !== gamePhase && gameState === 'in_game') {
+  if (previousPhase !== gamePhase && gameState === "in_game") {
     audio.playPhaseChange();
   }
 }

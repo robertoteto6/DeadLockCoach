@@ -1,23 +1,29 @@
-import { predictWinChance } from '../../utils/predictWinChance';
-import { TrendingUpIcon, TrendingDownIcon, MinusIcon, TargetIcon } from '../common/Icon';
-import './WinPrediction.css';
+import { predictWinChance } from "../../utils/predictWinChance";
+import { TrendingUpIcon, TrendingDownIcon, MinusIcon, TargetIcon } from "../common/Icon";
+import "./WinPrediction.css";
 
-export default function WinPrediction({ matchData, heroMap, counterStats, playerTeam }) {
+export default function WinPrediction({ matchData, heroMap, counterStats }) {
   const prediction = predictWinChance(matchData, heroMap, counterStats);
 
   const getConfidenceColor = (confidence) => {
     switch (confidence) {
-      case 'high': return '#22c55e';
-      case 'medium': return '#fbbf24';
-      default: return '#64748b';
+      case "high":
+        return "#22c55e";
+      case "medium":
+        return "#fbbf24";
+      default:
+        return "#64748b";
     }
   };
 
   const getConfidenceText = (confidence) => {
     switch (confidence) {
-      case 'high': return 'Alta confianza';
-      case 'medium': return 'Confianza media';
-      default: return 'Baja confianza';
+      case "high":
+        return "Alta confianza";
+      case "medium":
+        return "Confianza media";
+      default:
+        return "Baja confianza";
     }
   };
 
@@ -28,9 +34,9 @@ export default function WinPrediction({ matchData, heroMap, counterStats, player
   };
 
   const getTrendColor = () => {
-    if (prediction.winChance > 55) return 'favorable';
-    if (prediction.winChance < 45) return 'unfavorable';
-    return 'neutral';
+    if (prediction.winChance > 55) return "favorable";
+    if (prediction.winChance < 45) return "unfavorable";
+    return "neutral";
   };
 
   return (
@@ -38,18 +44,19 @@ export default function WinPrediction({ matchData, heroMap, counterStats, player
       <div className="prediction-header">
         <TargetIcon size={20} />
         <h3>Predicción de Victoria</h3>
-        <span 
+        <span
           className="confidence-badge"
-          style={{ backgroundColor: getConfidenceColor(prediction.confidence) + '20', color: getConfidenceColor(prediction.confidence) }}
+          style={{
+            backgroundColor: getConfidenceColor(prediction.confidence) + "20",
+            color: getConfidenceColor(prediction.confidence),
+          }}
         >
           {getConfidenceText(prediction.confidence)}
         </span>
       </div>
 
       <div className="prediction-main">
-        <div className={`trend-icon ${getTrendColor()}`}>
-          {getTrendIcon()}
-        </div>
+        <div className={`trend-icon ${getTrendColor()}`}>{getTrendIcon()}</div>
         <div className="win-chance">
           <span className="percentage">{prediction.winChance}%</span>
           <span className="label">Probabilidad de victoria</span>
@@ -59,11 +66,11 @@ export default function WinPrediction({ matchData, heroMap, counterStats, player
       {/* Progress Bar */}
       <div className="prediction-bar">
         <div className="bar-container">
-          <div 
+          <div
             className="bar-fill"
-            style={{ 
+            style={{
               width: `${prediction.winChance}%`,
-              backgroundColor: getConfidenceColor(prediction.confidence)
+              backgroundColor: getConfidenceColor(prediction.confidence),
             }}
           />
         </div>

@@ -1,14 +1,17 @@
-import { useState, useEffect } from 'react';
-import './Confetti.css';
+import { useState, useEffect } from "react";
+import "./Confetti.css";
 
 export default function Confetti({ trigger }) {
   const [showConfetti, setShowConfetti] = useState(false);
 
   useEffect(() => {
     if (trigger) {
-      setShowConfetti(true);
-      const timer = setTimeout(() => setShowConfetti(false), 3000);
-      return () => clearTimeout(timer);
+      const showTimer = setTimeout(() => setShowConfetti(true), 0);
+      const hideTimer = setTimeout(() => setShowConfetti(false), 3000);
+      return () => {
+        clearTimeout(showTimer);
+        clearTimeout(hideTimer);
+      };
     }
   }, [trigger]);
 
