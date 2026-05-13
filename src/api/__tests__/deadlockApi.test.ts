@@ -1,0 +1,54 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import * as deadlockApi from "../deadlockApi";
+
+const okJson = (data: unknown) =>
+  new Response(JSON.stringify(data), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
+
+describe("deadlockApi compatibility exports", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it("keeps the public API surface used by the app", () => {
+    expect(deadlockApi.getHeroes).toEqual(expect.any(Function));
+    expect(deadlockApi.getItems).toEqual(expect.any(Function));
+    expect(deadlockApi.getHeroStats).toEqual(expect.any(Function));
+    expect(deadlockApi.getPlayerMatchHistory).toEqual(expect.any(Function));
+    expect(deadlockApi.getCacheKey).toEqual(expect.any(Function));
+    expect(deadlockApi.clearAllCache).toEqual(expect.any(Function));
+    expect(deadlockApi.getApiVersion).toEqual(expect.any(Function));
+  });
+
+  it("builds asset URLs with default language", async () => {
+    const fetchMock = vi.fn(async () => okJson([]));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await deadlockApi.getHeroes({ skipCache: true });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://assets.deadlock-api.com/v2/heroes?language=english",
+      expect.objectContaining({
+        headers: expect.objectContaining({ Accept: "application/json" }),
+      })
+    );
+  });
+
+  it("merges option params and encodes path params", async () => {
+    const fetchMock = vi.fn(async () => okJson([]));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await deadlockApi.getPlayerMatchHistory("steam/id", {
+      skipCache: true,
+      params: { limit: 3, empty: undefined },
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://api.deadlock-api.com/v1/players/steam%2Fid/match-history?limit=3",
+      expect.any(Object)
+    );
+  });
+});

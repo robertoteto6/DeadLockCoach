@@ -1,0 +1,242 @@
+import { API_DEFAULTS } from "./config";
+
+export type CacheMeta = {
+  cacheKey: string;
+  endpointKey?: string;
+  fetchedAt: number;
+  ttlMs: number;
+  tags: string[];
+  fromCache: boolean;
+  stale: boolean;
+};
+
+export type CachedPayload<T> = {
+  data: T;
+  timestamp: number;
+  ttlMs: number;
+  endpointKey?: string;
+  tags?: string[];
+};
+
+type RegistryEntry = {
+  url: string;
+  timestamp: number;
+  endpointKey?: string;
+  tags: string[];
+};
+
+export const CACHE_KEY_PREFIX = "deadlockcoach_cache_";
+const URL_REGISTRY_KEY = "deadlockcoach_cache_registry";
+
+let cacheNamespace = "unknown";
+
+function getStorage(): Storage | null {
+  if (typeof window !== "undefined" && window.localStorage) return window.localStorage;
+  if (typeof globalThis.localStorage !== "undefined") return globalThis.localStorage;
+  return null;
+}
+
+export function setCacheNamespace(namespace: string) {
+  cacheNamespace = namespace || "unknown";
+}
+
+export function simpleHash(str: string) {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) {
+    h = Math.imul(31, h) + str.charCodeAt(i);
+    h |= 0;
+  }
+  return (h >>> 0).toString(16);
+}
+
+export function getCacheKey(url: string) {
+  return `${CACHE_KEY_PREFIX}${cacheNamespace}_${simpleHash(url)}`;
+}
+
+function readRegistry(): Record<string, RegistryEntry> {
+  const storage = getStorage();
+  if (!storage) return {};
+
+  try {
+    return JSON.parse(storage.getItem(URL_REGISTRY_KEY) || "{}") as Record<string, RegistryEntry>;
+  } catch {
+    return {};
+  }
+}
+
+function writeRegistry(registry: Record<string, RegistryEntry>) {
+  const storage = getStorage();
+  if (!storage) return;
+
+  try {
+    storage.setItem(URL_REGISTRY_KEY, JSON.stringify(registry));
+  } catch {
+    /* ignore registry write failures */
+  }
+}
+
+function removeRegistryEntry(cacheKey: string) {
+  const registry = readRegistry();
+  delete registry[cacheKey];
+  writeRegistry(registry);
+}
+
+export function readCache<T>(
+  cacheKey: string,
+  { allowStale = false }: { allowStale?: boolean } = {}
+): { data: T; meta: CacheMeta } | null {
+  const storage = getStorage();
+  if (!storage) return null;
+
+  try {
+    const cached = storage.getItem(cacheKey);
+    if (!cached) return null;
+
+    const entry = JSON.parse(cached) as CachedPayload<T>;
+    const ttlMs = entry.ttlMs ?? API_DEFAULTS.cacheTtlMs;
+    const age = Date.now() - entry.timestamp;
+    const stale = age >= ttlMs;
+
+    if (stale && !allowStale) return null;
+
+    return {
+      data: entry.data,
+      meta: {
+        cacheKey,
+        endpointKey: entry.endpointKey,
+        fetchedAt: entry.timestamp,
+        ttlMs,
+        tags: entry.tags ?? [],
+        fromCache: true,
+        stale,
+      },
+    };
+  } catch {
+    storage.removeItem(cacheKey);
+    removeRegistryEntry(cacheKey);
+    return null;
+  }
+}
+
+export function getCachedData<T = unknown>(cacheKey: string): T | null {
+  return readCache<T>(cacheKey)?.data ?? null;
+}
+
+export function getCacheTimestamp(url: string) {
+  const entry = readCache<unknown>(getCacheKey(url), { allowStale: true });
+  return entry?.meta.fetchedAt ?? null;
+}
+
+export function writeCache<T>(
+  cacheKey: string,
+  data: T,
+  {
+    url,
+    endpointKey,
+    tags = [],
+    ttlMs = API_DEFAULTS.cacheTtlMs,
+  }: { url: string; endpointKey?: string; tags?: string[]; ttlMs?: number }
+) {
+  const storage = getStorage();
+  if (!storage) return;
+
+  const entry: CachedPayload<T> = {
+    data,
+    timestamp: Date.now(),
+    ttlMs,
+    endpointKey,
+    tags,
+  };
+
+  try {
+    storage.setItem(cacheKey, JSON.stringify(entry));
+  } catch {
+    clearExpiredCache();
+    storage.setItem(cacheKey, JSON.stringify(entry));
+  }
+
+  const registry = readRegistry();
+  registry[cacheKey] = { url, timestamp: entry.timestamp, endpointKey, tags };
+  writeRegistry(registry);
+}
+
+export function clearExpiredCache() {
+  const storage = getStorage();
+  if (!storage) return;
+
+  const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index)).filter(
+    (key): key is string => Boolean(key?.startsWith(CACHE_KEY_PREFIX))
+  );
+
+  for (const key of keys) {
+    try {
+      const cached = storage.getItem(key);
+      if (!cached) continue;
+      const entry = JSON.parse(cached) as CachedPayload<unknown>;
+      const ttlMs = entry.ttlMs ?? API_DEFAULTS.cacheTtlMs;
+      if (Date.now() - entry.timestamp >= ttlMs) {
+        storage.removeItem(key);
+        removeRegistryEntry(key);
+      }
+    } catch {
+      storage.removeItem(key);
+      removeRegistryEntry(key);
+    }
+  }
+}
+
+export function getAllCachedData() {
+  const storage = getStorage();
+  if (!storage) return {};
+
+  const registry = readRegistry();
+  const cachedData: Record<string, unknown> = {};
+  const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index)).filter(
+    (key): key is string => Boolean(key?.startsWith(CACHE_KEY_PREFIX))
+  );
+
+  for (const key of keys) {
+    const cached = readCache(key, { allowStale: true });
+    if (cached) {
+      cachedData[registry[key]?.url || key.replace(CACHE_KEY_PREFIX, "")] = cached.data;
+    }
+  }
+
+  return cachedData;
+}
+
+export function invalidateCache(matchPattern: string) {
+  const storage = getStorage();
+  if (!storage) return 0;
+
+  const registry = readRegistry();
+  let count = 0;
+
+  for (const [cacheKey, entry] of Object.entries(registry)) {
+    const matchesUrl = entry.url.includes(matchPattern);
+    const matchesEndpoint = entry.endpointKey?.includes(matchPattern);
+    const matchesTag = entry.tags.some((tag) => tag.includes(matchPattern));
+    if (matchesUrl || matchesEndpoint || matchesTag) {
+      storage.removeItem(cacheKey);
+      delete registry[cacheKey];
+      count++;
+    }
+  }
+
+  writeRegistry(registry);
+  return count;
+}
+
+export function clearAllCache() {
+  const storage = getStorage();
+  if (!storage) return;
+
+  const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index)).filter(
+    (key): key is string => Boolean(key?.startsWith(CACHE_KEY_PREFIX))
+  );
+
+  for (const key of keys) {
+    storage.removeItem(key);
+  }
+  storage.removeItem(URL_REGISTRY_KEY);
+}
