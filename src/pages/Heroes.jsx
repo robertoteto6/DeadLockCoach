@@ -3,8 +3,11 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { useData } from "../context/DataContext";
 import { useFavorites } from "../hooks/useFavorites";
 import { useCustomTags } from "../hooks/useFilterPresets";
+import { useAchievements } from "../hooks/useAchievements";
 import { useToast } from "../components/common/Toast";
 import useDebounce from "../hooks/useDebounce";
+import useModalTransition from "../hooks/useModalTransition";
+import useKeyboardShortcuts from "../hooks/useKeyboardShortcuts";
 import HeroCard from "../components/common/HeroCard";
 import { HeroCardSkeleton } from "../components/common/LoadingSkeleton";
 import ErrorMessage from "../components/common/ErrorMessage";
@@ -31,6 +34,7 @@ export default function Heroes() {
   } = useData();
   const { favorites } = useFavorites();
   const { addTag, removeTag, getItemTags, getAllTags } = useCustomTags();
+  const { trackPresetCreated } = useAchievements();
   const [tagFilter, setTagFilter] = useState("");
   const [tagModalOpen, setTagModalOpen] = useState(false);
   const [tagModalHeroId] = useState(null);
@@ -55,6 +59,8 @@ export default function Heroes() {
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [confettiTrigger, setConfettiTrigger] = useState(false);
   const PAGE_SIZE = 24;
+
+  const mobileFiltersTransition = useModalTransition(mobileFiltersOpen, 300);
 
   // Load persisted filters on mount if no URL params
   useEffect(() => {
@@ -269,8 +275,9 @@ export default function Heroes() {
     setFilterPresets(savedPresets);
     setConfettiTrigger(true);
     setTimeout(() => setConfettiTrigger(false), 100);
+    trackPresetCreated();
     success(`Preset "${presetName}" guardado`);
-  }, [search, sortBy, roleFilter, favFilter, minWinRate, maxWinRate, minPickRate, success]);
+  }, [search, sortBy, roleFilter, favFilter, minWinRate, maxWinRate, minPickRate, success, trackPresetCreated]);
 
   // Tag modal handlers
   const handleAddTag = () => {
@@ -547,6 +554,17 @@ export default function Heroes() {
     const savedPresets = JSON.parse(localStorage.getItem("heroFilterPresets") || "[]");
     setFilterPresets(savedPresets);
   }, []);
+
+  useKeyboardShortcuts({
+    onNextPage: () => setPage((p) => Math.min(totalPages, p + 1)),
+    onPrevPage: () => setPage((p) => Math.max(1, p - 1)),
+    onCycleSort: () => {
+      const fields = ["winrate", "pickrate", "kda", "name"];
+      const nextIndex = (fields.indexOf(sortBy) + 1) % fields.length;
+      setSortBy(fields[nextIndex]);
+    },
+    onToggleView: () => setViewMode((v) => (v === "grid" ? "compact" : "grid")),
+  });
 
   if (error)
     return (
@@ -860,8 +878,8 @@ export default function Heroes() {
       </div>
 
       {/* Mobile Filters Drawer */}
-      {mobileFiltersOpen && (
-        <div className="mobile-filters-overlay" onClick={() => setMobileFiltersOpen(false)}>
+      {mobileFiltersTransition.visible && (
+        <div className={`mobile-filters-overlay ${mobileFiltersTransition.animating ? "drawer-enter" : "drawer-exit"}`} onClick={() => setMobileFiltersOpen(false)}>
           <div className="mobile-filters-drawer" onClick={(e) => e.stopPropagation()}>
             <div className="mobile-filters-header">
               <h3>Filtros</h3>

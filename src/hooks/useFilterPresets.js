@@ -1,4 +1,5 @@
 import { useState, useCallback } from "react";
+import { useAchievements } from "./useAchievements";
 
 const STORAGE_KEY = "deadlockcoach_filter_presets";
 const TAGS_STORAGE_KEY = "deadlockcoach_custom_tags";
@@ -77,6 +78,7 @@ export function useFilterPresets() {
  */
 export function useCustomTags() {
   const [tags, setTags] = useState(() => readJsonStorage(TAGS_STORAGE_KEY, {}));
+  const { trackTagCreation } = useAchievements();
 
   const saveTags = useCallback((newTags) => {
     setTags(newTags);
@@ -91,9 +93,10 @@ export function useCustomTags() {
           ...tags,
           [itemId]: [...itemTags, tag],
         });
+        trackTagCreation();
       }
     },
-    [tags, saveTags]
+    [tags, saveTags, trackTagCreation]
   );
 
   const removeTag = useCallback(

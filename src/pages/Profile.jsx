@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect, useRef } from "react";
 import { useApi } from "../hooks/useApi";
 import { useLazyApi } from "../hooks/useApi";
 import { useFavorites } from "../hooks/useFavorites";
+import { useAchievements } from "../hooks/useAchievements";
 import {
   searchSteamPlayer,
   getPlayerMatchHistory,
@@ -13,6 +14,12 @@ import {
   getPlayerEnemyStats,
   getPlayerMateStats,
   getHeroImageUrl,
+  getPlayerRankPredict,
+  getPlayerRankPredictImageUrl,
+  getPlayerAccountStats,
+  getPlayerCard,
+  getPlayerHeroMMRHistory,
+  getHeroMMRDistribution,
 } from "../api/deadlockApi";
 import { WinRateIndicator } from "../components/common/StatBar";
 import { LoadingSpinner } from "../components/common/LoadingSkeleton";
@@ -22,9 +29,10 @@ import { useToast } from "../components/common/Toast";
 import "./Profile.css";
 
 export default function Profile() {
-  const { data: heroes } = useApi((opts) => getHeroes(opts));
+  const { data: heroes } = useApi(getHeroes);
   const { success, info } = useToast();
   const { addPlayerProfile, removePlayerProfile, isPlayerFavorite } = useFavorites();
+  const { trackProfileView, trackComparison } = useAchievements();
   const [searchQuery, setSearchQuery] = useState("");
   const [accountId, setAccountId] = useState("");
   const [activeTab, setActiveTab] = useState("stats");
@@ -69,7 +77,88 @@ export default function Profile() {
     execute: fetchMateStats,
   } = useLazyApi((id) => getPlayerMateStats(id));
 
+  // Advanced Analytis & Patreon features
+  const [rankPredict, setRankPredict] = useState(null);
+  const [playerCard, setPlayerCard] = useState(null);
+  const [playerAccountStats, setPlayerAccountStats] = useState(null);
+  const [patreonError, setPatreonError] = useState(false);
+  const [selectedHeroMMR, setSelectedHeroMMR] = useState("");
+  const [heroMMRHistory, setHeroMMRHistory] = useState(null);
+  const [heroMMRDist, setHeroMMRDist] = useState(null);
+  const [heroMMRLoading, setHeroMMRLoading] = useState(false);
+
+  const { execute: fetchRankPredict } = useLazyApi(getPlayerRankPredict);
+  const { execute: fetchPlayerCard } = useLazyApi(getPlayerCard);
+  const { execute: fetchPlayerAccountStats } = useLazyApi(getPlayerAccountStats);
+  const { execute: fetchPlayerHeroMMRHistory } = useLazyApi(getPlayerHeroMMRHistory);
+  const { execute: fetchHeroMMRDistribution } = useLazyApi(getHeroMMRDistribution);
+
+  const loadAdvancedProfileData = async (id) => {
+    setPatreonError(false);
+    setRankPredict(null);
+    setPlayerCard(null);
+    setPlayerAccountStats(null);
+    setSelectedHeroMMR("");
+    setHeroMMRHistory(null);
+    setHeroMMRDist(null);
+
+    try {
+      const res = await fetchRankPredict(id);
+      setRankPredict(res);
+    } catch (e) {
+      console.error("Error fetching rank predict:", e);
+    }
+
+    try {
+      const cardRes = await fetchPlayerCard(id);
+      setPlayerCard(cardRes);
+    } catch (e) {
+      console.error("Error fetching player card:", e);
+      if (e.status === 400 || e.status === 403 || e.statusCode === 400 || e.statusCode === 403) {
+        setPatreonError(true);
+      }
+    }
+
+    try {
+      const statsRes = await fetchPlayerAccountStats(id);
+      setPlayerAccountStats(statsRes);
+    } catch (e) {
+      console.error("Error fetching player account stats:", e);
+      if (e.status === 400 || e.status === 403 || e.statusCode === 400 || e.statusCode === 403) {
+        setPatreonError(true);
+      }
+    }
+  };
+
+  const handleHeroMMRChange = async (heroId) => {
+    setSelectedHeroMMR(heroId);
+    if (!heroId) {
+      setHeroMMRHistory(null);
+      setHeroMMRDist(null);
+      return;
+    }
+    setHeroMMRLoading(true);
+    try {
+      const historyRes = await fetchPlayerHeroMMRHistory(accountId, heroId);
+      setHeroMMRHistory(historyRes);
+      
+      const distRes = await fetchHeroMMRDistribution(heroId);
+      setHeroMMRDist(distRes);
+    } catch (e) {
+      console.error("Error fetching hero MMR history or distribution:", e);
+    } finally {
+      setHeroMMRLoading(false);
+    }
+  };
+
   const debounceRef = useRef(null);
+
+  // Track profile view when loaded successfully
+  useEffect(() => {
+    if (accountId && profile) {
+      trackProfileView();
+    }
+  }, [accountId, profile, trackProfileView]);
 
   // Debounced auto-search for Steam names
   useEffect(() => {
@@ -97,7 +186,7 @@ export default function Profile() {
     if (/^\d+$/.test(searchQuery.trim())) {
       const id = searchQuery.trim();
       setAccountId(id);
-      await Promise.all([
+      await Promise.allSettled([
         fetchHistory(id),
         fetchStats(id),
         fetchProfile(id),
@@ -105,6 +194,7 @@ export default function Profile() {
         fetchMMRDistribution(),
         fetchEnemyStats(id),
         fetchMateStats(id),
+        loadAdvancedProfileData(id),
       ]);
     } else {
       await doSearch(searchQuery.trim());
@@ -114,7 +204,7 @@ export default function Profile() {
   const selectPlayer = async (player) => {
     const id = String(player.account_id);
     setAccountId(id);
-    await Promise.all([
+    await Promise.allSettled([
       fetchHistory(id),
       fetchStats(id),
       fetchProfile(id),
@@ -122,6 +212,7 @@ export default function Profile() {
       fetchMMRDistribution(),
       fetchEnemyStats(id),
       fetchMateStats(id),
+      loadAdvancedProfileData(id),
     ]);
   };
 
@@ -142,13 +233,17 @@ export default function Profile() {
       info("Selecciona un jugador diferente para comparar");
       return;
     }
-    const [compProfile, compStats] = await Promise.all([
+    const results = await Promise.allSettled([
       fetchProfile(compareAccountId),
       fetchStats(compareAccountId),
     ]);
+    const compProfile = results[0].status === "fulfilled" ? results[0].value : null;
+    const compStats = results[1].status === "fulfilled" ? results[1].value : null;
+    
     setCompareProfile(compProfile);
     setCompareStats(compStats);
     setCompareMode(true);
+    trackComparison();
     success("Modo comparación activado");
   };
 
@@ -226,35 +321,138 @@ export default function Profile() {
       {/* Profile Content */}
       {accountId && (
         <>
-          {/* Player Banner */}
-          {playerProfile && (
-            <div className="glass-card profile-banner">
-              {playerProfile.avatarfull && (
-                <img src={playerProfile.avatarfull} alt="" className="profile-avatar" />
-              )}
-              <div className="profile-banner-info">
-                <h2>{playerProfile.personaname || `Jugador #${accountId}`}</h2>
-                <span className="profile-steam-id">SteamID3: {accountId}</span>
+          <div className="profile-banner-grid animate-in">
+            {/* Player Banner */}
+            {playerProfile && (
+              <div className="glass-card profile-banner" style={{ margin: 0 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "var(--space-xl)" }}>
+                  {playerProfile.avatarfull && (
+                    <img src={playerProfile.avatarfull} alt="" className="profile-avatar" />
+                  )}
+                  <div className="profile-banner-info">
+                    <h2>{playerProfile.personaname || `Jugador #${accountId}`}</h2>
+                    <span className="profile-steam-id">SteamID3: {accountId}</span>
+                    {playerCard && (
+                      <div className="profile-card-badges" style={{ display: "flex", gap: "var(--space-xs)", marginTop: "8px", flexWrap: "wrap" }}>
+                        {playerCard.level && (
+                          <span className="badge badge-level" style={{ background: "var(--accent-amber-dim)", color: "var(--accent-amber)", border: "1px solid rgba(245, 166, 35, 0.3)" }}>
+                            Nivel {playerCard.level}
+                          </span>
+                        )}
+                        {playerCard.badges?.map((badge, idx) => (
+                          <span key={idx} className="badge badge-premium" title={badge.description || ""} style={{ background: "var(--accent-purple-dim)", color: "var(--accent-purple)", border: "1px solid rgba(168, 85, 247, 0.3)" }}>
+                            🏆 {badge.name || badge}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <div className="profile-banner-actions">
+                  <button
+                    className={`btn btn-ghost btn-sm ${isPlayerFavorite(accountId) ? "active" : ""}`}
+                    onClick={toggleFavorite}
+                    aria-label={
+                      isPlayerFavorite(accountId) ? "Eliminar de favoritos" : "Añadir a favoritos"
+                    }
+                  >
+                    {isPlayerFavorite(accountId) ? "⭐" : "☆"}
+                  </button>
+                  <button
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => setCompareMode(!compareMode)}
+                    aria-label={
+                      compareMode ? "Salir de modo comparación" : "Activar modo comparación"
+                    }
+                  >
+                    ⚖️ Comparar
+                  </button>
+                </div>
               </div>
-              <div className="profile-banner-actions">
-                <button
-                  className={`btn btn-ghost btn-sm ${isPlayerFavorite(accountId) ? "active" : ""}`}
-                  onClick={toggleFavorite}
-                  aria-label={
-                    isPlayerFavorite(accountId) ? "Eliminar de favoritos" : "Añadir a favoritos"
-                  }
+            )}
+
+            {/* AI Holographic Rank Card */}
+            {rankPredict && (
+              <div className="glass-card holographic-rank-card" style={{ margin: 0 }}>
+                <div className="holo-glare"></div>
+                <div className="holo-content">
+                  <span className="holo-label">Predicción de Rango IA (ML)</span>
+                  <div className="holo-badge-container">
+                    <img
+                      src={getPlayerRankPredictImageUrl(accountId)}
+                      alt={`Badge Level ${rankPredict.badge_level}`}
+                      className="holo-badge-img"
+                      onError={(e) => {
+                        e.target.style.display = "none";
+                      }}
+                    />
+                    <div className="holo-rank-info">
+                      <h4>Nivel Estimado: {rankPredict.badge_level || "—"}</h4>
+                      <p>Precisión: <strong>{rankPredict.confidence ? `${(rankPredict.confidence * 100).toFixed(1)}%` : "Nivel de confianza alto"}</strong></p>
+                    </div>
+                  </div>
+                  <p className="holo-desc">
+                    Este rango se estima analizando tu telemetría (KDA, precisión, daño y net worth avg) mediante modelos predictivos de Machine Learning.
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Premium Account Stats Card */}
+          {playerAccountStats && (
+            <div className="glass-card profile-premium-stats animate-in" style={{ marginTop: "var(--space-lg)" }}>
+              <div className="premium-stats-header" style={{ display: "flex", alignItems: "center", gap: "var(--space-sm)", marginBottom: "var(--space-md)" }}>
+                <span className="premium-sparkle" style={{ color: "var(--accent-amber)", fontSize: "1.2rem", filter: "drop-shadow(0 0 4px var(--accent-amber))" }}>✦</span>
+                <h3 style={{ margin: 0, fontSize: "1.1rem", fontFamily: "var(--font-display)", letterSpacing: "0.03em" }}>Estadísticas Avanzadas de Cuenta (Patreon)</h3>
+              </div>
+              <div className="premium-stats-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "var(--space-md)" }}>
+                <div className="premium-stat-item" style={{ padding: "var(--space-md)", background: "rgba(255, 255, 255, 0.02)", border: "1px solid var(--border-subtle)", borderRadius: "var(--radius-md)", display: "flex", flexDirection: "column", gap: "4px" }}>
+                  <span className="premium-label" style={{ fontSize: "0.72rem", color: "var(--text-muted)", textTransform: "uppercase", fontFamily: "var(--font-display)", letterSpacing: "0.05em" }}>KDA Promedio</span>
+                  <span className="premium-value" style={{ fontSize: "1.3rem", fontWeight: 700, fontFamily: "var(--font-display)", color: "var(--accent-cyan)" }}>{(playerAccountStats.kda ?? 0).toFixed(2)}</span>
+                </div>
+                <div className="premium-stat-item" style={{ padding: "var(--space-md)", background: "rgba(255, 255, 255, 0.02)", border: "1px solid var(--border-subtle)", borderRadius: "var(--radius-md)", display: "flex", flexDirection: "column", gap: "4px" }}>
+                  <span className="premium-label" style={{ fontSize: "0.72rem", color: "var(--text-muted)", textTransform: "uppercase", fontFamily: "var(--font-display)", letterSpacing: "0.05em" }}>Tasa de Victoria</span>
+                  <span className="premium-value" style={{ fontSize: "1.3rem", fontWeight: 700, fontFamily: "var(--font-display)", color: "var(--accent-green)" }}>{((playerAccountStats.win_rate ?? 0) * 100).toFixed(1)}%</span>
+                </div>
+                <div className="premium-stat-item" style={{ padding: "var(--space-md)", background: "rgba(255, 255, 255, 0.02)", border: "1px solid var(--border-subtle)", borderRadius: "var(--radius-md)", display: "flex", flexDirection: "column", gap: "4px" }}>
+                  <span className="premium-label" style={{ fontSize: "0.72rem", color: "var(--text-muted)", textTransform: "uppercase", fontFamily: "var(--font-display)", letterSpacing: "0.05em" }}>Partidas Totales</span>
+                  <span className="premium-value" style={{ fontSize: "1.3rem", fontWeight: 700, fontFamily: "var(--font-display)", color: "var(--text-primary)" }}>{playerAccountStats.matches_played ?? 0}</span>
+                </div>
+                <div className="premium-stat-item" style={{ padding: "var(--space-md)", background: "rgba(255, 255, 255, 0.02)", border: "1px solid var(--border-subtle)", borderRadius: "var(--radius-md)", display: "flex", flexDirection: "column", gap: "4px" }}>
+                  <span className="premium-label" style={{ fontSize: "0.72rem", color: "var(--text-muted)", textTransform: "uppercase", fontFamily: "var(--font-display)", letterSpacing: "0.05em" }}>Net Worth Promedio</span>
+                  <span className="premium-value" style={{ fontSize: "1.3rem", fontWeight: 700, fontFamily: "var(--font-display)", color: "var(--accent-amber)" }}>💰 {playerAccountStats.average_net_worth ?? 0}</span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Patreon Steam Bot Fallback Card */}
+          {patreonError && (
+            <div className="glass-card patreon-fallback-card animate-in">
+              <div className="patreon-fallback-header">
+                <span className="patreon-icon">🤖</span>
+                <h3>Seguimiento Avanzado de Bot de Steam (Patreon)</h3>
+              </div>
+              <p>
+                No hemos podido obtener los metadatos premium de tu tarjeta de jugador o estadísticas
+                exclusivas. Esto se debe a que tu cuenta no está vinculada al bot oficial de Steam.
+              </p>
+              <div className="patreon-instructions">
+                <p><strong>Sigue estos sencillos pasos para activarlo gratis:</strong></p>
+                <ol>
+                  <li>Envía una solicitud de amistad al Bot Oficial en Steam.</li>
+                  <li>Asegúrate de que tu perfil y detalles de juego sean <strong>Públicos</strong> en Steam.</li>
+                  <li>Una vez que el bot acepte tu solicitud, tu tarjeta y medallas se sincronizarán de forma instantánea.</li>
+                </ol>
+                <a
+                  href="https://deadlock-api.com/link"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-primary btn-sm patreon-btn"
                 >
-                  {isPlayerFavorite(accountId) ? "⭐" : "☆"}
-                </button>
-                <button
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => setCompareMode(!compareMode)}
-                  aria-label={
-                    compareMode ? "Salir de modo comparación" : "Activar modo comparación"
-                  }
-                >
-                  ⚖️ Comparar
-                </button>
+                  🔗 Vincular en deadlock-api.com
+                </a>
               </div>
             </div>
           )}
@@ -640,6 +838,159 @@ export default function Profile() {
                     <span className="empty-icon">📊</span>
                     <p>No se encontró datos de distribución de MMR</p>
                   </div>
+                )}
+              </div>
+
+              {/* Hero Specific MMR Selector */}
+              <div style={{ marginTop: "var(--space-xl)", borderTop: "1px solid rgba(255,255,255,0.05)", paddingTop: "var(--space-xl)" }}>
+                <h3>📈 Historial de MMR por Héroe Específico</h3>
+                <p style={{ marginBottom: "var(--space-md)", fontSize: "0.85rem" }}>
+                  Analiza tu progresión de MMR y percentil de habilidad con héroes específicos.
+                </p>
+                <div style={{ display: "flex", gap: "var(--space-md)", alignItems: "center", marginBottom: "var(--space-lg)" }}>
+                  <label htmlFor="hero-mmr-select" style={{ fontSize: "0.9rem", color: "var(--text-muted)" }}>Selecciona Héroe:</label>
+                  <select
+                    id="hero-mmr-select"
+                    value={selectedHeroMMR}
+                    onChange={(e) => handleHeroMMRChange(e.target.value)}
+                    className="elo-select"
+                  >
+                    <option value="">-- Elige un Héroe --</option>
+                    {sortedStats.map((stat) => {
+                      const hero = heroMap[stat.hero_id];
+                      return (
+                        <option key={stat.hero_id} value={stat.hero_id}>
+                          {hero?.name || `Hero #${stat.hero_id}`}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+
+                {heroMMRLoading && <LoadingSpinner text="Cargando datos de MMR del héroe..." />}
+
+                {!heroMMRLoading && selectedHeroMMR && heroMMRHistory && heroMMRHistory.length > 0 && (
+                  <div className="mmr-chart-container animate-in">
+                    <div className="mmr-summary">
+                      <div className="mmr-stat">
+                        <span className="mmr-stat-label">MMR del Héroe</span>
+                        <span className="mmr-stat-value" style={{ color: "var(--accent-cyan)" }}>
+                          {heroMMRHistory[heroMMRHistory.length - 1]?.mmr || "—"}
+                        </span>
+                      </div>
+                      <div className="mmr-stat">
+                        <span className="mmr-stat-label">Rango MMR Héroe</span>
+                        <span className="mmr-stat-value" style={{ color: "var(--accent-amber)" }}>
+                          {Math.max(...heroMMRHistory.map((e) => e.mmr))} (Máx)
+                        </span>
+                      </div>
+                      {heroMMRDist && heroMMRDist.percentile !== undefined && (
+                        <div className="mmr-stat">
+                          <span className="mmr-stat-label">Percentil Global</span>
+                          <span className="mmr-stat-value" style={{ color: "var(--accent-green)" }}>
+                            Top {(100 - heroMMRDist.percentile).toFixed(1)}%
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="mmr-svg-chart">
+                      {(() => {
+                        const data = heroMMRHistory.slice(-60);
+                        if (data.length < 2) return null;
+                        const maxMmr = Math.max(...data.map((e) => e.mmr));
+                        const minMmr = Math.min(...data.map((e) => e.mmr));
+                        const range = maxMmr - minMmr || 1;
+                        const w = 600;
+                        const h = 200;
+                        const padX = 40;
+                        const padY = 20;
+                        const chartW = w - padX * 2;
+                        const chartH = h - padY * 2;
+
+                        const points = data.map((entry, i) => ({
+                          x: padX + (i / (data.length - 1)) * chartW,
+                          y: padY + chartH - ((entry.mmr - minMmr) / range) * chartH,
+                          mmr: entry.mmr,
+                          date: entry.match_time ? new Date(entry.match_time * 1000).toLocaleDateString("es-ES") : new Date(entry.created_at).toLocaleDateString("es-ES"),
+                        }));
+
+                        const linePath = points
+                          .map((p, i) => `${i === 0 ? "M" : "L"}${p.x},${p.y}`)
+                          .join(" ");
+                        const areaPath =
+                          linePath +
+                          ` L${points[points.length - 1].x},${padY + chartH} L${points[0].x},${padY + chartH} Z`;
+
+                        return (
+                          <svg
+                            viewBox={`0 0 ${w} ${h}`}
+                            className="mmr-line-chart"
+                            preserveAspectRatio="xMidYMid meet"
+                          >
+                            <defs>
+                              <linearGradient id="heroMmrGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stopColor="var(--accent-cyan)" stopOpacity="0.3" />
+                                <stop offset="100%" stopColor="var(--accent-cyan)" stopOpacity="0" />
+                              </linearGradient>
+                            </defs>
+                            {[0, 0.25, 0.5, 0.75, 1].map((frac) => (
+                              <line
+                                key={frac}
+                                x1={padX}
+                                y1={padY + chartH * (1 - frac)}
+                                x2={w - padX}
+                                y2={padY + chartH * (1 - frac)}
+                                stroke="rgba(255,255,255,0.06)"
+                              />
+                            ))}
+                            {[0, 0.5, 1].map((frac) => (
+                              <text
+                                key={frac}
+                                x={padX - 6}
+                                y={padY + chartH * (1 - frac) + 4}
+                                textAnchor="end"
+                                fill="var(--text-muted)"
+                                fontSize="10"
+                                fontFamily="var(--font-display)"
+                              >
+                                {Math.round(minMmr + range * frac)}
+                              </text>
+                            ))}
+                            <path d={areaPath} fill="url(#heroMmrGrad)" />
+                            <path
+                              d={linePath}
+                              fill="none"
+                              stroke="var(--accent-cyan)"
+                              strokeWidth="2"
+                              strokeLinejoin="round"
+                            />
+                            {points.map((p, i) => (
+                              <circle
+                                key={i}
+                                cx={p.x}
+                                cy={p.y}
+                                r="3"
+                                fill="var(--accent-cyan)"
+                                stroke="var(--bg-primary)"
+                                strokeWidth="1.5"
+                              >
+                                <title>
+                                  {p.date}: {p.mmr} MMR
+                                </title>
+                              </circle>
+                            ))}
+                          </svg>
+                        );
+                      })()}
+                    </div>
+                  </div>
+                )}
+
+                {!heroMMRLoading && selectedHeroMMR && (!heroMMRHistory || heroMMRHistory.length === 0) && (
+                  <p style={{ color: "var(--text-muted)", fontStyle: "italic", padding: "10px 0" }}>
+                    No hay suficientes datos históricos de MMR para este héroe.
+                  </p>
                 )}
               </div>
             </div>

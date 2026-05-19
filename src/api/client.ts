@@ -27,14 +27,33 @@ export type ApiRequestOptions = Omit<RequestInit, "signal"> & {
 const API_META_SYMBOL = Symbol.for("deadlockcoach.apiMeta");
 const pendingRequests = new Map<string, Promise<unknown>>();
 
-let apiVersion = "unknown";
+function getStoredApiVersion(): string {
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      return window.localStorage.getItem("deadlockcoach_api_version") || "unknown";
+    }
+  } catch {
+    return "unknown";
+  }
+  return "unknown";
+}
+
+let apiVersion = getStoredApiVersion();
 let versionFetchPromise: Promise<string> | null = null;
+let hasFetchedVersion = false;
 
 setCacheNamespace(apiVersion);
 
 export function setApiVersion(version: string) {
   apiVersion = version || "unknown";
   setCacheNamespace(apiVersion);
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      window.localStorage.setItem("deadlockcoach_api_version", apiVersion);
+    }
+  } catch {
+    /* ignore localStorage write errors */
+  }
 }
 
 export function getAttachedApiMeta(value: unknown): ApiMeta | undefined {
@@ -110,7 +129,12 @@ function userMessageForStatus(status: number, statusText: string) {
 
 async function parseJsonResponse<T>(response: Response, url: string): Promise<T> {
   try {
-    return (await response.json()) as T;
+    if (response.status === 204) return undefined as T;
+
+    const text = await response.text();
+    if (!text.trim()) return undefined as T;
+
+    return JSON.parse(text) as T;
   } catch (error) {
     throw new ApiError("La API devolvió una respuesta inesperada.", {
       kind: "parse",
@@ -119,6 +143,23 @@ async function parseJsonResponse<T>(response: Response, url: string): Promise<T>
       cause: error,
     });
   }
+}
+
+function normalizedMethod(method: string | undefined) {
+  return (method || "GET").toUpperCase();
+}
+
+function isCacheableMethod(method: string) {
+  return method === "GET" || method === "HEAD";
+}
+
+function shouldUseStaleFallback(error: unknown) {
+  if (!(error instanceof ApiError)) return true;
+  if (error.kind === "network" || error.kind === "timeout" || error.kind === "offline") return true;
+  if (error.kind === "http") {
+    return error.status === 429 || (typeof error.status === "number" && error.status >= 500);
+  }
+  return false;
 }
 
 async function fetchWithRetry<T>(
@@ -153,7 +194,22 @@ async function fetchWithRetry<T>(
 
     if (!response.ok) {
       if (isRetryableStatus(response.status) && attempt < retries) {
-        await delay(retryDelay(retryDelayBaseMs, attempt));
+        let delayMs = retryDelay(retryDelayBaseMs, attempt);
+        if (response.status === 429) {
+          const retryAfter = response.headers.get("Retry-After");
+          if (retryAfter) {
+            const seconds = parseInt(retryAfter, 10);
+            if (!isNaN(seconds)) {
+              delayMs = seconds * 1000;
+            } else {
+              const dateMs = Date.parse(retryAfter);
+              if (!isNaN(dateMs)) {
+                delayMs = Math.max(0, dateMs - Date.now());
+              }
+            }
+          }
+        }
+        await delay(delayMs);
         return fetchWithRetry<T>(url, options, attempt + 1);
       }
 
@@ -216,17 +272,20 @@ export async function requestJson<T = unknown>(
     cacheTags = [],
     endpointKey,
   } = options;
+  const method = normalizedMethod(options.method);
+  const canUseCache = !skipCache && isCacheableMethod(method);
+  const canDeduplicate = canUseCache && !options.signal;
   const cacheKey = getCacheKey(url);
 
-  if (!skipCache) {
+  if (canUseCache) {
     const cached = readCache<T>(cacheKey);
     if (cached) {
       return attachApiMeta(cached.data, { ...cached.meta, url });
     }
   }
 
-  const pendingKey = `${options.method || "GET"} ${url}`;
-  if (!skipCache && pendingRequests.has(pendingKey)) {
+  const pendingKey = `${method} ${url}`;
+  if (canDeduplicate && pendingRequests.has(pendingKey)) {
     return pendingRequests.get(pendingKey) as Promise<T>;
   }
 
@@ -245,13 +304,13 @@ export async function requestJson<T = unknown>(
         status,
       };
 
-      if (!skipCache) {
+      if (canUseCache) {
         writeCache(cacheKey, data, { url, endpointKey, tags: cacheTags, ttlMs: cacheTtlMs });
       }
 
       return attachApiMeta(data, meta);
     } catch (error) {
-      if (!skipCache && !(error instanceof ApiError && error.kind === "abort")) {
+      if (canUseCache && shouldUseStaleFallback(error)) {
         const stale = readCache<T>(cacheKey, { allowStale: true });
         if (stale) {
           return attachApiMeta(stale.data, { ...stale.meta, fromCache: true, stale: true, url });
@@ -267,7 +326,7 @@ export async function requestJson<T = unknown>(
     }
   })();
 
-  if (!skipCache) {
+  if (canDeduplicate) {
     pendingRequests.set(pendingKey, requestPromise);
     requestPromise.finally(() => pendingRequests.delete(pendingKey)).catch(() => {});
   }
@@ -276,7 +335,7 @@ export async function requestJson<T = unknown>(
 }
 
 export async function getApiVersion() {
-  if (apiVersion !== "unknown") return apiVersion;
+  if (hasFetchedVersion && apiVersion !== "unknown") return apiVersion;
   if (versionFetchPromise) return versionFetchPromise;
 
   versionFetchPromise = (async () => {
@@ -284,9 +343,17 @@ export async function getApiVersion() {
       const info = await requestJson<{ version?: string; patch?: string }>(`${API_BASE}/v1/info`, {
         skipCache: true,
       });
-      setApiVersion(info?.version || info?.patch || "unknown");
+      const newVersion = info?.version || info?.patch || "unknown";
+      setApiVersion(newVersion);
+      if (newVersion !== "unknown") {
+        hasFetchedVersion = true;
+      }
     } catch {
-      setApiVersion("unknown");
+      if (apiVersion === "unknown") {
+        setApiVersion("unknown");
+      }
+    } finally {
+      versionFetchPromise = null;
     }
     return apiVersion;
   })();
@@ -298,10 +365,11 @@ export function buildUrl(base: string, path: string, params?: Record<string, unk
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
   const url = new URL(`${base}${normalizedPath}`);
 
-  for (const [key, value] of Object.entries(params ?? {})) {
+  for (const [key, value] of Object.entries(params ?? {}).sort(([a], [b]) => a.localeCompare(b))) {
     if (value === null || value === undefined) continue;
     if (Array.isArray(value)) {
-      if (value.length > 0) url.searchParams.set(key, value.join(","));
+      const values = value.filter((item) => item !== null && item !== undefined);
+      if (values.length > 0) url.searchParams.set(key, values.join(","));
       continue;
     }
     url.searchParams.set(key, String(value));

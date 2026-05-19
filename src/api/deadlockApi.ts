@@ -70,9 +70,28 @@ export function getItemImageUrl(item: any) {
 }
 
 export async function getHeroWinRateHistory(heroId: string | number, opts: RequestOpts = {}) {
-  return endpoint(API_BASE, "analytics.heroStatsHistory", "/v1/analytics/hero-stats/history", {
-    hero_id: heroId,
-  }, opts);
+  const allStats = await endpoint<any[]>(
+    API_BASE,
+    "analytics.heroStats",
+    "/v1/analytics/hero-stats",
+    { bucket: "start_time_day" },
+    opts
+  );
+
+  if (!allStats || !Array.isArray(allStats)) {
+    return [];
+  }
+
+  const targetHeroId = typeof heroId === "string" ? parseInt(heroId, 10) : heroId;
+
+  return allStats
+    .filter((item: any) => item && item.hero_id === targetHeroId && item.matches > 0)
+    .map((item: any) => ({
+      ...item,
+      winRate: (item.wins / item.matches) * 100,
+      date: new Date(item.bucket * 1000).toISOString().split("T")[0],
+    }))
+    .sort((a: any, b: any) => a.bucket - b.bucket);
 }
 
 export async function getHeroStats(params: QueryParams = {}, opts: RequestOpts = {}) {
@@ -265,3 +284,102 @@ export async function getMatchLiveUrl(matchId: string | number, opts: RequestOpt
     opts
   );
 }
+
+export async function getHeroBanStats(params: QueryParams = {}, opts: RequestOpts = {}) {
+  return endpoint(API_BASE, "analytics.heroBanStats", "/v1/analytics/hero-ban-stats", params, opts);
+}
+
+export async function getHeroBuildStats(heroId: string | number, params: QueryParams = {}, opts: RequestOpts = {}) {
+  return endpoint(
+    API_BASE,
+    "analytics.heroBuildStats",
+    `/v1/analytics/hero-build-stats/${pathParam(heroId)}`,
+    params,
+    opts
+  );
+}
+
+export async function getHeroCombStats(params: QueryParams = {}, opts: RequestOpts = {}) {
+  return endpoint(API_BASE, "analytics.heroCombStats", "/v1/analytics/hero-comb-stats", params, opts);
+}
+
+export async function getItemPermutationStats(params: QueryParams = {}, opts: RequestOpts = {}) {
+  return endpoint(
+    API_BASE,
+    "analytics.itemPermutationStats",
+    "/v1/analytics/item-permutation-stats",
+    params,
+    opts
+  );
+}
+
+export async function getBadgeDistribution(params: QueryParams = {}, opts: RequestOpts = {}) {
+  return endpoint(API_BASE, "analytics.badgeDistribution", "/v1/analytics/badge-distribution", params, opts);
+}
+
+export async function getGameStats(params: QueryParams = {}, opts: RequestOpts = {}) {
+  return endpoint(API_BASE, "analytics.gameStats", "/v1/analytics/game-stats", params, opts);
+}
+
+export async function getPlayerRankPredict(accountId: string | number, opts: RequestOpts = {}) {
+  return endpoint(
+    API_BASE,
+    "players.rankPredict",
+    `/v1/players/${pathParam(accountId)}/rank-predict`,
+    undefined,
+    opts
+  );
+}
+
+export function getPlayerRankPredictImageUrl(accountId: string | number) {
+  return buildUrl(API_BASE, `/v1/players/${pathParam(accountId)}/rank-predict/image`);
+}
+
+export async function getPlayerAccountStats(accountId: string | number, opts: RequestOpts = {}) {
+  return endpoint(
+    API_BASE,
+    "players.accountStats",
+    `/v1/players/${pathParam(accountId)}/account-stats`,
+    undefined,
+    opts
+  );
+}
+
+export async function getPlayerCard(accountId: string | number, opts: RequestOpts = {}) {
+  return endpoint(
+    API_BASE,
+    "players.card",
+    `/v1/players/${pathParam(accountId)}/card`,
+    undefined,
+    opts
+  );
+}
+
+export async function getPlayerHeroMMRHistory(
+  accountId: string | number,
+  heroId: string | number,
+  opts: RequestOpts = {}
+) {
+  return endpoint(
+    API_BASE,
+    "players.heroMMRHistory",
+    `/v1/players/${pathParam(accountId)}/mmr-history/${pathParam(heroId)}`,
+    undefined,
+    opts
+  );
+}
+
+export async function getHeroMMRDistribution(heroId: string | number, params: QueryParams = {}, opts: RequestOpts = {}) {
+  return endpoint(
+    API_BASE,
+    "players.heroMMRDistribution",
+    `/v1/players/mmr/distribution/${pathParam(heroId)}`,
+    params,
+    opts
+  );
+}
+
+export async function getPatchesBigDays(opts: RequestOpts = {}) {
+  return endpoint(API_BASE, "patches.bigDays", "/v1/patches/big-days", undefined, opts);
+}
+

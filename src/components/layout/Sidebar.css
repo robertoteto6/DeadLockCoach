@@ -125,6 +125,19 @@
   font-size: 0.92rem;
 }
 
+.nav-badge {
+  margin-left: auto;
+  padding: 2px 7px;
+  border: 1px solid rgba(245, 158, 11, 0.24);
+  border-radius: var(--radius-sm);
+  background: rgba(245, 158, 11, 0.08);
+  color: var(--accent-amber);
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
 .sidebar-footer {
   padding: var(--space-md) var(--space-lg);
   border-top: 1px solid var(--border-subtle);
@@ -290,7 +303,19 @@
   align-items: flex-start;
   justify-content: center;
   padding-top: 15vh;
-  animation: fadeIn 0.15s ease-out;
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+  pointer-events: none;
+}
+
+.sidebar-search-modal.modal-enter {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.sidebar-search-modal.modal-exit {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .search-modal-content {

@@ -28,12 +28,13 @@ export function DataProvider({ children }) {
     error: itemsError,
     refetch: refetchItems,
   } = useApi(getItems, []);
+  const fetchHeroStats = useCallback((opts) => getHeroStats({}, opts), []);
   const {
     data: heroStats,
     loading: statsLoading,
     error: statsError,
     refetch: refetchStats,
-  } = useApi(getHeroStats, []);
+  } = useApi(fetchHeroStats, []);
 
   const heroMap = useMemo(() => {
     if (!heroes) return {};

@@ -1,8 +1,10 @@
 import { highlightMatch } from "../../utils/fuzzySearch";
 import ImageWithFallback from "../common/ImageWithFallback";
 import { getHeroImageUrl, getItemImageUrl } from "../../api/deadlockApi";
+import useModalTransition from "../../hooks/useModalTransition";
 
 export default function SearchModal({
+  isOpen,
   searchQuery,
   setSearchQuery,
   searchFilterType,
@@ -23,6 +25,9 @@ export default function SearchModal({
   clearHistory,
   removeFromHistory,
 }) {
+  const { visible, animating } = useModalTransition(isOpen, 200);
+
+  if (!visible) return null;
   const handleResultAction = (result) => {
     if (result.type === "hero") onHeroSelect(result.hero.id);
     else if (result.type === "item") onItemSelect(result.item.id);
@@ -92,7 +97,7 @@ export default function SearchModal({
   );
 
   return (
-    <div className="sidebar-search-modal" onClick={onClose}>
+    <div className={`sidebar-search-modal ${animating ? "modal-enter" : "modal-exit"}`} onClick={onClose}>
       <div
         className="search-modal-content"
         onClick={(e) => e.stopPropagation()}

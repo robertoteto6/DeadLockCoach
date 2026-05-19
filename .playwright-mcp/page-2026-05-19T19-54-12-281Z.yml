@@ -1,0 +1,403 @@
+- generic [ref=e3]:
+  - button "Búsqueda rápida" [ref=e4] [cursor=pointer]:
+    - generic [ref=e5]: 🔍
+    - generic [ref=e6]: Búsqueda rápida
+    - generic [ref=e7]: /
+  - complementary "Navegación principal" [ref=e8]:
+    - generic [ref=e9]:
+      - img [ref=e11]
+      - generic [ref=e13]:
+        - generic [ref=e14]: Deadlock
+        - generic [ref=e15]: Coach
+    - navigation [ref=e16]:
+      - link "Dashboard" [ref=e17] [cursor=pointer]:
+        - /url: /
+        - img [ref=e19]
+        - generic [ref=e22]: Dashboard
+      - link "Juego en Directo" [ref=e23] [cursor=pointer]:
+        - /url: /live-game
+        - img [ref=e25]
+        - generic [ref=e27]: Juego en Directo
+      - link "Partidas Activas" [ref=e28] [cursor=pointer]:
+        - /url: /active-matches
+        - img [ref=e30]
+        - generic [ref=e34]: Partidas Activas
+      - link "Héroes" [ref=e35] [cursor=pointer]:
+        - /url: /heroes
+        - img [ref=e37]
+        - generic [ref=e42]: Héroes
+      - link "Ítems" [ref=e43] [cursor=pointer]:
+        - /url: /items
+        - img [ref=e45]
+        - generic [ref=e49]: Ítems
+      - link "Builds" [ref=e50] [cursor=pointer]:
+        - /url: /builds
+        - img [ref=e52]
+        - generic [ref=e55]: Builds
+      - link "Counter-Pick" [ref=e56] [cursor=pointer]:
+        - /url: /counter-pick
+        - img [ref=e58]
+        - generic [ref=e62]: Counter-Pick
+      - link "Comparador" [ref=e63] [cursor=pointer]:
+        - /url: /compare
+        - img [ref=e65]
+        - generic [ref=e71]: Comparador
+      - link "Leaderboard" [ref=e72] [cursor=pointer]:
+        - /url: /leaderboard
+        - img [ref=e74]
+        - generic [ref=e80]: Leaderboard
+      - link "Logros" [ref=e81] [cursor=pointer]:
+        - /url: /achievements
+        - img [ref=e83]
+        - generic [ref=e89]: Logros
+      - link "Perfil" [ref=e90] [cursor=pointer]:
+        - /url: /profile
+        - img [ref=e92]
+        - generic [ref=e95]: Perfil
+    - generic [ref=e96]:
+      - generic [ref=e99]: Deadlock API
+      - generic [ref=e100]:
+        - button "Ver atajos de teclado" [ref=e101] [cursor=pointer]: ⌨️
+        - button "Cambiar a modo oscuro" [ref=e102] [cursor=pointer]: 🌙
+        - button "Configuración de accesibilidad" [ref=e103] [cursor=pointer]: ⚙️
+  - main [ref=e104]:
+    - status [ref=e105]: "Navegando a: Héroes"
+    - generic [ref=e147]:
+      - navigation "Navegación" [ref=e148]:
+        - list [ref=e149]:
+          - listitem [ref=e150]:
+            - generic [ref=e151]: Héroes
+      - generic [ref=e152]:
+        - heading "⚔️ Héroes" [level=1] [ref=e153]
+        - paragraph [ref=e154]: Explora todos los héroes de Deadlock con estadísticas actualizadas del meta.
+      - generic [ref=e155]:
+        - button "Exportar CSV" [ref=e156] [cursor=pointer]: 📄 CSV
+        - button "Exportar JSON" [ref=e157] [cursor=pointer]: 📄 JSON
+        - button "Exportar PNG" [ref=e158] [cursor=pointer]: 🖼️ PNG
+      - generic [ref=e159]:
+        - generic [ref=e160]:
+          - textbox "🔍 Buscar héroe..." [ref=e161]
+          - button "Guardar filtros actuales como preset" [ref=e162] [cursor=pointer]: 💾 Guardar Vista
+        - generic [ref=e163]:
+          - button "Ocultar búsqueda avanzada" [ref=e164] [cursor=pointer]: 🔍 Avanzada
+          - button "Copiar enlace de vista actual al portapapeles" [ref=e165] [cursor=pointer]: 📋 Compartir
+          - button "Exportar estadísticas de héroes a archivo CSV" [ref=e166] [cursor=pointer]: 📥 CSV
+          - button "Exportar estadísticas de héroes a archivo JSON" [ref=e167] [cursor=pointer]: 📄 JSON
+        - generic [ref=e169]:
+          - generic [ref=e170]:
+            - generic [ref=e171]: Win Rate Mínimo (%)
+            - spinbutton [ref=e172]
+          - generic [ref=e173]:
+            - generic [ref=e174]: Win Rate Máximo (%)
+            - spinbutton [ref=e175]
+          - generic [ref=e176]:
+            - generic [ref=e177]: Partidas Mínimas
+            - spinbutton [ref=e178]
+        - generic [ref=e179]:
+          - generic [ref=e180]: "Rol:"
+          - generic [ref=e181]:
+            - button "Todos" [ref=e182] [cursor=pointer]
+            - button "⚔️ Carry" [ref=e183] [cursor=pointer]
+            - button "🛡️ Tank" [ref=e184] [cursor=pointer]
+            - button "💚 Support" [ref=e185] [cursor=pointer]
+          - generic [ref=e186]: 61 héroes
+        - generic [ref=e188]:
+          - checkbox "Solo favoritos ⭐" [ref=e189]
+          - text: Solo favoritos ⭐
+        - generic [ref=e190]:
+          - generic [ref=e191]: "Ordenar por:"
+          - combobox [ref=e192]:
+            - option "Win Rate" [selected]
+            - option "Partidas"
+            - option "KDA"
+            - option "Nombre"
+        - generic [ref=e193]:
+          - button "Vista de cuadrícula" [ref=e194] [cursor=pointer]: ⊞
+          - button "Vista compacta" [ref=e195] [cursor=pointer]: ☰
+        - generic [ref=e197]:
+          - checkbox "⚖️ Modo comparación" [ref=e198]
+          - text: ⚖️ Modo comparación
+      - generic [ref=e199]:
+        - button "Seven 💚 55.6% Añadir Seven a favoritos Seven 6.3/6.7/11.7 659.622 games" [ref=e200] [cursor=pointer]:
+          - generic [ref=e201]:
+            - img "Seven" [ref=e203]
+            - generic [ref=e204]: 💚
+            - generic [ref=e206]: 55.6%
+            - button "Añadir Seven a favoritos" [ref=e207]:
+              - generic [ref=e208]: ☆
+          - generic [ref=e209]:
+            - heading "Seven" [level=4] [ref=e210]
+            - generic [ref=e211]:
+              - generic [ref=e212]: 6.3/6.7/11.7
+              - generic [ref=e213]: 659.622 games
+        - button "Victor 54.8% Añadir Victor a favoritos Victor 7.5/6.4/11.1 489.375 games" [ref=e214] [cursor=pointer]:
+          - generic [ref=e215]:
+            - img "Victor" [ref=e217]
+            - generic [ref=e220]: 54.8%
+            - button "Añadir Victor a favoritos" [ref=e221]:
+              - generic [ref=e222]: ☆
+          - generic [ref=e223]:
+            - heading "Victor" [level=4] [ref=e224]
+            - generic [ref=e225]:
+              - generic [ref=e226]: 7.5/6.4/11.1
+              - generic [ref=e227]: 489.375 games
+        - button "Dynamo 🛡️ 54.6% Añadir Dynamo a favoritos Dynamo 4.7/5.8/14.9 660.355 games" [ref=e228] [cursor=pointer]:
+          - generic [ref=e229]:
+            - img "Dynamo" [ref=e231]
+            - generic [ref=e232]: 🛡️
+            - generic [ref=e234]: 54.6%
+            - button "Añadir Dynamo a favoritos" [ref=e235]:
+              - generic [ref=e236]: ☆
+          - generic [ref=e237]:
+            - heading "Dynamo" [level=4] [ref=e238]
+            - generic [ref=e239]:
+              - generic [ref=e240]: 4.7/5.8/14.9
+              - generic [ref=e241]: 660.355 games
+        - button "Kelvin 🛡️ 53.8% Añadir Kelvin a favoritos Kelvin 4.8/5.5/14.3 358.864 games" [ref=e242] [cursor=pointer]:
+          - generic [ref=e243]:
+            - img "Kelvin" [ref=e245]
+            - generic [ref=e246]: 🛡️
+            - generic [ref=e248]: 53.8%
+            - button "Añadir Kelvin a favoritos" [ref=e249]:
+              - generic [ref=e250]: ☆
+          - generic [ref=e251]:
+            - heading "Kelvin" [level=4] [ref=e252]
+            - generic [ref=e253]:
+              - generic [ref=e254]: 4.8/5.5/14.3
+              - generic [ref=e255]: 358.864 games
+        - button "McGinnis 💚 53.2% Añadir McGinnis a favoritos McGinnis 5.1/5.8/12.4 320.829 games" [ref=e256] [cursor=pointer]:
+          - generic [ref=e257]:
+            - img "McGinnis" [ref=e259]
+            - generic [ref=e260]: 💚
+            - generic [ref=e262]: 53.2%
+            - button "Añadir McGinnis a favoritos" [ref=e263]:
+              - generic [ref=e264]: ☆
+          - generic [ref=e265]:
+            - heading "McGinnis" [level=4] [ref=e266]
+            - generic [ref=e267]:
+              - generic [ref=e268]: 5.1/5.8/12.4
+              - generic [ref=e269]: 320.829 games
+        - button "Ivy 💚 52.7% Añadir Ivy a favoritos Ivy 4.2/5.4/14.2 432.576 games" [ref=e270] [cursor=pointer]:
+          - generic [ref=e271]:
+            - img "Ivy" [ref=e273]
+            - generic [ref=e274]: 💚
+            - generic [ref=e276]: 52.7%
+            - button "Añadir Ivy a favoritos" [ref=e277]:
+              - generic [ref=e278]: ☆
+          - generic [ref=e279]:
+            - heading "Ivy" [level=4] [ref=e280]
+            - generic [ref=e281]:
+              - generic [ref=e282]: 4.2/5.4/14.2
+              - generic [ref=e283]: 432.576 games
+        - button "Haze ⚔️ 52.4% Añadir Haze a favoritos Haze 8.5/6.7/9.9 654.701 games" [ref=e284] [cursor=pointer]:
+          - generic [ref=e285]:
+            - img "Haze" [ref=e287]
+            - generic [ref=e288]: ⚔️
+            - generic [ref=e290]: 52.4%
+            - button "Añadir Haze a favoritos" [ref=e291]:
+              - generic [ref=e292]: ☆
+          - generic [ref=e293]:
+            - heading "Haze" [level=4] [ref=e294]
+            - generic [ref=e295]:
+              - generic [ref=e296]: 8.5/6.7/9.9
+              - generic [ref=e297]: 654.701 games
+        - button "Warden 🛡️ 52.0% Añadir Warden a favoritos Warden 7.6/6.5/11.1 461.833 games" [ref=e298] [cursor=pointer]:
+          - generic [ref=e299]:
+            - img "Warden" [ref=e301]
+            - generic [ref=e302]: 🛡️
+            - generic [ref=e304]: 52.0%
+            - button "Añadir Warden a favoritos" [ref=e305]:
+              - generic [ref=e306]: ☆
+          - generic [ref=e307]:
+            - heading "Warden" [level=4] [ref=e308]
+            - generic [ref=e309]:
+              - generic [ref=e310]: 7.6/6.5/11.1
+              - generic [ref=e311]: 461.833 games
+        - button "⚔️ 52.0% Añadir The Doorman a favoritos The Doorman 5.2/5.1/13.0 495.806 games" [ref=e312] [cursor=pointer]:
+          - generic [ref=e313]:
+            - generic [ref=e316]: ⚔️
+            - generic [ref=e319]: 52.0%
+            - button "Añadir The Doorman a favoritos" [ref=e320]:
+              - generic [ref=e321]: ☆
+          - generic [ref=e322]:
+            - heading "The Doorman" [level=4] [ref=e323]
+            - generic [ref=e324]:
+              - generic [ref=e325]: 5.2/5.1/13.0
+              - generic [ref=e326]: 495.806 games
+        - button "⚔️ ⚔️ 51.8% Añadir Infernus a favoritos Infernus 7.0/6.4/11.0 650.341 games" [ref=e327] [cursor=pointer]:
+          - generic [ref=e328]:
+            - generic [ref=e331]: ⚔️
+            - generic [ref=e332]: ⚔️
+            - generic [ref=e334]: 51.8%
+            - button "Añadir Infernus a favoritos" [ref=e335]:
+              - generic [ref=e336]: ☆
+          - generic [ref=e337]:
+            - heading "Infernus" [level=4] [ref=e338]
+            - generic [ref=e339]:
+              - generic [ref=e340]: 7.0/6.4/11.0
+              - generic [ref=e341]: 650.341 games
+        - button "⚔️ 51.6% Añadir Lady Geist a favoritos Lady Geist 6.2/6.4/11.8 460.812 games" [ref=e342] [cursor=pointer]:
+          - generic [ref=e343]:
+            - generic [ref=e346]: ⚔️
+            - generic [ref=e349]: 51.6%
+            - button "Añadir Lady Geist a favoritos" [ref=e350]:
+              - generic [ref=e351]: ☆
+          - generic [ref=e352]:
+            - heading "Lady Geist" [level=4] [ref=e353]
+            - generic [ref=e354]:
+              - generic [ref=e355]: 6.2/6.4/11.8
+              - generic [ref=e356]: 460.812 games
+        - button "⚔️ 51.0% Añadir Graves a favoritos Graves 5.7/7.2/10.6 572.361 games" [ref=e357] [cursor=pointer]:
+          - generic [ref=e358]:
+            - generic [ref=e361]: ⚔️
+            - generic [ref=e364]: 51.0%
+            - button "Añadir Graves a favoritos" [ref=e365]:
+              - generic [ref=e366]: ☆
+          - generic [ref=e367]:
+            - heading "Graves" [level=4] [ref=e368]
+            - generic [ref=e369]:
+              - generic [ref=e370]: 5.7/7.2/10.6
+              - generic [ref=e371]: 572.361 games
+        - button "⚔️ 50.9% Añadir Paige a favoritos Paige 3.3/5.6/14.7 542.507 games" [ref=e372] [cursor=pointer]:
+          - generic [ref=e373]:
+            - generic [ref=e376]: ⚔️
+            - generic [ref=e379]: 50.9%
+            - button "Añadir Paige a favoritos" [ref=e380]:
+              - generic [ref=e381]: ☆
+          - generic [ref=e382]:
+            - heading "Paige" [level=4] [ref=e383]
+            - generic [ref=e384]:
+              - generic [ref=e385]: 3.3/5.6/14.7
+              - generic [ref=e386]: 542.507 games
+        - button "⚔️ 50.7% Añadir Drifter a favoritos Drifter 8.3/7.7/12.2 600.170 games" [ref=e387] [cursor=pointer]:
+          - generic [ref=e388]:
+            - generic [ref=e391]: ⚔️
+            - generic [ref=e394]: 50.7%
+            - button "Añadir Drifter a favoritos" [ref=e395]:
+              - generic [ref=e396]: ☆
+          - generic [ref=e397]:
+            - heading "Drifter" [level=4] [ref=e398]
+            - generic [ref=e399]:
+              - generic [ref=e400]: 8.3/7.7/12.2
+              - generic [ref=e401]: 600.170 games
+        - button "⚔️ 50.4% Añadir Apollo a favoritos Apollo 7.3/6.4/12.2 490.278 games" [ref=e402] [cursor=pointer]:
+          - generic [ref=e403]:
+            - generic [ref=e406]: ⚔️
+            - generic [ref=e409]: 50.4%
+            - button "Añadir Apollo a favoritos" [ref=e410]:
+              - generic [ref=e411]: ☆
+          - generic [ref=e412]:
+            - heading "Apollo" [level=4] [ref=e413]
+            - generic [ref=e414]:
+              - generic [ref=e415]: 7.3/6.4/12.2
+              - generic [ref=e416]: 490.278 games
+        - button "⚔️ 🛡️ 50.3% Añadir Abrams a favoritos Abrams 5.9/7.0/12.5 404.779 games" [ref=e417] [cursor=pointer]:
+          - generic [ref=e418]:
+            - generic [ref=e421]: ⚔️
+            - generic [ref=e422]: 🛡️
+            - generic [ref=e424]: 50.3%
+            - button "Añadir Abrams a favoritos" [ref=e425]:
+              - generic [ref=e426]: ☆
+          - generic [ref=e427]:
+            - heading "Abrams" [level=4] [ref=e428]
+            - generic [ref=e429]:
+              - generic [ref=e430]: 5.9/7.0/12.5
+              - generic [ref=e431]: 404.779 games
+        - button "⚔️ 🛡️ 50.0% Añadir Mo & Krill a favoritos Mo & Krill 5.4/6.5/14.3 356.551 games" [ref=e432] [cursor=pointer]:
+          - generic [ref=e433]:
+            - generic [ref=e436]: ⚔️
+            - generic [ref=e437]: 🛡️
+            - generic [ref=e439]: 50.0%
+            - button "Añadir Mo & Krill a favoritos" [ref=e440]:
+              - generic [ref=e441]: ☆
+          - generic [ref=e442]:
+            - heading "Mo & Krill" [level=4] [ref=e443]
+            - generic [ref=e444]:
+              - generic [ref=e445]: 5.4/6.5/14.3
+              - generic [ref=e446]: 356.551 games
+        - button "⚔️ 50.0% Añadir Vyper a favoritos Vyper 8.3/7.3/9.6 302.978 games" [ref=e447] [cursor=pointer]:
+          - generic [ref=e448]:
+            - generic [ref=e451]: ⚔️
+            - generic [ref=e454]: 50.0%
+            - button "Añadir Vyper a favoritos" [ref=e455]:
+              - generic [ref=e456]: ☆
+          - generic [ref=e457]:
+            - heading "Vyper" [level=4] [ref=e458]
+            - generic [ref=e459]:
+              - generic [ref=e460]: 8.3/7.3/9.6
+              - generic [ref=e461]: 302.978 games
+        - button "⚔️ 49.8% Añadir Lash a favoritos Lash 6.6/6.0/13.8 608.989 games" [ref=e462] [cursor=pointer]:
+          - generic [ref=e463]:
+            - generic [ref=e466]: ⚔️
+            - generic [ref=e469]: 49.8%
+            - button "Añadir Lash a favoritos" [ref=e470]:
+              - generic [ref=e471]: ☆
+          - generic [ref=e472]:
+            - heading "Lash" [level=4] [ref=e473]
+            - generic [ref=e474]:
+              - generic [ref=e475]: 6.6/6.0/13.8
+              - generic [ref=e476]: 608.989 games
+        - button "⚔️ ⚔️ 49.6% Añadir Wraith a favoritos Wraith 6.9/6.0/9.7 523.336 games" [ref=e477] [cursor=pointer]:
+          - generic [ref=e478]:
+            - generic [ref=e481]: ⚔️
+            - generic [ref=e482]: ⚔️
+            - generic [ref=e484]: 49.6%
+            - button "Añadir Wraith a favoritos" [ref=e485]:
+              - generic [ref=e486]: ☆
+          - generic [ref=e487]:
+            - heading "Wraith" [level=4] [ref=e488]
+            - generic [ref=e489]:
+              - generic [ref=e490]: 6.9/6.0/9.7
+              - generic [ref=e491]: 523.336 games
+        - button "⚔️ ⚔️ 49.6% Añadir Yamato a favoritos Yamato 8.0/7.5/11.7 413.696 games" [ref=e492] [cursor=pointer]:
+          - generic [ref=e493]:
+            - generic [ref=e496]: ⚔️
+            - generic [ref=e497]: ⚔️
+            - generic [ref=e499]: 49.6%
+            - button "Añadir Yamato a favoritos" [ref=e500]:
+              - generic [ref=e501]: ☆
+          - generic [ref=e502]:
+            - heading "Yamato" [level=4] [ref=e503]
+            - generic [ref=e504]:
+              - generic [ref=e505]: 8.0/7.5/11.7
+              - generic [ref=e506]: 413.696 games
+        - button "⚔️ 49.5% Añadir Calico a favoritos Calico 7.6/6.2/12.8 265.588 games" [ref=e507] [cursor=pointer]:
+          - generic [ref=e508]:
+            - generic [ref=e511]: ⚔️
+            - generic [ref=e514]: 49.5%
+            - button "Añadir Calico a favoritos" [ref=e515]:
+              - generic [ref=e516]: ☆
+          - generic [ref=e517]:
+            - heading "Calico" [level=4] [ref=e518]
+            - generic [ref=e519]:
+              - generic [ref=e520]: 7.6/6.2/12.8
+              - generic [ref=e521]: 265.588 games
+        - button "⚔️ 49.2% Añadir Mina a favoritos Mina 8.1/6.2/11.0 763.485 games" [ref=e522] [cursor=pointer]:
+          - generic [ref=e523]:
+            - generic [ref=e526]: ⚔️
+            - generic [ref=e529]: 49.2%
+            - button "Añadir Mina a favoritos" [ref=e530]:
+              - generic [ref=e531]: ☆
+          - generic [ref=e532]:
+            - heading "Mina" [level=4] [ref=e533]
+            - generic [ref=e534]:
+              - generic [ref=e535]: 8.1/6.2/11.0
+              - generic [ref=e536]: 763.485 games
+        - button "⚔️ ⚔️ 48.5% Añadir Vindicta a favoritos Vindicta 7.9/6.2/11.1 412.166 games" [ref=e537] [cursor=pointer]:
+          - generic [ref=e538]:
+            - generic [ref=e541]: ⚔️
+            - generic [ref=e542]: ⚔️
+            - generic [ref=e544]: 48.5%
+            - button "Añadir Vindicta a favoritos" [ref=e545]:
+              - generic [ref=e546]: ☆
+          - generic [ref=e547]:
+            - heading "Vindicta" [level=4] [ref=e548]
+            - generic [ref=e549]:
+              - generic [ref=e550]: 7.9/6.2/11.1
+              - generic [ref=e551]: 412.166 games
+      - generic [ref=e552]:
+        - button "←" [disabled] [ref=e553]
+        - button "1" [ref=e554] [cursor=pointer]
+        - button "2" [ref=e555] [cursor=pointer]
+        - button "3" [ref=e556] [cursor=pointer]
+        - button "→" [ref=e557] [cursor=pointer]

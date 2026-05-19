@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useAchievements } from './useAchievements';
 
 const FAVORITES_KEY = 'deadlockcoach_favorites';
 const NOTES_KEY = 'deadlockcoach_notes';
@@ -34,6 +35,7 @@ export function useFavorites() {
   const [notes, setNotes] = useState(() => readStorage(NOTES_KEY, {}));
   const [categories, setCategories] = useState(() => readStorage(CATEGORIES_KEY, defaultCategories));
   const [playerProfiles, setPlayerProfiles] = useState(() => readStorage(PLAYER_PROFILES_KEY, []));
+  const { trackFavorite } = useAchievements();
 
   useEffect(() => {
     writeStorage(FAVORITES_KEY, favorites);
@@ -52,18 +54,34 @@ export function useFavorites() {
   }, [playerProfiles]);
 
   const toggleHero = useCallback((heroId) => {
-    setFavorites((prev) => ({
-      ...prev,
-      heroes: prev.heroes.includes(heroId) ? prev.heroes.filter((id) => id !== heroId) : [...prev.heroes, heroId],
-    }));
-  }, []);
+    let isAdded = false;
+    setFavorites((prev) => {
+      const exists = prev.heroes.includes(heroId);
+      isAdded = !exists;
+      return {
+        ...prev,
+        heroes: exists ? prev.heroes.filter((id) => id !== heroId) : [...prev.heroes, heroId],
+      };
+    });
+    if (isAdded) {
+      trackFavorite();
+    }
+  }, [trackFavorite]);
 
   const toggleBuild = useCallback((buildId) => {
-    setFavorites((prev) => ({
-      ...prev,
-      builds: prev.builds.includes(buildId) ? prev.builds.filter((id) => id !== buildId) : [...prev.builds, buildId],
-    }));
-  }, []);
+    let isAdded = false;
+    setFavorites((prev) => {
+      const exists = prev.builds.includes(buildId);
+      isAdded = !exists;
+      return {
+        ...prev,
+        builds: exists ? prev.builds.filter((id) => id !== buildId) : [...prev.builds, buildId],
+      };
+    });
+    if (isAdded) {
+      trackFavorite();
+    }
+  }, [trackFavorite]);
 
   const isHeroFavorite = useCallback((heroId) => favorites.heroes.includes(heroId), [favorites.heroes]);
 
@@ -72,11 +90,19 @@ export function useFavorites() {
   }, [favorites.builds]);
 
   const toggleItem = useCallback((itemId) => {
-    setFavorites((prev) => ({
-      ...prev,
-      items: prev.items.includes(itemId) ? prev.items.filter((id) => id !== itemId) : [...prev.items, itemId],
-    }));
-  }, []);
+    let isAdded = false;
+    setFavorites((prev) => {
+      const exists = prev.items.includes(itemId);
+      isAdded = !exists;
+      return {
+        ...prev,
+        items: exists ? prev.items.filter((id) => id !== itemId) : [...prev.items, itemId],
+      };
+    });
+    if (isAdded) {
+      trackFavorite();
+    }
+  }, [trackFavorite]);
 
   const isItemFavorite = useCallback((itemId) => favorites.items.includes(itemId), [favorites.items]);
 
@@ -140,8 +166,10 @@ export function useFavorites() {
 
   // Player profiles functionality
   const addPlayerProfile = useCallback((accountId, playerName, avatarUrl) => {
+    let isAdded = false;
     setPlayerProfiles((prev) => {
       if (prev.some((profile) => profile.accountId === accountId)) return prev;
+      isAdded = true;
       return [
         ...prev,
         {
@@ -152,7 +180,10 @@ export function useFavorites() {
         },
       ];
     });
-  }, []);
+    if (isAdded) {
+      trackFavorite();
+    }
+  }, [trackFavorite]);
 
   const removePlayerProfile = useCallback((accountId) => {
     setPlayerProfiles((prev) => prev.filter((profile) => profile.accountId !== accountId));

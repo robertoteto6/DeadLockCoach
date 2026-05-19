@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback } from "react";
 import { useApi } from "../hooks/useApi";
 import {
   getLeaderboard,
@@ -29,23 +29,30 @@ export default function Leaderboard() {
   const [selectedHero, setSelectedHero] = useState("");
   const PAGE_SIZE = 25;
 
-  const { data: heroes, loading: heroesLoading } = useApi((opts) => getHeroes(opts));
+  const { data: heroes, loading: heroesLoading } = useApi(getHeroes);
+
+  const fetchGlobalLeaderboard = useCallback((opts) => getLeaderboard(region, opts), [region]);
+
   const {
     data: leaderboard,
     loading: globalLoading,
     error: globalError,
     refetch: refetchGlobal,
-  } = useApi((opts) => getLeaderboard(region, opts), [region], { enabled: viewMode === "global" });
+  } = useApi(fetchGlobalLeaderboard, [fetchGlobalLeaderboard], { enabled: viewMode === "global" });
+
+  const fetchHeroLeaderboard = useCallback(
+    (opts) => (selectedHero ? getLeaderboardByHero(region, selectedHero, opts) : Promise.resolve(null)),
+    [region, selectedHero]
+  );
+
   const {
     data: heroLeaderboard,
     loading: heroLoading,
     error: heroError,
     refetch: refetchHero,
-  } = useApi(
-    (opts) => (selectedHero ? getLeaderboardByHero(region, selectedHero, opts) : null),
-    [region, selectedHero],
-    { enabled: viewMode === "hero" && !!selectedHero }
-  );
+  } = useApi(fetchHeroLeaderboard, [fetchHeroLeaderboard], {
+    enabled: viewMode === "hero" && !!selectedHero,
+  });
 
   const heroList = useMemo(() => {
     if (!heroes) return [];

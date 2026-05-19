@@ -47,6 +47,22 @@ export default function KeyboardShortcuts({ isOpen, onClose, modalRef }) {
         { key: "Enter", action: "Seleccionar resultado" },
       ],
     },
+    {
+      category: "Atajos de Página",
+      keys: [
+        { key: "?", action: "Mostrar / ocultar este panel" },
+        { key: "← / →", action: "Página anterior / siguiente" },
+        { key: "S", action: "Alternar ordenación" },
+        { key: "V", action: "Alternar vista (Cuadrícula / Compacta)" },
+      ],
+    },
+    {
+      category: "Juego en Directo",
+      keys: [
+        { key: "R", action: "Refrescar datos de partida" },
+        { key: "M", action: "Minimizar / maximizar overlay" },
+      ],
+    },
   ];
 
   return (

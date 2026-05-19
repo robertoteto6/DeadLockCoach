@@ -1,8 +1,8 @@
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { useApi } from "../hooks/useApi";
 import { useData } from "../context/DataContext";
 import { useNavigate } from "react-router-dom";
-import { getHeroCounterStats, getHeroImageUrl } from "../api/deadlockApi";
+import { getHeroCounterStats, getHeroImageUrl, getHeroBanStats } from "../api/deadlockApi";
 import { analyzeWinRate } from "../utils/coachingEngine";
 import { WinRateIndicator } from "../components/common/StatBar";
 import { PageLoader } from "../components/common/LoadingSkeleton";
@@ -10,18 +10,99 @@ import ErrorMessage from "../components/common/ErrorMessage";
 import Breadcrumb from "../components/common/Breadcrumb";
 import { useToast } from "../components/common/Toast";
 import ImageWithFallback from "../components/common/ImageWithFallback";
+import { useAchievements } from "../hooks/useAchievements";
 import "./CounterPick.css";
+
+const MAX_SELECTED_ENEMIES = 6;
+const MIN_COUNTER_MATCHES = 50;
+const MAX_RECOMMENDATIONS = 12;
+
+function asArray(value) {
+  if (Array.isArray(value)) return value;
+  if (Array.isArray(value?.data)) return value.data;
+  return [];
+}
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function getMatchCount(entry) {
+  return Number(entry?.matches ?? entry?.matches_played ?? 0);
+}
+
+function getCounterWinRate(entry) {
+  const matches = getMatchCount(entry);
+  if (!matches) return 50;
+  return (entry.wins / matches) * 100;
+}
+
+function getConfidence(totalMatches, coverage) {
+  const sampleScore = clamp(Math.log10(Math.max(totalMatches, 1)) / 4, 0, 1);
+  return Math.round((sampleScore * 0.55 + coverage * 0.45) * 100);
+}
+
+function getConfidenceLabel(confidence) {
+  if (confidence >= 78) return "Alta";
+  if (confidence >= 55) return "Media";
+  return "Baja";
+}
+
+function getBanRate(entry) {
+  if (!entry) return 0;
+  if (entry.ban_rate !== undefined) {
+    return entry.ban_rate * (entry.ban_rate <= 1 ? 100 : 1);
+  }
+  return (entry.bans / (entry.total_matches || 1)) * 100;
+}
+
+function getPresenceLabel(presenceRate) {
+  if (presenceRate >= 35) return "Muy disputado";
+  if (presenceRate >= 18) return "Disputado";
+  return "Disponible";
+}
 
 export default function CounterPick() {
   const navigate = useNavigate();
   const { success } = useToast();
-  const { heroes, heroMap, heroesLoading, heroesError, refetchHeroes } = useData();
+  const { heroes, heroMap, heroesLoading, heroesError, refetchHeroes, heroStats } = useData();
+  const { trackCounterPickUse } = useAchievements();
+  const trackedCompositionsRef = useRef(new Set());
+
+  const [eloFilter, setEloFilter] = useState("all");
+
+  const eloParams = useMemo(() => {
+    if (eloFilter === "high") return { min_average_badge: 81 };
+    if (eloFilter === "medium") return { min_average_badge: 51, max_average_badge: 80 };
+    if (eloFilter === "low") return { max_average_badge: 50 };
+    return {};
+  }, [eloFilter]);
+
+  const fetchCounters = useCallback(
+    (opts) =>
+      getHeroCounterStats(
+        { same_lane_filter: false, min_matches: MIN_COUNTER_MATCHES, ...eloParams },
+        opts
+      ),
+    [eloParams]
+  );
+
   const {
     data: counters,
     loading: countersLoading,
     error: countersError,
     refetch: refetchCounters,
-  } = useApi((opts) => getHeroCounterStats({ same_lane_filter: false, min_matches: 50 }, opts));
+  } = useApi(fetchCounters, [fetchCounters]);
+
+  const fetchBanStats = useCallback(
+    (opts) => getHeroBanStats(eloParams, opts),
+    [eloParams]
+  );
+
+  const {
+    data: banStats,
+  } = useApi(fetchBanStats, [fetchBanStats]);
+
   const [selectedEnemies, setSelectedEnemies] = useState([]);
   const [search, setSearch] = useState("");
   const [history, setHistory] = useState(() => {
@@ -52,34 +133,117 @@ export default function CounterPick() {
 
   // Calculate best counter-picks against selected enemies
   const recommendations = useMemo(() => {
-    if (!counters || selectedEnemies.length === 0) return [];
+    const counterList = asArray(counters);
+    if (counterList.length === 0 || selectedEnemies.length === 0) return [];
 
-    // For each hero, calculate combined win rate against all selected enemies
+    const selectedSet = new Set(selectedEnemies);
     const heroScores = {};
 
-    counters.forEach((c) => {
-      if (selectedEnemies.includes(c.enemy_hero_id) && !selectedEnemies.includes(c.hero_id)) {
+    counterList.forEach((c) => {
+      const matches = getMatchCount(c);
+      if (selectedSet.has(c.enemy_hero_id) && !selectedSet.has(c.hero_id) && matches > 0) {
         if (!heroScores[c.hero_id]) {
-          heroScores[c.hero_id] = { totalWr: 0, count: 0, totalMatches: 0 };
+          heroScores[c.hero_id] = {
+            weightedWr: 0,
+            count: 0,
+            totalMatches: 0,
+            matchups: [],
+          };
         }
-        heroScores[c.hero_id].totalWr += (c.wins / c.matches) * 100;
+        const winRate = getCounterWinRate(c);
+        heroScores[c.hero_id].weightedWr += winRate * matches;
         heroScores[c.hero_id].count += 1;
-        heroScores[c.hero_id].totalMatches += c.matches;
+        heroScores[c.hero_id].totalMatches += matches;
+        heroScores[c.hero_id].matchups.push({
+          enemyId: c.enemy_hero_id,
+          enemyName: heroMap[c.enemy_hero_id]?.name || `Hero #${c.enemy_hero_id}`,
+          winRate,
+          matches,
+        });
       }
     });
 
     return Object.entries(heroScores)
-      .map(([heroId, score]) => ({
-        heroId: parseInt(heroId),
-        hero: heroMap[parseInt(heroId)],
-        avgWinRate: score.totalWr / score.count,
-        matchupsAnalyzed: score.count,
-        totalMatches: score.totalMatches,
-      }))
+      .map(([heroId, score]) => {
+        const coverage = selectedEnemies.length > 0 ? score.count / selectedEnemies.length : 0;
+        const avgWinRate = score.weightedWr / score.totalMatches;
+        const confidence = getConfidence(score.totalMatches, coverage);
+        const sortedMatchups = [...score.matchups].sort((a, b) => b.winRate - a.winRate);
+
+        return {
+          heroId: parseInt(heroId),
+          hero: heroMap[parseInt(heroId)],
+          avgWinRate,
+          score: avgWinRate + coverage * 3 + confidence * 0.03,
+          confidence,
+          confidenceLabel: getConfidenceLabel(confidence),
+          coverage,
+          matchupsAnalyzed: score.count,
+          totalMatches: score.totalMatches,
+          bestMatchup: sortedMatchups[0],
+          weakestMatchup: sortedMatchups[sortedMatchups.length - 1],
+          matchups: sortedMatchups,
+        };
+      })
       .filter((r) => r.hero && r.matchupsAnalyzed >= Math.min(selectedEnemies.length, 3))
-      .sort((a, b) => b.avgWinRate - a.avgWinRate)
-      .slice(0, 12);
+      .sort((a, b) => b.score - a.score)
+      .slice(0, MAX_RECOMMENDATIONS);
   }, [counters, selectedEnemies, heroMap]);
+
+  const banMap = useMemo(() => {
+    const map = {};
+    if (!banStats) return map;
+    const list = asArray(banStats);
+    list.forEach((b) => {
+      map[b.hero_id] = b;
+    });
+    return map;
+  }, [banStats]);
+
+  const recWithStats = useMemo(() => {
+    const totalMatchesSum = heroStats ? heroStats.reduce((acc, s) => acc + s.matches, 0) : 0;
+    const approxTotalGames = totalMatchesSum / 12 || 1;
+
+    return recommendations.map((rec) => {
+      const hStats = heroStats?.find((s) => s.hero_id === rec.heroId);
+      const hBans = banMap[rec.heroId];
+      const pickRate = hStats ? clamp((hStats.matches / approxTotalGames) * 100, 0, 100) : 0;
+      const banRate = clamp(getBanRate(hBans), 0, 100);
+      const presenceRate = clamp(pickRate + banRate, 0, 100);
+
+      return {
+        ...rec,
+        pickRate,
+        banRate,
+        presenceRate,
+        presenceLabel: getPresenceLabel(presenceRate),
+      };
+    });
+  }, [recommendations, heroStats, banMap]);
+
+  // Track a completed analysis once per enemy composition and Elo filter.
+  useEffect(() => {
+    if (selectedEnemies.length === 0 || recWithStats.length === 0) return;
+    const compositionKey = `${eloFilter}:${[...selectedEnemies].sort((a, b) => a - b).join("-")}`;
+    if (trackedCompositionsRef.current.has(compositionKey)) return;
+    trackedCompositionsRef.current.add(compositionKey);
+    trackCounterPickUse();
+  }, [eloFilter, selectedEnemies, recWithStats.length, trackCounterPickUse]);
+
+  const draftSummary = useMemo(() => {
+    if (selectedEnemies.length === 0 || recWithStats.length === 0) return null;
+    const topPick = recWithStats[0];
+    const highConfidenceCount = recWithStats.filter((rec) => rec.confidence >= 78).length;
+    const averageCoverage =
+      recWithStats.reduce((acc, rec) => acc + rec.coverage, 0) / recWithStats.length;
+
+    return {
+      topPick,
+      highConfidenceCount,
+      averageCoverage: Math.round(averageCoverage * 100),
+      poolSize: recWithStats.length,
+    };
+  }, [selectedEnemies.length, recWithStats]);
 
   // Save current selection to history
   const saveToHistory = useCallback(() => {
@@ -101,7 +265,7 @@ export default function CounterPick() {
   const toggleEnemy = (heroId) => {
     setSelectedEnemies((prev) => {
       if (prev.includes(heroId)) return prev.filter((id) => id !== heroId);
-      if (prev.length >= 6) return prev;
+      if (prev.length >= MAX_SELECTED_ENEMIES) return prev;
       return [...prev, heroId];
     });
   };
@@ -136,17 +300,43 @@ export default function CounterPick() {
   return (
     <div className="page-content animate-in">
       <Breadcrumb items={[{ label: "Counter-Pick" }]} />
-      <div className="page-header">
-        <h1>🎯 Asesor de Counter-Pick</h1>
-        <p>
-          Selecciona los héroes enemigos y te recomendaremos los mejores counter-picks basados en
-          datos estadísticos.
-        </p>
+      <div className="page-header cp-page-header">
+        <div>
+          <h1>🎯 Asesor de Counter-Pick</h1>
+          <p>
+            Selecciona los héroes enemigos y te recomendaremos los mejores counter-picks basados en
+            datos estadísticos.
+          </p>
+        </div>
+        <select
+          value={eloFilter}
+          onChange={(e) => setEloFilter(e.target.value)}
+          className="elo-select"
+          aria-label="Filtrar por Elo"
+        >
+          <option value="all">Meta Global (Todos)</option>
+          <option value="high">Elo Alto (Obelisk+)</option>
+          <option value="medium">Elo Medio (Ritualist-Archon)</option>
+          <option value="low">Elo Bajo (Initiate-Arcanist)</option>
+        </select>
       </div>
 
       {/* Selected Enemies */}
       <div className="glass-card cp-selected-section">
-        <h3>Composición Enemiga ({selectedEnemies.length}/6)</h3>
+        <div className="cp-section-header">
+          <div>
+            <h3>Composición Enemiga ({selectedEnemies.length}/{MAX_SELECTED_ENEMIES})</h3>
+            <span className="cp-section-kicker">
+              El ranking pondera winrate, muestra y cobertura de los enemigos marcados.
+            </span>
+          </div>
+          {draftSummary && (
+            <div className="cp-draft-score" aria-label="Resumen del análisis">
+              <strong>{draftSummary.topPick.hero.name}</strong>
+              <span>{draftSummary.topPick.avgWinRate.toFixed(1)}% WR ajustado</span>
+            </div>
+          )}
+        </div>
         <div className="cp-selected-heroes">
           {selectedEnemies.length === 0 ? (
             <p className="cp-hint">Selecciona héroes enemigos de la lista inferior</p>
@@ -254,10 +444,34 @@ export default function CounterPick() {
         </div>
       )}
 
+      {draftSummary && (
+        <div className="cp-insight-strip" aria-label="Resumen de counter-picks">
+          <div>
+            <span className="cp-insight-label">Mejor pick</span>
+            <strong>{draftSummary.topPick.hero.name}</strong>
+          </div>
+          <div>
+            <span className="cp-insight-label">Cobertura media</span>
+            <strong>{draftSummary.averageCoverage}%</strong>
+          </div>
+          <div>
+            <span className="cp-insight-label">Opciones fiables</span>
+            <strong>{draftSummary.highConfidenceCount}/{draftSummary.poolSize}</strong>
+          </div>
+          <div>
+            <span className="cp-insight-label">Disponibilidad</span>
+            <strong>{draftSummary.topPick.presenceLabel}</strong>
+          </div>
+        </div>
+      )}
+
       <div className="cp-grid">
         {/* Hero Picker */}
         <div className="glass-card cp-picker">
-          <h3>Seleccionar Enemigos</h3>
+          <div className="cp-picker-title">
+            <h3>Seleccionar Enemigos</h3>
+            {search && <button className="btn btn-ghost btn-sm" onClick={() => setSearch("")}>Limpiar</button>}
+          </div>
           <input
             type="text"
             className="input"
@@ -267,6 +481,9 @@ export default function CounterPick() {
             id="counter-pick-search"
           />
           <div className="cp-hero-list">
+            {filteredHeroes.length === 0 && (
+              <div className="cp-empty-inline">No hay héroes que coincidan con la búsqueda.</div>
+            )}
             {filteredHeroes.map((hero) => (
               <div
                 key={hero.id}
@@ -303,7 +520,14 @@ export default function CounterPick() {
         {/* Recommendations */}
         <div className="cp-recommendations">
           <div className="glass-card">
-            <h3>🏆 Counter-Picks Recomendados</h3>
+            <div className="cp-results-header">
+              <div>
+                <h3>Counter-Picks Recomendados</h3>
+                {selectedEnemies.length > 0 && !countersLoading && !countersError && (
+                  <span>{recWithStats.length} opciones ordenadas por fortaleza y confianza</span>
+                )}
+              </div>
+            </div>
             {countersLoading ? (
               <PageLoader />
             ) : countersError ? (
@@ -316,11 +540,11 @@ export default function CounterPick() {
             ) : recommendations.length === 0 ? (
               <div className="empty-state">
                 <span className="empty-icon">📊</span>
-                <p>Cargando datos de matchups...</p>
+                <p>No hay suficientes matchups para esa composición con el filtro actual</p>
               </div>
             ) : (
               <div className="cp-results">
-                {recommendations.map((rec, i) => {
+                {recWithStats.map((rec, i) => {
                   const tier = analyzeWinRate(rec.avgWinRate);
                   return (
                     <div
@@ -338,12 +562,33 @@ export default function CounterPick() {
                       />
                       <div className="cp-result-info">
                         <span className="cp-result-name">{rec.hero.name}</span>
-                        <span className="cp-result-meta">
-                          {rec.matchupsAnalyzed} matchups • {rec.totalMatches.toLocaleString()}{" "}
-                          games
+                        <div className="cp-result-meta">
+                          <span>{rec.matchupsAnalyzed}/{selectedEnemies.length} matchups</span>
+                          <span>{rec.totalMatches.toLocaleString()} partidas</span>
+                          <span>Confianza {rec.confidenceLabel}</span>
+                        </div>
+                        <div className="cp-matchup-line">
+                          <span>
+                            Mejor vs {rec.bestMatchup?.enemyName}:{" "}
+                            <strong>{rec.bestMatchup?.winRate.toFixed(1)}%</strong>
+                          </span>
+                          {rec.weakestMatchup && rec.weakestMatchup.enemyId !== rec.bestMatchup?.enemyId && (
+                            <span>
+                              Riesgo vs {rec.weakestMatchup.enemyName}:{" "}
+                              <strong>{rec.weakestMatchup.winRate.toFixed(1)}%</strong>
+                            </span>
+                          )}
+                        </div>
+                        <span className="cp-result-presence" title="Presencia total estimada: pick rate + ban rate">
+                          {rec.presenceLabel}: {rec.presenceRate.toFixed(1)}% presencia
                         </span>
                       </div>
-                      <WinRateIndicator winRate={rec.avgWinRate} size="md" />
+                      <div className="cp-result-metrics">
+                        <WinRateIndicator winRate={rec.avgWinRate} size="md" />
+                        <span className="cp-confidence-meter" title="Confianza por muestra y cobertura">
+                          {rec.confidence}%
+                        </span>
+                      </div>
                       <div
                         className="cp-result-tier"
                         style={{ background: tier.color, color: "#0a0a0f" }}

@@ -19,11 +19,18 @@ dist-ssr
 .idea
 .DS_Store
 Thumbs.db
+desktop.ini
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
+*.bak
+*.tmp
+*.temp
+*~
+*.orig
+*.rej
 
 # Build directories
 dist-electron
@@ -37,6 +44,7 @@ build/*
 # Cache
 .cache
 *.eslintcache
+*.prettiercache
 .vite/
 
 # Environment variables
@@ -50,8 +58,7 @@ coverage-final.json
 *.lcov
 
 # Lint reports
-lint-report.json
-lint-report2.json
+lint-report*.json
 
 # Local agent/tooling state
 .commandcode/

@@ -14,6 +14,7 @@ import Breadcrumb from "../components/common/Breadcrumb";
 import Pagination from "../components/common/Pagination";
 import ItemCard from "../components/common/ItemCard";
 import { exportItems, exportItemsJSON } from "../utils/exportItemsData";
+import useKeyboardShortcuts from "../hooks/useKeyboardShortcuts";
 import "./Items.css";
 
 const CATEGORY_MAP = {
@@ -26,12 +27,14 @@ export default function Items() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { success, info } = useToast();
   const { items, itemsLoading, itemsError, refetchItems } = useData();
+  const fetchItemStats = useCallback((opts) => getItemStats({ min_matches: 200 }, opts), []);
+
   const {
     data: itemStats,
     loading: statsLoading,
     error: statsError,
     refetch: refetchStats,
-  } = useApi((opts) => getItemStats({ min_matches: 200 }, opts));
+  } = useApi(fetchItemStats, [fetchItemStats]);
   const { favorites, toggleItem, isItemFavorite } = useFavorites();
   const { addRecentItem } = useRecentItems();
 
@@ -346,6 +349,17 @@ export default function Items() {
     [addRecentItem]
   );
 
+  useKeyboardShortcuts({
+    onNextPage: () => setPage((p) => Math.min(totalPages, p + 1)),
+    onPrevPage: () => setPage((p) => Math.max(1, p - 1)),
+    onCycleSort: () => {
+      const fields = ["winrate", "pickrate", "cost", "name"];
+      const nextIndex = (fields.indexOf(sortBy) + 1) % fields.length;
+      setSortBy(fields[nextIndex]);
+    },
+    onToggleView: () => setViewMode((v) => (v === "table" ? "grid" : "table")),
+  });
+
   if (loading) return <PageLoader />;
   if (error)
     return (
@@ -594,7 +608,9 @@ export default function Items() {
         </div>
 
         <div className="items-sort">
-          <span className="sort-label">Ordenar por:</span>
+          <span className="sort-label">
+            Ordenar por <kbd title="Presiona 'S' para cambiar orden" style={{ marginLeft: '4px', fontSize: '0.75em', padding: '1px 5px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '3px', color: 'var(--text-muted)', fontFamily: 'monospace' }}>S</kbd>:
+          </span>
           <select className="input" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
             <option value="winrate">Win Rate</option>
             <option value="pickrate">Partidas</option>
@@ -618,6 +634,7 @@ export default function Items() {
           >
             ⊞
           </button>
+          <kbd title="Presiona 'V' para alternar vista" style={{ marginLeft: '6px', fontSize: '0.75em', padding: '2px 5px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '3px', color: 'var(--text-muted)', fontFamily: 'monospace', alignSelf: 'center' }}>V</kbd>
         </div>
       </div>
 

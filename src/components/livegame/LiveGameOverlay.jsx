@@ -20,6 +20,7 @@ export default function LiveGameOverlay({
   getGamePhase,
   onExpand,
   onClose,
+  purchasedItems = [],
 }) {
   const [isMinimized, setIsMinimized] = useState(false);
   const [showItems, setShowItems] = useState(true);
@@ -27,10 +28,12 @@ export default function LiveGameOverlay({
   const gamePhase = getGamePhase();
   const elapsedTime = getElapsedTime();
 
-  // Get top 3 items for current phase
+  // Get top 3 items for current phase, excluding purchased ones
   const topItems = useMemo(() => {
-    return itemRecommendations?.slice(0, 3) || [];
-  }, [itemRecommendations]);
+    return itemRecommendations
+      ?.filter((rec) => !purchasedItems.includes(rec.item.id))
+      .slice(0, 3) || [];
+  }, [itemRecommendations, purchasedItems]);
 
   // Get overall counter status
   const counterStatus = useMemo(() => {

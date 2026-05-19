@@ -1,12 +1,75 @@
-const { app, BrowserWindow, ipcMain } = require("electron");
+const { app, BrowserWindow, ipcMain, shell } = require("electron");
 const path = require("path");
 const { autoUpdater } = require("electron-updater");
 
-// Enable live reload for development
 const isDev = process.env.NODE_ENV === "development" || !app.isPackaged;
-const allowedExternalProtocols = new Set(["https:", "http:"]);
+const allowedExternalProtocols = new Set(["https:", "mailto:"]);
+const devServerUrl = process.env.VITE_DEV_SERVER_URL || "http://localhost:5173";
+const devWebSocketUrl = devServerUrl.replace(/^http/, "ws");
 
 let mainWindow;
+
+if (process.platform === "win32") {
+  app.setAppUserModelId("com.deadlockcoach.app");
+}
+
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+
+if (!gotSingleInstanceLock) {
+  app.quit();
+}
+
+function sendToMainWindow(channel, payload) {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    return;
+  }
+
+  mainWindow.webContents.send(channel, payload);
+}
+
+function serializeError(err) {
+  return {
+    message: err?.message || "Unknown error",
+    name: err?.name || "Error",
+  };
+}
+
+function isSafeExternalUrl(rawUrl) {
+  try {
+    const parsedUrl = new URL(String(rawUrl));
+    return allowedExternalProtocols.has(parsedUrl.protocol) ? parsedUrl : null;
+  } catch {
+    return null;
+  }
+}
+
+function buildCsp() {
+  const commonDirectives = [
+    "default-src 'self'",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "style-src-elem 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com",
+    "img-src 'self' data: https:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ];
+
+  if (isDev) {
+    return [
+      ...commonDirectives,
+      `script-src 'self' 'unsafe-inline' 'unsafe-eval' ${devServerUrl}`,
+      `connect-src 'self' ${devServerUrl} ${devWebSocketUrl} https:`,
+    ].join("; ");
+  }
+
+  return [
+    ...commonDirectives,
+    "script-src 'self' 'unsafe-inline'",
+    "connect-src 'self' https:",
+  ].join("; ");
+}
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -18,53 +81,60 @@ function createWindow() {
       nodeIntegration: false,
       contextIsolation: true,
       preload: path.join(__dirname, "preload.cjs"),
-      webSecurity: !isDev, // Disable in dev to avoid CORS issues
-      additionalArguments: [`--app-path=${__dirname}`],
+      sandbox: true,
+      webSecurity: true,
     },
     icon: path.join(__dirname, "../build/icon.png"),
     show: false,
     titleBarStyle: "default",
   });
 
-  // Load the app
   if (isDev) {
-    // In development, load from Vite dev server
-    mainWindow.loadURL("http://localhost:5173");
+    mainWindow.loadURL(devServerUrl);
     mainWindow.webContents.openDevTools();
   } else {
-    // In production, load the built files
     mainWindow.loadFile(path.join(__dirname, "../dist/index.html"));
   }
 
-  // Set CSP headers for security
-  const cspDev = isDev
-    ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' http://localhost:5173; connect-src 'self' http://localhost:5173 https:; "
-    : "script-src 'self' 'unsafe-inline'; connect-src 'self' https:; ";
-
   mainWindow.webContents.session.webRequest.onHeadersReceived((details, callback) => {
     const headers = { ...details.responseHeaders };
-    // Remove any existing CSP headers to avoid conflicts
     Object.keys(headers).forEach((key) => {
       if (key.toLowerCase() === "content-security-policy") {
         delete headers[key];
       }
     });
-    headers["content-security-policy"] = [
-      "default-src 'self'; " +
-        cspDev +
-        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
-        "style-src-elem 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
-        "font-src 'self' https://fonts.gstatic.com; " +
-        "img-src 'self' data: https:; ",
-    ];
+    headers["content-security-policy"] = [buildCsp()];
     callback({ responseHeaders: headers });
   });
 
-  // Show window when ready to prevent visual flash
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    const parsedUrl = isSafeExternalUrl(url);
+
+    if (parsedUrl) {
+      shell.openExternal(parsedUrl.toString());
+    }
+
+    return { action: "deny" };
+  });
+
+  mainWindow.webContents.on("will-navigate", (event, url) => {
+    const currentUrl = mainWindow.webContents.getURL();
+
+    if (url === currentUrl || (isDev && url.startsWith(devServerUrl))) {
+      return;
+    }
+
+    event.preventDefault();
+
+    const parsedUrl = isSafeExternalUrl(url);
+    if (parsedUrl) {
+      shell.openExternal(parsedUrl.toString());
+    }
+  });
+
   mainWindow.once("ready-to-show", () => {
     mainWindow.show();
 
-    // Check for updates in production
     if (!isDev) {
       autoUpdater.checkForUpdatesAndNotify();
     }
@@ -75,30 +145,23 @@ function createWindow() {
   });
 }
 
-// Auto-updater events
 autoUpdater.on("checking-for-update", () => {
   console.info("Checking for update...");
 });
 
 autoUpdater.on("update-available", (info) => {
   console.info("Update available.", info);
-  if (mainWindow) {
-    mainWindow.webContents.send("update-available", info);
-  }
+  sendToMainWindow("update-available", info);
 });
 
 autoUpdater.on("update-not-available", (info) => {
   console.info("Update not available.", info);
-  if (mainWindow) {
-    mainWindow.webContents.send("update-not-available", info);
-  }
+  sendToMainWindow("update-not-available", info);
 });
 
 autoUpdater.on("error", (err) => {
   console.error("Error in auto-updater.", err);
-  if (mainWindow) {
-    mainWindow.webContents.send("update-error", err);
-  }
+  sendToMainWindow("update-error", serializeError(err));
 });
 
 autoUpdater.on("download-progress", (progressObj) => {
@@ -106,20 +169,29 @@ autoUpdater.on("download-progress", (progressObj) => {
   log_message = log_message + " - Downloaded " + progressObj.percent + "%";
   log_message = log_message + " (" + progressObj.transferred + "/" + progressObj.total + ")";
   console.info(log_message);
-  if (mainWindow) {
-    mainWindow.webContents.send("download-progress", progressObj);
-  }
+  sendToMainWindow("download-progress", progressObj);
 });
 
 autoUpdater.on("update-downloaded", (info) => {
   console.info("Update downloaded", info);
-  if (mainWindow) {
-    mainWindow.webContents.send("update-downloaded", info);
-  }
+  sendToMainWindow("update-downloaded", info);
 });
 
-// App event handlers
-app.whenReady().then(createWindow);
+if (gotSingleInstanceLock) {
+  app.whenReady().then(createWindow);
+}
+
+app.on("second-instance", () => {
+  if (!mainWindow) {
+    return;
+  }
+
+  if (mainWindow.isMinimized()) {
+    mainWindow.restore();
+  }
+
+  mainWindow.focus();
+});
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") {
@@ -133,30 +205,40 @@ app.on("activate", () => {
   }
 });
 
-// Handle external links
 ipcMain.handle("open-external", async (_event, url) => {
-  const { shell } = require("electron");
-  const parsedUrl = new URL(String(url));
-  if (!allowedExternalProtocols.has(parsedUrl.protocol)) {
-    throw new Error(`Unsupported external URL protocol: ${parsedUrl.protocol}`);
+  const parsedUrl = isSafeExternalUrl(url);
+
+  if (!parsedUrl) {
+    throw new Error("Unsupported external URL");
   }
+
   await shell.openExternal(parsedUrl.toString());
 });
 
-// Get app version
 ipcMain.handle("get-app-version", () => {
   return app.getVersion();
 });
 
-// Auto-updater IPC handlers
 ipcMain.handle("check-for-updates", async () => {
+  if (isDev) {
+    return null;
+  }
+
   return await autoUpdater.checkForUpdates();
 });
 
 ipcMain.handle("download-update", async () => {
+  if (isDev) {
+    return [];
+  }
+
   return await autoUpdater.downloadUpdate();
 });
 
 ipcMain.handle("install-update", () => {
+  if (isDev) {
+    return;
+  }
+
   autoUpdater.quitAndInstall();
 });

@@ -29,6 +29,7 @@ const Compare = lazy(() => import("./pages/Compare"));
 const LiveGame = lazy(() => import("./pages/LiveGame"));
 const ActiveMatches = lazy(() => import("./pages/ActiveMatches"));
 const NotFound = lazy(() => import("./pages/NotFound"));
+const Achievements = lazy(() => import("./pages/Achievements"));
 
 function GridFallback({ children, className = "grid-heroes" }) {
   return <div className={className}>{children}</div>;
@@ -107,6 +108,15 @@ const routeFallbacks = {
     </GridFallback>
   ),
   activeMatches: <TableFallback rows={5} cols={4} />,
+  achievements: (
+    <div className="page-content animate-in">
+      <div className="glass-card" style={{ padding: "var(--space-lg)" }}>
+        {Array.from({ length: 4 }).map((_, index) => (
+          <StatBarSkeleton key={index} />
+        ))}
+      </div>
+    </div>
+  ),
   default: <PageLoader />,
 };
 
@@ -184,6 +194,14 @@ function App() {
                     element={
                       <LazyRoute fallback={routeFallbacks.profile}>
                         <Profile />
+                      </LazyRoute>
+                    }
+                  />
+                  <Route
+                    path="/achievements"
+                    element={
+                      <LazyRoute fallback={routeFallbacks.achievements}>
+                        <Achievements />
                       </LazyRoute>
                     }
                   />

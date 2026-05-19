@@ -76,26 +76,28 @@
 }
 
 /* ── Animation Utility Classes ── */
-.animate-success {
-  animation: success-pulse 0.3s ease-out;
-}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduce-motion) .animate-success {
+    animation: success-pulse 0.3s ease-out;
+  }
 
-.animate-shake {
-  animation: shake 0.3s ease-out;
-}
+  html:not(.reduce-motion) .animate-shake {
+    animation: shake 0.3s ease-out;
+  }
 
-.loading-dots::after {
-  animation: loading-dots 1.5s steps(4, end) infinite;
-}
+  html:not(.reduce-motion) .loading-dots::after {
+    animation: loading-dots 1.5s steps(4, end) infinite;
+  }
 
-/* ── Stagger Children Animation ── */
-.stagger-children > * {
-  animation: slideUp 0.4s ease-out both;
-}
+  /* ── Stagger Children Animation ── */
+  html:not(.reduce-motion) .stagger-children > * {
+    animation: slideUp 0.4s ease-out both;
+  }
 
-.stagger-children > *:nth-child(1) { animation-delay: 0ms; }
-.stagger-children > *:nth-child(2) { animation-delay: 50ms; }
-.stagger-children > *:nth-child(3) { animation-delay: 100ms; }
-.stagger-children > *:nth-child(4) { animation-delay: 150ms; }
-.stagger-children > *:nth-child(5) { animation-delay: 200ms; }
-.stagger-children > *:nth-child(6) { animation-delay: 250ms; }
+  html:not(.reduce-motion) .stagger-children > *:nth-child(1) { animation-delay: 0ms; }
+  html:not(.reduce-motion) .stagger-children > *:nth-child(2) { animation-delay: 50ms; }
+  html:not(.reduce-motion) .stagger-children > *:nth-child(3) { animation-delay: 100ms; }
+  html:not(.reduce-motion) .stagger-children > *:nth-child(4) { animation-delay: 150ms; }
+  html:not(.reduce-motion) .stagger-children > *:nth-child(5) { animation-delay: 200ms; }
+  html:not(.reduce-motion) .stagger-children > *:nth-child(6) { animation-delay: 250ms; }
+}

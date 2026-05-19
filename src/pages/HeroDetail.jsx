@@ -1,8 +1,10 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useApi, useLazyApi } from "../hooks/useApi";
 import { useData } from "../context/DataContext";
 import { useToast } from "../components/common/Toast";
+import { useAchievements } from "../hooks/useAchievements";
+import useModalTransition from "../hooks/useModalTransition";
 import ImageWithFallback from "../components/common/ImageWithFallback";
 import {
   getHeroCounterStats,
@@ -15,19 +17,74 @@ import {
   getItemImageUrl,
   getHeroWinRateHistory,
   getKillDeathStats,
+  getPatchesBigDays,
+  getHeroCombStats,
+  getItemPermutationStats,
 } from "../api/deadlockApi";
 import { useRecentHeroes } from "../hooks/useRecentHeroes";
 import {
   analyzeWinRate,
   analyzeBestAbilityOrder,
   generateCounterTips,
+  getHeroRole,
 } from "../utils/coachingEngine";
 import StatBar, { WinRateIndicator } from "../components/common/StatBar";
 import { PageLoader, LoadingSpinner } from "../components/common/LoadingSkeleton";
 import Breadcrumb from "../components/common/Breadcrumb";
 import "./HeroDetail.css";
 
-function WinRateChart({ data }) {
+const ROLE_LABELS = {
+  carries: "Carry",
+  tanks: "Tanque",
+  supports: "Soporte",
+  assassins: "Asesino",
+  unknown: "Flexible",
+};
+
+const ELO_LABELS = {
+  all: "Meta global",
+  high: "Elo alto",
+  medium: "Elo medio",
+  low: "Elo bajo",
+};
+
+function formatPercent(value, digits = 1) {
+  return Number.isFinite(value) ? `${value.toFixed(digits)}%` : "—";
+}
+
+function formatCompactNumber(value) {
+  return Number.isFinite(value) ? Math.round(value).toLocaleString() : "—";
+}
+
+function getMatchCount(record) {
+  return Number(record?.matches ?? record?.matches_played ?? 0);
+}
+
+function getRecordWinRate(record) {
+  const wins = Number(record?.wins ?? 0);
+  const matches = getMatchCount(record);
+  return matches > 0 ? (wins / matches) * 100 : null;
+}
+
+function WinRateChart({ data, patchesBigDays }) {
+  const patchDates = useMemo(() => {
+    if (!patchesBigDays) return [];
+    const list = Array.isArray(patchesBigDays) ? patchesBigDays : (patchesBigDays.data || []);
+    return list.map((p) => {
+      const val = p.date || p.created_at || p;
+      if (!val) return null;
+      const num = Number(val);
+      const date = !Number.isNaN(num)
+        ? new Date(num > 1e12 ? num : num * 1000)
+        : new Date(val);
+      if (Number.isNaN(date.getTime())) return null;
+      return {
+        dateStr: date.toISOString().split("T")[0],
+        title: p.title || p.version || `Parche ${date.toLocaleDateString("es-ES")}`,
+      };
+    }).filter(Boolean);
+  }, [patchesBigDays]);
+
   if (!data || data.length === 0) return null;
 
   const maxWinRate = Math.max(...data.map((d) => d.winRate));
@@ -55,6 +112,40 @@ function WinRateChart({ data }) {
         </defs>
         <polygon points={areaPoints} fill="url(#chartGradient)" />
         <polyline points={points} fill="none" stroke="var(--accent-primary)" strokeWidth={2} />
+
+        {/* Patch Lines Overlays */}
+        {patchDates.map((patch) => {
+          const idx = data.findIndex((d) => {
+            const dDate = typeof d.date === "string" ? d.date : new Date(d.date).toISOString().split("T")[0];
+            return dDate === patch.dateStr;
+          });
+          if (idx === -1) return null;
+          const x = (idx / (data.length - 1)) * 100;
+          return (
+            <g key={patch.dateStr}>
+              <line
+                x1={x}
+                y1="0"
+                x2={x}
+                y2="100"
+                stroke="var(--accent-amber)"
+                strokeWidth="0.5"
+                strokeDasharray="2,2"
+              />
+              <circle
+                cx={x}
+                cy={15}
+                r={3}
+                fill="var(--accent-amber)"
+                style={{ cursor: "pointer" }}
+                className="patch-chart-dot"
+              >
+                <title>{patch.title} (Gran Parche de Balance)</title>
+              </circle>
+            </g>
+          );
+        })}
+
         {data.map((d, i) => {
           const x = (i / (data.length - 1)) * 100;
           const y = 100 - ((d.winRate - minWinRate) / range) * 100;
@@ -84,35 +175,67 @@ export default function HeroDetail() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { success, error } = useToast();
   const { addRecentHero } = useRecentHeroes();
+  const { trackHeroView, trackBuildView } = useAchievements();
   const [activeTab, setActiveTab] = useState(searchParams.get("tab") || "overview");
   const [tabLoading, setTabLoading] = useState(false);
   const [compareModalOpen, setCompareModalOpen] = useState(false);
+  const compareModalTransition = useModalTransition(compareModalOpen, 200);
   const [compareSearch, setCompareSearch] = useState("");
   const [showWinRateChart, setShowWinRateChart] = useState(false);
 
+  // Skill Tier Elo Filter States
+  const [eloFilter, setEloFilter] = useState(searchParams.get("elo") || "all");
+
+  const eloParams = useMemo(() => {
+    if (eloFilter === "high") return { min_average_badge: 81 };
+    if (eloFilter === "medium") return { min_average_badge: 51, max_average_badge: 80 };
+    if (eloFilter === "low") return { max_average_badge: 50 };
+    return {};
+  }, [eloFilter]);
+
+  const handleEloChange = (val) => {
+    setEloFilter(val);
+    const newParams = new URLSearchParams(searchParams);
+    if (val === "all") {
+      newParams.delete("elo");
+    } else {
+      newParams.set("elo", val);
+    }
+    setSearchParams(newParams, { replace: true });
+  };
+
   const { heroes, heroMap, itemMap, heroStats } = useData();
 
-  // Eager: counters (shown on first tab) and killDeathStats (used in overview)
-  const { data: counters } = useApi(
-    (opts) => getHeroCounterStats({ same_lane_filter: false, min_matches: 50 }, opts),
-    [heroId]
+  // Eager: counters, killDeathStats, patchesBigDays
+  const fetchCounters = useCallback(
+    (opts) => getHeroCounterStats({ same_lane_filter: false, min_matches: 50, ...eloParams }, opts),
+    [eloParams]
   );
-  const { data: killDeathStats } = useApi(
-    (opts) => getKillDeathStats({ hero_id: heroId }, opts),
-    [heroId]
-  );
+  const { data: counters } = useApi(fetchCounters, [fetchCounters, heroId]);
 
-  // Lazy: synergies, items, builds, abilities — loaded on tab switch
+  const fetchKillDeathStats = useCallback(
+    (opts) => getKillDeathStats({ hero_id: heroId, ...eloParams }, opts),
+    [heroId, eloParams]
+  );
+  const { data: killDeathStats } = useApi(fetchKillDeathStats, [fetchKillDeathStats]);
+
+  const { data: patchesBigDays } = useApi(getPatchesBigDays);
+
+  // Lazy: synergies, items, builds, abilities, combos, itemPermutations
   const [synergies, setSynergies] = useState(null);
   const [itemStats, setItemStats] = useState(null);
   const [builds, setBuilds] = useState(null);
   const [abilityOrder, setAbilityOrder] = useState(null);
+  const [combStats, setCombStats] = useState(null);
+  const [itemPermStats, setItemPermStats] = useState(null);
   const [loadedTabs, setLoadedTabs] = useState(new Set());
 
   const { execute: fetchSynergies } = useLazyApi(getHeroSynergyStats);
   const { execute: fetchItemStats } = useLazyApi(getItemStats);
   const { execute: fetchBuilds } = useLazyApi(searchBuilds);
   const { execute: fetchAbilityOrder } = useLazyApi(getAbilityOrderStats);
+  const { execute: fetchCombStats } = useLazyApi(getHeroCombStats);
+  const { execute: fetchItemPermStats } = useLazyApi(getItemPermutationStats);
 
   const handleTabChange = async (newTab) => {
     if (newTab === activeTab) return;
@@ -120,17 +243,29 @@ export default function HeroDetail() {
     if (!loadedTabs.has(newTab)) {
       setTabLoading(true);
       try {
-        if (newTab === "synergies" && !synergies) {
-          const res = await fetchSynergies({ same_lane_filter: false, min_matches: 50 });
-          setSynergies(res);
-        } else if (newTab === "items" && !itemStats) {
-          const res = await fetchItemStats({ hero_ids: heroId, min_matches: 50 });
-          setItemStats(res);
+        if (newTab === "synergies") {
+          if (!synergies) {
+            const res = await fetchSynergies({ same_lane_filter: false, min_matches: 50, ...eloParams });
+            setSynergies(res);
+          }
+          if (!combStats) {
+            const res = await fetchCombStats({ include_hero_ids: heroId, comb_size: 2, min_matches: 30, ...eloParams });
+            setCombStats(res);
+          }
+        } else if (newTab === "items") {
+          if (!itemStats) {
+            const res = await fetchItemStats({ hero_ids: heroId, min_matches: 50, ...eloParams });
+            setItemStats(res);
+          }
+          if (!itemPermStats) {
+            const res = await fetchItemPermStats({ hero_id: heroId, comb_size: 2, min_matches: 20, ...eloParams });
+            setItemPermStats(res);
+          }
         } else if (newTab === "builds" && !builds) {
-          const res = await fetchBuilds({ hero_id: heroId, limit: 10 });
+          const res = await fetchBuilds({ hero_id: heroId, limit: 10, ...eloParams });
           setBuilds(res);
         } else if (newTab === "abilities" && !abilityOrder) {
-          const res = await fetchAbilityOrder(heroId, { min_matches: 50 });
+          const res = await fetchAbilityOrder(heroId, { min_matches: 50, ...eloParams });
           setAbilityOrder(res);
         }
       } finally {
@@ -141,7 +276,7 @@ export default function HeroDetail() {
 
     setTabLoading(false);
     setActiveTab(newTab);
-    setSearchParams({ tab: newTab }, { replace: true });
+    setSearchParams({ tab: newTab, elo: eloFilter }, { replace: true });
   };
 
   const hero = heroMap[parseInt(heroId)];
@@ -151,8 +286,21 @@ export default function HeroDetail() {
   useEffect(() => {
     if (hero) {
       addRecentHero({ id: hero.id, name: hero.name });
+      trackHeroView(hero.id);
+      window.dispatchEvent(
+        new CustomEvent("app-title-update", {
+          detail: `Detalle de héroe: ${hero.name}`,
+        })
+      );
     }
-  }, [hero, addRecentHero]);
+  }, [hero, addRecentHero, trackHeroView]);
+
+  // Track builds view when builds tab is active
+  useEffect(() => {
+    if (activeTab === "builds") {
+      trackBuildView();
+    }
+  }, [activeTab, trackBuildView]);
 
   // Sync tab with URL
   useEffect(() => {
@@ -162,12 +310,49 @@ export default function HeroDetail() {
     }
   }, [searchParams, activeTab]);
 
+  // Reactive refetches of active lazy tabs when Elo changes
+  useEffect(() => {
+    if (activeTab === "overview" || activeTab === "counters" || activeTab === "killdeath") {
+      return;
+    }
+    setLoadedTabs(new Set([activeTab]));
+    const reloadActiveTab = async () => {
+      setTabLoading(true);
+      try {
+        if (activeTab === "synergies") {
+          const resS = await fetchSynergies({ same_lane_filter: false, min_matches: 50, ...eloParams });
+          setSynergies(resS);
+          const resC = await fetchCombStats({ include_hero_ids: heroId, comb_size: 2, min_matches: 30, ...eloParams });
+          setCombStats(resC);
+        } else if (activeTab === "items") {
+          const resI = await fetchItemStats({ hero_ids: heroId, min_matches: 50, ...eloParams });
+          setItemStats(resI);
+          const resP = await fetchItemPermStats({ hero_id: heroId, comb_size: 2, min_matches: 20, ...eloParams });
+          setItemPermStats(resP);
+        } else if (activeTab === "builds") {
+          const res = await fetchBuilds({ hero_id: heroId, limit: 10, ...eloParams });
+          setBuilds(res);
+        } else if (activeTab === "abilities") {
+          const res = await fetchAbilityOrder(heroId, { min_matches: 50, ...eloParams });
+          setAbilityOrder(res);
+        }
+      } finally {
+        setTabLoading(false);
+      }
+    };
+    reloadActiveTab();
+  }, [eloFilter, heroId]);
+
   // Fetch historical win rate data from API
+  const fetchWinRateHistory = useCallback(
+    (opts) => getHeroWinRateHistory(heroId, { params: eloParams, ...opts }),
+    [heroId, eloParams]
+  );
   const {
     data: winRateHistory,
     loading: historyLoading,
     error: historyError,
-  } = useApi(() => getHeroWinRateHistory(heroId), [heroId]);
+  } = useApi(fetchWinRateHistory, [fetchWinRateHistory]);
 
   const filteredHeroes = useMemo(() => {
     const heroList = heroes ? Object.values(heroes) : [];
@@ -176,8 +361,27 @@ export default function HeroDetail() {
     return heroList.filter((h) => h.id !== parseInt(heroId) && h.name.toLowerCase().includes(q));
   }, [heroes, compareSearch, heroId]);
 
+  const sortedCombos = useMemo(() => {
+    if (!combStats) return [];
+    const list = Array.isArray(combStats) ? combStats : (combStats.data || []);
+    return [...list]
+      .filter((c) => getMatchCount(c) >= 10 && c.hero_ids?.length === 2)
+      .sort((a, b) => (getRecordWinRate(b) || 0) - (getRecordWinRate(a) || 0))
+      .slice(0, 10);
+  }, [combStats]);
+
+  const sortedItemPerms = useMemo(() => {
+    if (!itemPermStats) return [];
+    const list = Array.isArray(itemPermStats) ? itemPermStats : (itemPermStats.data || []);
+    return [...list]
+      .filter((p) => getMatchCount(p) >= 5 && p.item_ids?.length === 2)
+      .sort((a, b) => (getRecordWinRate(b) || 0) - (getRecordWinRate(a) || 0))
+      .slice(0, 10);
+  }, [itemPermStats]);
+
   if (!hero) return <PageLoader />;
 
+  const heroImageUrl = getHeroImageUrl(hero);
   const winRate = stats ? (stats.wins / stats.matches) * 100 : 0;
   const tier = analyzeWinRate(winRate);
   const avgKills = stats ? (stats.total_kills / stats.matches).toFixed(1) : "—";
@@ -186,6 +390,14 @@ export default function HeroDetail() {
   const avgNetWorth = stats
     ? Math.round(stats.total_net_worth / stats.matches).toLocaleString()
     : "—";
+  const avgDamage = stats ? Math.round(stats.total_player_damage / stats.matches) : 0;
+  const avgLastHits = stats ? Math.round(stats.total_last_hits / stats.matches) : 0;
+  const totalShots = stats ? stats.total_shots_hit + stats.total_shots_missed : 0;
+  const accuracy = totalShots > 0 ? Math.round((stats.total_shots_hit / totalShots) * 100) : 0;
+  const totalHeroMatches = heroStats?.reduce((sum, entry) => sum + (entry.matches || 0), 0) || 0;
+  const pickRate = stats && totalHeroMatches > 0 ? (stats.matches / totalHeroMatches) * 100 : null;
+  const heroRole = getHeroRole(hero.name);
+  const roleLabel = ROLE_LABELS[heroRole] || ROLE_LABELS.unknown;
 
   // Filter counters for this hero
   const heroCounters = counters?.filter((c) => c.hero_id === parseInt(heroId)) || [];
@@ -194,30 +406,83 @@ export default function HeroDetail() {
     [];
 
   // Sort counters by win rate
-  const sortedCounters = [...heroCounters].sort((a, b) => a.wins / a.matches - b.wins / b.matches);
+  const sortedCounters = [...heroCounters].sort(
+    (a, b) => (getRecordWinRate(a) || 0) - (getRecordWinRate(b) || 0)
+  );
   const hardCounters = sortedCounters.slice(0, 8);
   const easyMatchups = [...sortedCounters].reverse().slice(0, 8);
+  const hardestCounter = hardCounters[0];
+  const bestMatchup = easyMatchups[0];
+  const hardestCounterHero = hardestCounter ? heroMap[hardestCounter.enemy_hero_id] : null;
+  const bestMatchupHero = bestMatchup ? heroMap[bestMatchup.enemy_hero_id] : null;
+  const hardestCounterWinRate = hardestCounter
+    ? getRecordWinRate(hardestCounter)
+    : null;
+  const bestMatchupWinRate = bestMatchup ? getRecordWinRate(bestMatchup) : null;
+  const matchupSpread =
+    Number.isFinite(bestMatchupWinRate) && Number.isFinite(hardestCounterWinRate)
+      ? bestMatchupWinRate - hardestCounterWinRate
+      : null;
+  const tacticalNotes = [
+    {
+      label: "Rol",
+      value: roleLabel,
+      tone: "cyan",
+      detail:
+        heroRole === "carries"
+          ? "Escala con farm y peleas extendidas"
+          : heroRole === "tanks"
+            ? "Absorbe presión y abre espacio"
+            : heroRole === "supports"
+              ? "Habilita aliados y control del mapa"
+              : heroRole === "assassins"
+                ? "Castiga objetivos aislados"
+                : "Se adapta al draft",
+    },
+    {
+      label: "Ritmo",
+      value: winRate >= 52 ? "Favor meta" : winRate >= 48 ? "Estable" : "Exigente",
+      tone: winRate >= 52 ? "green" : winRate >= 48 ? "amber" : "red",
+      detail:
+        winRate >= 52
+          ? "Puedes priorizarlo temprano en draft"
+          : winRate >= 48
+            ? "Depende más del matchup que del meta"
+            : "Necesita buen draft y ejecución limpia",
+    },
+    {
+      label: "Riesgo",
+      value: Number(avgDeaths) <= 5 ? "Controlado" : Number(avgDeaths) <= 7 ? "Medio" : "Alto",
+      tone: Number(avgDeaths) <= 5 ? "green" : Number(avgDeaths) <= 7 ? "amber" : "red",
+      detail:
+        Number(avgDeaths) <= 5
+          ? "Buen margen para jugar objetivos"
+          : Number(avgDeaths) <= 7
+            ? "Evita perseguir sin visión"
+            : "Castigan mucho sus errores de posición",
+    },
+  ];
 
   // Sort synergies by win rate
   const sortedSynergies = [...heroSynergies]
-    .filter((s) => s.matches >= 50)
-    .sort((a, b) => b.wins / b.matches - a.wins / a.matches)
+    .filter((s) => getMatchCount(s) >= 50)
+    .sort((a, b) => (getRecordWinRate(b) || 0) - (getRecordWinRate(a) || 0))
     .slice(0, 10);
 
   // Sort items by win rate
   const sortedItems = (itemStats || [])
-    .filter((i) => i.matches >= 100)
-    .sort((a, b) => b.wins / b.matches - a.wins / a.matches)
+    .filter((i) => getMatchCount(i) >= 100)
+    .sort((a, b) => (getRecordWinRate(b) || 0) - (getRecordWinRate(a) || 0))
     .slice(0, 15);
 
   const bestAbilityOrder = analyzeBestAbilityOrder(abilityOrder);
 
   const tabs = [
-    { id: "overview", label: "Overview" },
-    { id: "counters", label: "Counter-Picks" },
+    { id: "overview", label: "Resumen" },
+    { id: "counters", label: "Counters" },
     { id: "synergies", label: "Sinergias" },
-    { id: "items", label: "Ítems" },
-    { id: "abilities", label: "Ability Order" },
+    { id: "items", label: "Items" },
+    { id: "abilities", label: "Habilidades" },
     { id: "killdeath", label: "K/D" },
     { id: "builds", label: "Builds" },
   ];
@@ -248,12 +513,26 @@ export default function HeroDetail() {
     <div className="page-content animate-in">
       {/* Hero Header */}
       <Breadcrumb items={[{ label: "Héroes", to: "/heroes" }, { label: hero.name }]} />
-      <div className="hero-detail-header">
+      <div
+        className="hero-detail-header"
+        style={{ "--hero-detail-bg": heroImageUrl ? `url(${heroImageUrl})` : "none" }}
+      >
         <div className="hero-detail-actions">
           <button className="btn btn-ghost" onClick={() => navigate("/heroes")}>
             ← Volver
           </button>
           <div className="hero-detail-action-buttons">
+            <select
+              value={eloFilter}
+              onChange={(e) => handleEloChange(e.target.value)}
+              className="elo-select"
+              aria-label="Filtrar por Elo"
+            >
+              <option value="all">Meta Global (Todos)</option>
+              <option value="high">Elo Alto (Obelisk+)</option>
+              <option value="medium">Elo Medio (Ritualist-Archon)</option>
+              <option value="low">Elo Bajo (Initiate-Arcanist)</option>
+            </select>
             <button
               className="btn btn-ghost btn-sm"
               onClick={handleCompareClick}
@@ -269,7 +548,7 @@ export default function HeroDetail() {
         <div className="hero-detail-banner">
           <div className="hero-detail-portrait">
             <ImageWithFallback
-              src={getHeroImageUrl(hero)}
+              src={heroImageUrl}
               alt={hero.name}
               fallbackIcon="⚔️"
               loading="eager"
@@ -277,7 +556,10 @@ export default function HeroDetail() {
           </div>
           <div className="hero-detail-info">
             <div className="hero-detail-title">
-              <h1>{hero.name}</h1>
+              <div>
+                <span className="hero-detail-eyebrow">{roleLabel}</span>
+                <h1>{hero.name}</h1>
+              </div>
               <div className="hero-tier-badge" style={{ background: tier.color, color: "#0a0a0f" }}>
                 {tier.label}
               </div>
@@ -302,6 +584,24 @@ export default function HeroDetail() {
                 <span className="quick-stat-label">Net Worth Avg</span>
                 <span className="quick-stat-value">{avgNetWorth}</span>
               </div>
+              <div className="quick-stat">
+                <span className="quick-stat-label">Pick Rate</span>
+                <span className="quick-stat-value">{formatPercent(pickRate)}</span>
+              </div>
+            </div>
+          </div>
+          <div className="hero-detail-status-panel">
+            <div className="status-panel-row">
+              <span>Filtro</span>
+              <strong>{ELO_LABELS[eloFilter]}</strong>
+            </div>
+            <div className="status-panel-row">
+              <span>Muestra</span>
+              <strong>{stats?.matches?.toLocaleString() || "—"}</strong>
+            </div>
+            <div className="status-panel-row">
+              <span>Spread</span>
+              <strong>{formatPercent(matchupSpread)}</strong>
             </div>
           </div>
         </div>
@@ -329,9 +629,52 @@ export default function HeroDetail() {
       {/* Tab Content */}
       {activeTab === "overview" && (
         <div className="hero-tab-content">
+          <div className="hero-playbook">
+            <div className="hero-playbook-main">
+              <span className="section-kicker">Lectura rápida</span>
+              <h2>Plan de partida con {hero.name}</h2>
+              <div className="tactical-note-grid">
+                {tacticalNotes.map((note) => (
+                  <div key={note.label} className={`tactical-note tactical-note-${note.tone}`}>
+                    <span>{note.label}</span>
+                    <strong>{note.value}</strong>
+                    <p>{note.detail}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="matchup-summary-grid">
+              <button
+                className="matchup-summary matchup-summary-danger"
+                onClick={() =>
+                  hardestCounter?.enemy_hero_id && navigate(`/heroes/${hardestCounter.enemy_hero_id}`)
+                }
+                disabled={!hardestCounter}
+              >
+                <span className="matchup-summary-label">Evitar draft contra</span>
+                <span className="matchup-summary-hero">
+                  {hardestCounterHero?.name || "Sin datos"}
+                </span>
+                <span className="matchup-summary-value">
+                  {formatPercent(hardestCounterWinRate)} WR
+                </span>
+              </button>
+              <button
+                className="matchup-summary matchup-summary-good"
+                onClick={() =>
+                  bestMatchup?.enemy_hero_id && navigate(`/heroes/${bestMatchup.enemy_hero_id}`)
+                }
+                disabled={!bestMatchup}
+              >
+                <span className="matchup-summary-label">Buscar duelo contra</span>
+                <span className="matchup-summary-hero">{bestMatchupHero?.name || "Sin datos"}</span>
+                <span className="matchup-summary-value">{formatPercent(bestMatchupWinRate)} WR</span>
+              </button>
+            </div>
+          </div>
           <div className="hero-overview-grid">
             <div className="glass-card">
-              <h3>📊 Estadísticas Detalladas</h3>
+              <h3>Estadísticas clave</h3>
               <div className="stats-detail-list">
                 <StatBar
                   label="Win Rate"
@@ -342,8 +685,8 @@ export default function HeroDetail() {
                   tooltip="Porcentaje de partidas ganadas"
                 />
                 <StatBar
-                  label="Daño Avg"
-                  value={stats ? Math.round(stats.total_player_damage / stats.matches) : 0}
+                  label="Daño medio"
+                  value={avgDamage}
                   maxValue={80000}
                   color="amber"
                   suffix=""
@@ -351,7 +694,7 @@ export default function HeroDetail() {
                 />
                 <StatBar
                   label="Last Hits"
-                  value={stats ? Math.round(stats.total_last_hits / stats.matches) : 0}
+                  value={avgLastHits}
                   maxValue={300}
                   color="cyan"
                   suffix=""
@@ -359,15 +702,7 @@ export default function HeroDetail() {
                 />
                 <StatBar
                   label="Precisión"
-                  value={
-                    stats
-                      ? Math.round(
-                          (stats.total_shots_hit /
-                            (stats.total_shots_hit + stats.total_shots_missed)) *
-                            100
-                        )
-                      : 0
-                  }
+                  value={accuracy}
                   maxValue={100}
                   color="amber"
                   suffix="%"
@@ -376,15 +711,8 @@ export default function HeroDetail() {
               </div>
             </div>
             <div className="glass-card">
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  marginBottom: "var(--space-md)",
-                }}
-              >
-                <h3>📈 Evolución de Win Rate</h3>
+              <div className="hero-card-heading">
+                <h3>Evolución de win rate</h3>
                 <button
                   className="btn btn-ghost btn-sm"
                   onClick={() => setShowWinRateChart(!showWinRateChart)}
@@ -405,10 +733,10 @@ export default function HeroDetail() {
                     </div>
                   ) : winRateHistory && winRateHistory.length > 0 ? (
                     <>
-                      <WinRateChart data={winRateHistory} />
+                      <WinRateChart data={winRateHistory} patchesBigDays={patchesBigDays} />
                       <div className="chart-legend">
                         <span>Últimos 30 días</span>
-                        <span className="chart-current">Actual: {winRate}%</span>
+                        <span className="chart-current">Actual: {formatPercent(winRate)}</span>
                       </div>
                     </>
                   ) : (
@@ -420,12 +748,12 @@ export default function HeroDetail() {
               )}
               {!showWinRateChart && (
                 <div className="chart-placeholder">
-                  <p>Haz clic en el botón para ver la evolución del win rate en el tiempo</p>
+                  <p>Historial listo para revisar cuando necesites contexto de parche.</p>
                 </div>
               )}
             </div>
             <div className="glass-card">
-              <h3>💡 Consejos de Coaching</h3>
+              <h3>Notas de coaching</h3>
               <div className="coaching-tips-list">
                 {generateCounterTips(hero.name, heroCounters, heroMap)
                   .slice(0, 4)
@@ -440,6 +768,29 @@ export default function HeroDetail() {
                 )}
               </div>
             </div>
+            <div className="glass-card">
+              <h3>Perfil de rendimiento</h3>
+              <div className="performance-grid">
+                <div>
+                  <span>Daño</span>
+                  <strong>{formatCompactNumber(avgDamage)}</strong>
+                </div>
+                <div>
+                  <span>Farm</span>
+                  <strong>{formatCompactNumber(avgLastHits)}</strong>
+                </div>
+                <div>
+                  <span>Precisión</span>
+                  <strong>{accuracy}%</strong>
+                </div>
+                <div>
+                  <span>KDA</span>
+                  <strong>
+                    {avgKills}/{avgDeaths}/{avgAssists}
+                  </strong>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -451,7 +802,7 @@ export default function HeroDetail() {
               <h3>⚠️ Peores Matchups (Counter te)</h3>
               <div className="matchup-list">
                 {hardCounters.map((c, i) => {
-                  const wr = ((c.wins / c.matches) * 100).toFixed(1);
+                  const wr = getRecordWinRate(c);
                   const enemyHero = heroMap[c.enemy_hero_id];
                   return (
                     <div
@@ -463,13 +814,13 @@ export default function HeroDetail() {
                         {enemyHero?.name || `Hero #${c.enemy_hero_id}`}
                       </span>
                       <StatBar
-                        value={parseFloat(wr)}
+                        value={wr || 0}
                         maxValue={100}
                         color="red"
                         suffix="%"
                         showValue={true}
                       />
-                      <span className="matchup-games">{c.matches} games</span>
+                      <span className="matchup-games">{getMatchCount(c).toLocaleString()} games</span>
                     </div>
                   );
                 })}
@@ -482,7 +833,7 @@ export default function HeroDetail() {
               <h3>✅ Mejores Matchups</h3>
               <div className="matchup-list">
                 {easyMatchups.map((c, i) => {
-                  const wr = ((c.wins / c.matches) * 100).toFixed(1);
+                  const wr = getRecordWinRate(c);
                   const enemyHero = heroMap[c.enemy_hero_id];
                   return (
                     <div
@@ -494,13 +845,13 @@ export default function HeroDetail() {
                         {enemyHero?.name || `Hero #${c.enemy_hero_id}`}
                       </span>
                       <StatBar
-                        value={parseFloat(wr)}
+                        value={wr || 0}
                         maxValue={100}
                         color="green"
                         suffix="%"
                         showValue={true}
                       />
-                      <span className="matchup-games">{c.matches} games</span>
+                      <span className="matchup-games">{getMatchCount(c).toLocaleString()} games</span>
                     </div>
                   );
                 })}
@@ -512,37 +863,78 @@ export default function HeroDetail() {
 
       {activeTab === "synergies" && (
         <div className="hero-tab-content">
-          <div className="glass-card">
-            <h3>🤝 Mejores Sinergias</h3>
-            <p style={{ marginBottom: "var(--space-md)", fontSize: "0.85rem" }}>
-              Héroes que funcionan mejor como aliados en tu equipo.
-            </p>
-            <div className="matchup-list">
-              {sortedSynergies.map((s, i) => {
-                const wr = ((s.wins / s.matches) * 100).toFixed(1);
-                const partnerId = s.hero_id1 === parseInt(heroId) ? s.hero_id2 : s.hero_id1;
-                const partner = heroMap[partnerId];
-                return (
-                  <div
-                    key={i}
-                    className="matchup-row"
-                    onClick={() => navigate(`/heroes/${partnerId}`)}
-                  >
-                    <span className="matchup-name">{partner?.name || `Hero #${partnerId}`}</span>
-                    <StatBar
-                      value={parseFloat(wr)}
-                      maxValue={100}
-                      color="cyan"
-                      suffix="%"
-                      showValue={true}
-                    />
-                    <span className="matchup-games">{s.matches} games</span>
-                  </div>
-                );
-              })}
-              {sortedSynergies.length === 0 && (
-                <p style={{ color: "var(--text-muted)" }}>Cargando datos de sinergias...</p>
-              )}
+          <div className="counters-grid">
+            <div className="glass-card">
+              <h3>🤝 Sinergias Individuales</h3>
+              <p style={{ marginBottom: "var(--space-md)", fontSize: "0.85rem" }}>
+                Héroes que funcionan mejor como aliados en tu equipo.
+              </p>
+              <div className="matchup-list">
+                {sortedSynergies.map((s, i) => {
+                  const wr = getRecordWinRate(s);
+                  const partnerId = s.hero_id1 === parseInt(heroId) ? s.hero_id2 : s.hero_id1;
+                  const partner = heroMap[partnerId];
+                  return (
+                    <div
+                      key={i}
+                      className="matchup-row"
+                      onClick={() => navigate(`/heroes/${partnerId}`)}
+                    >
+                      <span className="matchup-name">{partner?.name || `Hero #${partnerId}`}</span>
+                      <StatBar
+                        value={wr || 0}
+                        maxValue={100}
+                        color="cyan"
+                        suffix="%"
+                        showValue={true}
+                      />
+                      <span className="matchup-games">{getMatchCount(s).toLocaleString()} games</span>
+                    </div>
+                  );
+                })}
+                {sortedSynergies.length === 0 && (
+                  <p style={{ color: "var(--text-muted)" }}>Cargando datos de sinergias...</p>
+                )}
+              </div>
+            </div>
+
+            <div className="glass-card">
+              <h3>🔥 Duplas Más Letales (Combos de Héroes)</h3>
+              <p style={{ marginBottom: "var(--space-md)", fontSize: "0.85rem" }}>
+                Combinaciones de dos héroes que logran el mayor win rate acumulado.
+              </p>
+              <div className="matchup-list">
+                {sortedCombos.map((c, i) => {
+                  const wr = getRecordWinRate(c);
+                  const partnerId = c.hero_ids.map(Number).find((id) => id !== parseInt(heroId));
+                  const partner = heroMap[partnerId];
+                  return (
+                    <div
+                      key={i}
+                      className="matchup-row"
+                      onClick={() => partnerId && navigate(`/heroes/${partnerId}`)}
+                    >
+                      <span className="matchup-name">
+                        {hero.name} + {partner?.name || `Héroe #${partnerId}`}
+                      </span>
+                      <StatBar
+                        value={wr || 0}
+                        maxValue={100}
+                        color="amber"
+                        suffix="%"
+                        showValue={true}
+                      />
+                      <span className="matchup-games">{getMatchCount(c).toLocaleString()} games</span>
+                    </div>
+                  );
+                })}
+                {combStats && sortedCombos.length === 0 && (
+                  <p style={{ color: "var(--text-muted)" }}>No hay datos suficientes para combos.</p>
+                )}
+                {!combStats && (
+                  <p style={{ color: "var(--text-muted)" }}>Cargando datos de combos...</p>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -550,46 +942,106 @@ export default function HeroDetail() {
 
       {activeTab === "items" && (
         <div className="hero-tab-content">
-          <div className="glass-card">
-            <h3>🛒 Mejores Ítems por Win Rate</h3>
-            <p style={{ marginBottom: "var(--space-md)", fontSize: "0.85rem" }}>
-              Ítems con mayor porcentaje de victoria cuando se compran con este héroe.
-            </p>
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Ítem</th>
-                  <th>Win Rate</th>
-                  <th>Partidas</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sortedItems.map((item, i) => {
-                  const wr = ((item.wins / item.matches) * 100).toFixed(1);
-                  const itemInfo = itemMap[item.item_id];
-                  return (
-                    <tr key={i}>
-                      <td style={{ color: "var(--text-muted)" }}>#{i + 1}</td>
-                      <td style={{ fontWeight: 500 }}>
-                        {itemInfo?.name || `Item #${item.item_id}`}
-                      </td>
-                      <td>
-                        <WinRateIndicator winRate={parseFloat(wr)} size="sm" />
-                      </td>
-                      <td style={{ color: "var(--text-muted)" }}>
-                        {item.matches.toLocaleString()}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            {sortedItems.length === 0 && (
-              <p style={{ color: "var(--text-muted)", padding: "20px" }}>
-                Cargando datos de ítems...
+          <div className="counters-grid">
+            <div className="glass-card">
+              <h3>🛒 Mejores Ítems por Win Rate</h3>
+              <p style={{ marginBottom: "var(--space-md)", fontSize: "0.85rem" }}>
+                Ítems con mayor porcentaje de victoria cuando se compran con este héroe.
               </p>
-            )}
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Ítem</th>
+                    <th>Win Rate</th>
+                    <th>Partidas</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sortedItems.map((item, i) => {
+                    const wr = getRecordWinRate(item);
+                    const itemInfo = itemMap[item.item_id];
+                    return (
+                      <tr key={i}>
+                        <td style={{ color: "var(--text-muted)" }}>#{i + 1}</td>
+                        <td style={{ fontWeight: 500 }}>
+                          {itemInfo?.name || `Item #${item.item_id}`}
+                        </td>
+                        <td>
+                          <WinRateIndicator winRate={wr || 0} size="sm" />
+                        </td>
+                        <td style={{ color: "var(--text-muted)" }}>
+                          {getMatchCount(item).toLocaleString()}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              {sortedItems.length === 0 && (
+                <p style={{ color: "var(--text-muted)", padding: "20px" }}>
+                  Cargando datos de ítems...
+                </p>
+              )}
+            </div>
+
+            <div className="glass-card">
+              <h3>⚡ Sinergias Cruzadas (Combos de 2 Ítems)</h3>
+              <p style={{ marginBottom: "var(--space-md)", fontSize: "0.85rem" }}>
+                Pares de ítems comprados en la misma partida con mayor rendimiento.
+              </p>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Combo de Ítems</th>
+                    <th>Win Rate</th>
+                    <th>Partidas</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sortedItemPerms.map((perm, i) => {
+                    const wr = getRecordWinRate(perm);
+                    const id1 = perm.item_ids[0];
+                    const id2 = perm.item_ids[1];
+                    const item1 = itemMap[id1];
+                    const item2 = itemMap[id2];
+                    return (
+                      <tr key={i}>
+                        <td style={{ color: "var(--text-muted)" }}>#{i + 1}</td>
+                        <td style={{ fontWeight: 500 }}>
+                          <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
+                            <span className={item1?.item_slot_type === 0 ? "weapon" : item1?.item_slot_type === 1 ? "vitality" : "spirit"}>
+                              {item1?.name || `Item #${id1}`}
+                            </span>
+                            <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>+</span>
+                            <span className={item2?.item_slot_type === 0 ? "weapon" : item2?.item_slot_type === 1 ? "vitality" : "spirit"}>
+                              {item2?.name || `Item #${id2}`}
+                            </span>
+                          </div>
+                        </td>
+                        <td>
+                          <WinRateIndicator winRate={wr || 0} size="sm" />
+                        </td>
+                        <td style={{ color: "var(--text-muted)" }}>
+                          {getMatchCount(perm).toLocaleString()}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              {itemPermStats && sortedItemPerms.length === 0 && (
+                <p style={{ color: "var(--text-muted)", padding: "20px" }}>
+                  No hay datos suficientes para combos de ítems.
+                </p>
+              )}
+              {!itemPermStats && (
+                <p style={{ color: "var(--text-muted)", padding: "20px" }}>
+                  Cargando sinergias cruzadas...
+                </p>
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -863,8 +1315,11 @@ export default function HeroDetail() {
       )}
 
       {/* Compare Modal */}
-      {compareModalOpen && (
-        <div className="modal-overlay" onClick={() => setCompareModalOpen(false)}>
+      {compareModalTransition.visible && (
+        <div
+          className={`modal-overlay ${compareModalTransition.animating ? "modal-enter" : "modal-exit"}`}
+          onClick={() => setCompareModalOpen(false)}
+        >
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3>⚖️ Comparar {hero.name} con...</h3>

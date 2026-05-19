@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { useData } from "../context/DataContext";
 import { useToast } from "../components/common/Toast";
 import { getHeroImageUrl } from "../api/deadlockApi";
+import { useAchievements } from "../hooks/useAchievements";
 import { WinRateIndicator } from "../components/common/StatBar";
 import { PageLoader } from "../components/common/LoadingSkeleton";
 import ErrorMessage from "../components/common/ErrorMessage";
@@ -14,6 +15,7 @@ import "./Compare.css";
 export default function Compare() {
   const { success, error: showError } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { trackComparison } = useAchievements();
   const {
     heroes,
     heroStats,
@@ -49,6 +51,13 @@ export default function Compare() {
       setSearchParams({}, { replace: true });
     }
   }, [selectedHeroes, setSearchParams]);
+
+  // Track comparison when active
+  useEffect(() => {
+    if (selectedHeroes.length >= 2) {
+      trackComparison();
+    }
+  }, [selectedHeroes.length, trackComparison]);
 
   const loading = heroesLoading || statsLoading;
   const error = heroesError || statsError;

@@ -1,0 +1,151 @@
+import { describe, it, expect } from 'vitest';
+import {
+  getHeroRole,
+  analyzeWinRate,
+  generateCounterTips,
+  generateItemTips,
+  getGeneralTips,
+  analyzeTeamComposition,
+  getPhaseCounterTips,
+  analyzeBestAbilityOrder,
+  getLaneMatchupTips,
+} from '../coachingEngine';
+
+describe('getHeroRole', () => {
+  it('should return correct roles for known heroes', () => {
+    expect(getHeroRole('Haze')).toBe('carries');
+    expect(getHeroRole('Abrams')).toBe('tanks');
+    expect(getHeroRole('Ivy')).toBe('supports');
+    expect(getHeroRole('Lash')).toBe('assassins');
+  });
+
+  it('should return unknown for unrecognized heroes', () => {
+    expect(getHeroRole('Batman')).toBe('unknown');
+  });
+});
+
+describe('analyzeWinRate', () => {
+  it('should tier win rates correctly', () => {
+    expect(analyzeWinRate(56).tier).toBe('S');
+    expect(analyzeWinRate(53).tier).toBe('A');
+    expect(analyzeWinRate(51).tier).toBe('B');
+    expect(analyzeWinRate(49).tier).toBe('C');
+    expect(analyzeWinRate(45).tier).toBe('D');
+  });
+});
+
+describe('generateCounterTips', () => {
+  it('should return correct danger and advantage tips', () => {
+    const counterData = [
+      { enemy_hero_id: 2, wins: 10, matches: 100 }, // 10% wr against - hard counter
+      { enemy_hero_id: 4, wins: 20, matches: 100 }, // 20% wr against - hard counter
+      { enemy_hero_id: 5, wins: 30, matches: 100 }, // 30% wr against - hard counter
+      { enemy_hero_id: 6, wins: 70, matches: 100 }, // 70% wr against - easy matchup
+      { enemy_hero_id: 7, wins: 80, matches: 100 }, // 80% wr against - easy matchup
+      { enemy_hero_id: 3, wins: 90, matches: 100 }, // 90% wr against - easy matchup
+    ];
+    const heroMap = {
+      2: { name: 'Bebop' },
+      3: { name: 'Dynamo' },
+      4: { name: 'Ivy' },
+      5: { name: 'Lash' },
+      6: { name: 'Seven' },
+      7: { name: 'Abrams' },
+    };
+
+    const tips = generateCounterTips('Haze', counterData, heroMap);
+    expect(tips.length).toBeGreaterThanOrEqual(2);
+    expect(tips[0].type).toBe('danger');
+    expect(tips[0].text).toContain('Bebop');
+    const advantageTip = tips.find(t => t.type === 'advantage');
+    expect(advantageTip).toBeDefined();
+    expect(advantageTip.text).toContain('Dynamo');
+  });
+});
+
+describe('generateItemTips', () => {
+  it('should recommend items based on high win rate and matches threshold', () => {
+    const itemStats = [
+      { item_id: 'item_1', wins: 60, matches: 100 },
+      { item_id: 'item_2', wins: 30, matches: 50 }, // below 100 matches
+    ];
+    const tips = generateItemTips('Haze', itemStats);
+    expect(tips.length).toBeGreaterThan(0);
+    expect(tips[0].text).toContain('tabla de ítems');
+  });
+});
+
+describe('getGeneralTips', () => {
+  it('should return an array of general tips in Spanish', () => {
+    const tips = getGeneralTips();
+    expect(tips).toBeInstanceOf(Array);
+    expect(tips.length).toBeGreaterThan(0);
+    expect(tips[0].title).toBeDefined();
+  });
+});
+
+describe('analyzeTeamComposition', () => {
+  it('should detect composition imbalances correctly', () => {
+    const players = [
+      { hero_id: 1, team: 'amber' }, // Haze (carry)
+      { hero_id: 2, team: 'amber' }, // Wraith (carry)
+      { hero_id: 3, team: 'amber' }, // Grey Talon (carry)
+      { hero_id: 4, team: 'sapphire' }, // Abrams (tank)
+      { hero_id: 5, team: 'sapphire' }, // Mo & Krill (tank)
+      { hero_id: 6, team: 'sapphire' }, // Dynamo (support, but classified as tank in HEROROLES actually?) Wait! Let's check HERO_ROLES: Mo & Krill, Dynamo, Kelvin, Viscous, Warden are tanks. Yes, Dynamo is tank!
+    ];
+    const heroMap = {
+      1: { name: 'Haze' },
+      2: { name: 'Wraith' },
+      3: { name: 'Grey Talon' },
+      4: { name: 'Abrams' },
+      5: { name: 'Mo & Krill' },
+      6: { name: 'Dynamo' },
+    };
+
+    const result = analyzeTeamComposition(players, heroMap, 'amber');
+    expect(result.insights).toBeInstanceOf(Array);
+    expect(result.insights.some(ins => ins.type === 'warning' && ins.text.includes('penetraci'))).toBe(true);
+  });
+});
+
+describe('getPhaseCounterTips', () => {
+  it('should yield correct early and late phase advice', () => {
+    const tips = getPhaseCounterTips('Haze', ['Lash'], 'early');
+    expect(tips).toHaveLength(1);
+    expect(tips[0].type).toBe('danger');
+    expect(tips[0].text).toContain('Lash');
+  });
+});
+
+describe('analyzeBestAbilityOrder', () => {
+  it('should select order with highest win rate', () => {
+    const abilityData = [
+      { abilities: ['1', '2', '3'], wins: 40, matches: 60 }, // 66.7% WR
+      { abilities: ['3', '2', '1'], wins: 10, matches: 50 }, // 20% WR
+    ];
+    const result = analyzeBestAbilityOrder(abilityData);
+    expect(result).not.toBeNull();
+    expect(result.order).toEqual(['1', '2', '3']);
+    expect(result.winRate).toBe('66.7');
+  });
+});
+
+describe('getLaneMatchupTips', () => {
+  it('should return specific tips for Abrams vs Haze', () => {
+    const tip = getLaneMatchupTips('Abrams', 'Haze');
+    expect(tip).toContain('regeneración');
+    expect(tip).toContain('Parry');
+  });
+
+  it('should fallback to role-based warnings when specific matchup is missing', () => {
+    const tip = getLaneMatchupTips('Haze', 'Lash'); // Haze (carry) vs Lash (assassin)
+    expect(tip).toContain('Asesino');
+    expect(tip).toContain('burst');
+  });
+
+  it('should return generic early tip if heroes are not provided', () => {
+    const tip = getLaneMatchupTips(null, null);
+    expect(tip).toContain('troopers');
+  });
+});

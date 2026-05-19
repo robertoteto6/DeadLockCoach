@@ -5,6 +5,8 @@ export default function SettingsDropdown({
   onFontSizeChange,
   highContrast,
   onContrastToggle,
+  reduceMotion,
+  onReduceMotionToggle,
   tourEnabled,
   onTourToggle,
   onStartTour,
@@ -51,6 +53,12 @@ export default function SettingsDropdown({
         <label className="checkbox-label">
           <input type="checkbox" checked={highContrast} onChange={onContrastToggle} />
           <span>Alto contraste</span>
+        </label>
+      </div>
+      <div className="settings-section">
+        <label className="checkbox-label">
+          <input type="checkbox" checked={reduceMotion} onChange={onReduceMotionToggle} />
+          <span>Reducir animaciones</span>
         </label>
       </div>
       <div className="settings-section">

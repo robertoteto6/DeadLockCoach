@@ -21,6 +21,21 @@ describe("deadlockApi compatibility exports", () => {
     expect(deadlockApi.getCacheKey).toEqual(expect.any(Function));
     expect(deadlockApi.clearAllCache).toEqual(expect.any(Function));
     expect(deadlockApi.getApiVersion).toEqual(expect.any(Function));
+
+    // New API Methods
+    expect(deadlockApi.getHeroBanStats).toEqual(expect.any(Function));
+    expect(deadlockApi.getHeroBuildStats).toEqual(expect.any(Function));
+    expect(deadlockApi.getHeroCombStats).toEqual(expect.any(Function));
+    expect(deadlockApi.getItemPermutationStats).toEqual(expect.any(Function));
+    expect(deadlockApi.getBadgeDistribution).toEqual(expect.any(Function));
+    expect(deadlockApi.getGameStats).toEqual(expect.any(Function));
+    expect(deadlockApi.getPlayerRankPredict).toEqual(expect.any(Function));
+    expect(deadlockApi.getPlayerRankPredictImageUrl).toEqual(expect.any(Function));
+    expect(deadlockApi.getPlayerAccountStats).toEqual(expect.any(Function));
+    expect(deadlockApi.getPlayerCard).toEqual(expect.any(Function));
+    expect(deadlockApi.getPlayerHeroMMRHistory).toEqual(expect.any(Function));
+    expect(deadlockApi.getHeroMMRDistribution).toEqual(expect.any(Function));
+    expect(deadlockApi.getPatchesBigDays).toEqual(expect.any(Function));
   });
 
   it("builds asset URLs with default language", async () => {

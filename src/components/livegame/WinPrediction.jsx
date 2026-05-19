@@ -80,10 +80,77 @@ export default function WinPrediction({ matchData, heroMap, counterStats }) {
         </div>
       </div>
 
+      {/* Detailed Pillars */}
+      {prediction.details && (
+        <div className="prediction-details-breakdown">
+          <h4>Desglose del Análisis:</h4>
+          <div className="factor-progress-item">
+            <div className="factor-info">
+              <span className="factor-label">🏆 Meta & WR de Héroes</span>
+              <span className="factor-value">{prediction.details.winRateFactor}%</span>
+            </div>
+            <div className="factor-progress-bar">
+              <div 
+                className="factor-progress-fill" 
+                style={{ 
+                  width: `${prediction.details.winRateFactor}%`, 
+                  backgroundColor: prediction.details.winRateFactor >= 50 ? '#3b82f6' : '#64748b' 
+                }} 
+              />
+            </div>
+          </div>
+          <div className="factor-progress-item">
+            <div className="factor-info">
+              <span className="factor-label">⚖️ Composición de Roles</span>
+              <span className="factor-value">{prediction.details.compositionFactor}%</span>
+            </div>
+            <div className="factor-progress-bar">
+              <div 
+                className="factor-progress-fill" 
+                style={{ 
+                  width: `${prediction.details.compositionFactor}%`, 
+                  backgroundColor: prediction.details.compositionFactor >= 50 ? '#10b981' : '#64748b' 
+                }} 
+              />
+            </div>
+          </div>
+          <div className="factor-progress-item">
+            <div className="factor-info">
+              <span className="factor-label">⚔️ Counters Matchup</span>
+              <span className="factor-value">{prediction.details.counterFactor}%</span>
+            </div>
+            <div className="factor-progress-bar">
+              <div 
+                className="factor-progress-fill" 
+                style={{ 
+                  width: `${prediction.details.counterFactor}%`, 
+                  backgroundColor: prediction.details.counterFactor >= 50 ? '#f59e0b' : '#64748b' 
+                }} 
+              />
+            </div>
+          </div>
+          <div className="factor-progress-item">
+            <div className="factor-info">
+              <span className="factor-label">🛡️ Diversidad & Sinergia</span>
+              <span className="factor-value">{prediction.details.balanceFactor}%</span>
+            </div>
+            <div className="factor-progress-bar">
+              <div 
+                className="factor-progress-fill" 
+                style={{ 
+                  width: `${prediction.details.balanceFactor}%`, 
+                  backgroundColor: prediction.details.balanceFactor >= 50 ? '#8b5cf6' : '#64748b' 
+                }} 
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Factors */}
       {prediction.factors.length > 0 && (
         <div className="prediction-factors">
-          <h4>Factores:</h4>
+          <h4>Factores Clave:</h4>
           <ul>
             {prediction.factors.map((factor, idx) => (
               <li key={idx} className={factor.type}>

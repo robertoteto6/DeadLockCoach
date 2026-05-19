@@ -1,13 +1,15 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useLiveGame } from "../hooks/useLiveGame";
 import { useData } from "../context/DataContext";
-import { getHeroImageUrl, getItemImageUrl } from "../api/deadlockApi";
+import { getHeroImageUrl, getItemImageUrl, searchSteamPlayer } from "../api/deadlockApi";
 import {
   getHeroRole,
   analyzeTeamComposition,
   analyzeBestAbilityOrder,
   getPhaseCounterTips,
+  getLaneMatchupTips,
 } from "../utils/coachingEngine";
+import { useFavorites } from "../hooks/useFavorites";
 import { PageLoader } from "../components/common/LoadingSkeleton";
 import {
   ActivityIcon,
@@ -95,6 +97,116 @@ export default function LiveGame() {
   const [isResolving, setIsResolving] = useState(false);
   const [overlayMode, setOverlayMode] = useState(false);
   const { heroMap, items, itemMap, heroesLoading, itemsLoading } = useData();
+
+  // Autocomplete and selection states
+  const [suggestedPlayers, setSuggestedPlayers] = useState([]);
+  const [isSearchingAutocomplete, setIsSearchingAutocomplete] = useState(false);
+  const [purchasedItems, setPurchasedItems] = useState([]);
+  const [laneOpponents, setLaneOpponents] = useState([]);
+
+  const {
+    playerProfiles,
+    addPlayerProfile,
+    removePlayerProfile,
+    isPlayerFavorite,
+  } = useFavorites();
+
+  const { getRecentMatches } = useLiveGame();
+
+  // Reset laning and purchase checklists when a new match begins
+  useEffect(() => {
+    setPurchasedItems([]);
+    setLaneOpponents([]);
+  }, [matchData?.matchId]);
+
+  // Autocomplete search effect
+  useEffect(() => {
+    if (!inputSteamId || inputSteamId.trim().length < 2) {
+      setSuggestedPlayers([]);
+      return;
+    }
+
+    if (/^\d+$/.test(inputSteamId.trim())) {
+      setSuggestedPlayers([]);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      setIsSearchingAutocomplete(true);
+      try {
+        const results = await searchSteamPlayer(inputSteamId.trim());
+        if (Array.isArray(results)) {
+          setSuggestedPlayers(results.slice(0, 5));
+        } else if (results) {
+          setSuggestedPlayers([results]);
+        } else {
+          setSuggestedPlayers([]);
+        }
+      } catch (err) {
+        console.error("Error fetching autocomplete suggestions:", err);
+        setSuggestedPlayers([]);
+      } finally {
+        setIsSearchingAutocomplete(false);
+      }
+    }, 400);
+
+    return () => clearTimeout(timer);
+  }, [inputSteamId]);
+
+  const handleSelectPlayer = async (accountId) => {
+    setIsResolving(true);
+    setSuggestedPlayers([]);
+    await saveSteamId(String(accountId));
+    setIsResolving(false);
+    setIsEditing(false);
+  };
+
+  const handleShortcutClick = async (accountId) => {
+    setIsResolving(true);
+    await saveSteamId(String(accountId));
+    setIsResolving(false);
+    setIsEditing(false);
+  };
+
+  const handleToggleFavoriteProfile = (e, player) => {
+    e.stopPropagation();
+    const accountId = String(player.account_id || player.steam_account_id);
+    if (isPlayerFavorite(accountId)) {
+      removePlayerProfile(accountId);
+    } else {
+      addPlayerProfile(
+        accountId,
+        player.personaname || player.name || player.persona_name || `Jugador #${accountId}`,
+        player.avatarfull || player.avatar || player.avatar_url
+      );
+    }
+  };
+
+  const handleToggleItemPurchased = (itemId) => {
+    setPurchasedItems((prev) =>
+      prev.includes(itemId)
+        ? prev.filter((id) => id !== itemId)
+        : [...prev, itemId]
+    );
+  };
+
+  const handleToggleLaneOpponent = (player) => {
+    // Only allow selecting enemy team players as lane opponents
+    const isEnemy = (player.team === "amber" || player.team === 2 ? "amber" : "sapphire") !== matchData.playerTeam;
+    if (!isEnemy) return;
+
+    setLaneOpponents((prev) => {
+      const heroName = player.heroName;
+      if (prev.includes(heroName)) {
+        return prev.filter((name) => name !== heroName);
+      } else {
+        if (prev.length >= 2) {
+          return [prev[1], heroName];
+        }
+        return [...prev, heroName];
+      }
+    });
+  };
 
   // Get player's hero
   const playerHero = useMemo(() => {
@@ -246,22 +358,65 @@ export default function LiveGame() {
 
         <div className="steam-id-section">
           {isEditing ? (
-            <form onSubmit={handleSubmit} className="steam-id-form">
-              <div className="input-wrapper">
-                <SteamIcon />
-                <input
-                  type="text"
-                  value={inputSteamId}
-                  onChange={(e) => setInputSteamId(e.target.value)}
-                  placeholder="Steam ID numérico o nombre de usuario"
-                  className="steam-id-input"
-                />
-              </div>
-              <button type="submit" className="btn-save" disabled={isResolving}>
-                <SearchIcon />
-                {isResolving ? "Buscando..." : "Buscar"}
-              </button>
-            </form>
+            <div className="autocomplete-container">
+              <form onSubmit={handleSubmit} className="steam-id-form">
+                <div className="input-wrapper">
+                  <SteamIcon />
+                  <input
+                    type="text"
+                    value={inputSteamId}
+                    onChange={(e) => setInputSteamId(e.target.value)}
+                    placeholder="Steam ID o nombre de usuario"
+                    className="steam-id-input"
+                  />
+                </div>
+                <button type="submit" className="btn-save" disabled={isResolving}>
+                  <SearchIcon />
+                  {isResolving ? "Buscando..." : "Buscar"}
+                </button>
+              </form>
+
+              {/* Autocomplete Dropdown */}
+              {(isSearchingAutocomplete || suggestedPlayers.length > 0) && (
+                <div className="autocomplete-dropdown">
+                  {isSearchingAutocomplete && (
+                    <div className="autocomplete-searching">Buscando jugadores...</div>
+                  )}
+                  {suggestedPlayers.map((player, idx) => {
+                    const accountId = String(player.account_id || player.steam_account_id);
+                    const playerName = player.personaname || player.name || player.persona_name || `Jugador #${accountId}`;
+                    const avatarUrl = player.avatarfull || player.avatar || player.avatar_url;
+                    const isFav = isPlayerFavorite(accountId);
+
+                    return (
+                      <div
+                        key={idx}
+                        className="autocomplete-item"
+                        onClick={() => handleSelectPlayer(accountId)}
+                      >
+                        {avatarUrl && (
+                          <img
+                            src={avatarUrl}
+                            alt=""
+                            className="autocomplete-avatar"
+                          />
+                        )}
+                        <span className="autocomplete-name">{playerName}</span>
+                        <span className="autocomplete-id">ID: {accountId}</span>
+                        <button
+                          type="button"
+                          className={`autocomplete-star-btn ${isFav ? "is-favorite" : ""}`}
+                          onClick={(e) => handleToggleFavoriteProfile(e, player)}
+                          title={isFav ? "Eliminar de favoritos" : "Añadir a favoritos"}
+                        >
+                          {isFav ? "★" : "☆"}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           ) : (
             <div className="steam-id-display">
               <SteamIcon />
@@ -285,16 +440,42 @@ export default function LiveGame() {
         </div>
       </header>
 
-      {/* Status Messages */}
-      {gameState === "idle" && steamId && (
-        <div className="status-card idle">
-          <ClockIcon />
-          <div>
-            <h3>No se detectó partida activa</h3>
-            <p>Inicia una partida de Deadlock para ver información en tiempo real</p>
+      {/* Shortcuts */}
+      {playerProfiles && playerProfiles.length > 0 && (
+        <div className="favorite-shortcuts">
+          <span className="shortcuts-label">Accesos rápidos:</span>
+          <div className="shortcuts-list">
+            {playerProfiles.map((profile) => (
+              <div
+                key={profile.accountId}
+                className="shortcut-chip"
+                onClick={() => handleShortcutClick(profile.accountId)}
+              >
+                {profile.avatarUrl && (
+                  <img
+                    src={profile.avatarUrl}
+                    alt={profile.playerName}
+                    className="shortcut-avatar"
+                  />
+                )}
+                <span className="shortcut-name">{profile.playerName}</span>
+                <button
+                  className="shortcut-delete-btn"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    removePlayerProfile(profile.accountId);
+                  }}
+                  title="Eliminar de favoritos"
+                >
+                  ×
+                </button>
+              </div>
+            ))}
           </div>
         </div>
       )}
+
+      {/* Status Messages */}
 
       {gameState === "searching" && (
         <div className="status-card searching">
@@ -380,21 +561,31 @@ export default function LiveGame() {
                 >
                   <h3 className="team-name amber">Ámbar</h3>
                   <div className="team-players">
-                    {teamCompositions.amber.map((player, idx) => (
-                      <div key={idx} className="team-player">
-                        <img
-                          src={getHeroImageUrl(heroMap[player.hero_id])}
-                          alt={player.heroName}
-                          className="team-player-avatar"
-                          onError={(e) => {
-                            e.target.style.display = "none";
-                          }}
-                        />
-                        <span className="player-hero-name">{player.heroName}</span>
-                        <span className={`role-tag ${player.heroRole}`}>{player.heroRole}</span>
-                        {player.is_local && <span className="you-badge">Tú</span>}
-                      </div>
-                    ))}
+                    {teamCompositions.amber.map((player, idx) => {
+                      const isEnemy = matchData.playerTeam !== "amber";
+                      const isSelectedOpponent = laneOpponents.includes(player.heroName);
+                      return (
+                        <div
+                          key={idx}
+                          className={`team-player ${isEnemy ? "enemy-lane-target" : ""} ${isSelectedOpponent ? "is-lane-opponent" : ""}`}
+                          onClick={isEnemy ? () => handleToggleLaneOpponent(player) : undefined}
+                          title={isEnemy ? "Haz clic para marcar como rival de línea" : undefined}
+                        >
+                          <img
+                            src={getHeroImageUrl(heroMap[player.hero_id])}
+                            alt={player.heroName}
+                            className="team-player-avatar"
+                            onError={(e) => {
+                              e.target.style.display = "none";
+                            }}
+                          />
+                          <span className="player-hero-name">{player.heroName}</span>
+                          <span className={`role-tag ${player.heroRole}`}>{player.heroRole}</span>
+                          {player.is_local && <span className="you-badge">Tú</span>}
+                          {isSelectedOpponent && <span className="rival-badge">⚔️ Rival</span>}
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -407,21 +598,31 @@ export default function LiveGame() {
                 >
                   <h3 className="team-name sapphire">Zafiro</h3>
                   <div className="team-players">
-                    {teamCompositions.sapphire.map((player, idx) => (
-                      <div key={idx} className="team-player">
-                        <img
-                          src={getHeroImageUrl(heroMap[player.hero_id])}
-                          alt={player.heroName}
-                          className="team-player-avatar"
-                          onError={(e) => {
-                            e.target.style.display = "none";
-                          }}
-                        />
-                        <span className="player-hero-name">{player.heroName}</span>
-                        <span className={`role-tag ${player.heroRole}`}>{player.heroRole}</span>
-                        {player.is_local && <span className="you-badge">Tú</span>}
-                      </div>
-                    ))}
+                    {teamCompositions.sapphire.map((player, idx) => {
+                      const isEnemy = matchData.playerTeam !== "sapphire";
+                      const isSelectedOpponent = laneOpponents.includes(player.heroName);
+                      return (
+                        <div
+                          key={idx}
+                          className={`team-player ${isEnemy ? "enemy-lane-target" : ""} ${isSelectedOpponent ? "is-lane-opponent" : ""}`}
+                          onClick={isEnemy ? () => handleToggleLaneOpponent(player) : undefined}
+                          title={isEnemy ? "Haz clic para marcar como rival de línea" : undefined}
+                        >
+                          <img
+                            src={getHeroImageUrl(heroMap[player.hero_id])}
+                            alt={player.heroName}
+                            className="team-player-avatar"
+                            onError={(e) => {
+                              e.target.style.display = "none";
+                            }}
+                          />
+                          <span className="player-hero-name">{player.heroName}</span>
+                          <span className={`role-tag ${player.heroRole}`}>{player.heroRole}</span>
+                          {player.is_local && <span className="you-badge">Tú</span>}
+                          {isSelectedOpponent && <span className="rival-badge">⚔️ Rival</span>}
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               </div>
@@ -444,6 +645,32 @@ export default function LiveGame() {
                   </div>
                 </div>
               )}
+
+              {/* Lane Coach Panel */}
+              <div className="lane-coach-section">
+                <h3>
+                  <SwordIcon /> Entrenador de Línea
+                </h3>
+                {laneOpponents.length > 0 ? (
+                  <div className="lane-opponents-tips">
+                    {laneOpponents.map((opponentName) => {
+                      const tip = getLaneMatchupTips(playerHero?.name, opponentName);
+                      return (
+                        <div key={opponentName} className="lane-tip-card">
+                          <div className="lane-tip-header">
+                            <span className="lane-tip-vs">Tú ({playerHero?.name}) vs {opponentName}</span>
+                          </div>
+                          <p className="lane-tip-text">{tip}</p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="lane-coach-placeholder">
+                    <p>💡 ¿Quién es tu rival en línea? Haz clic en los retratos de los héroes enemigos arriba para seleccionarlos y recibir consejos tácticos específicos en español.</p>
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Right Column - Analysis & Recommendations */}
@@ -520,30 +747,39 @@ export default function LiveGame() {
 
               {itemRecommendations.length > 0 ? (
                 <div className="items-recommendations">
-                  {itemRecommendations.map((rec, idx) => (
-                    <div
-                      key={idx}
-                      className={`item-recommendation ${rec.matchesPhase ? "phase-match" : ""}`}
-                    >
-                      <div className="item-image-wrapper">
-                        <img
-                          src={getItemImageUrl(rec.item)}
-                          alt={rec.item.name}
-                          className="item-image"
-                          onError={(e) => {
-                            e.target.style.display = "none";
-                          }}
-                        />
-                        <span className="win-rate-badge">{rec.winRate}% WR</span>
+                  {itemRecommendations.map((rec, idx) => {
+                    const isPurchased = purchasedItems.includes(rec.item.id);
+                    return (
+                      <div
+                        key={idx}
+                        className={`item-recommendation ${rec.matchesPhase ? "phase-match" : ""} ${isPurchased ? "is-purchased" : ""}`}
+                        onClick={() => handleToggleItemPurchased(rec.item.id)}
+                        title="Haz clic para marcar como comprado / no comprado"
+                      >
+                        <div className="item-image-wrapper">
+                          <img
+                            src={getItemImageUrl(rec.item)}
+                            alt={rec.item.name}
+                            className="item-image"
+                            onError={(e) => {
+                              e.target.style.display = "none";
+                            }}
+                          />
+                          {!isPurchased && <span className="win-rate-badge">{rec.winRate}% WR</span>}
+                          {isPurchased && <div className="purchased-check-overlay">✓</div>}
+                        </div>
+                        <div className="item-details">
+                          <span className={`item-name ${isPurchased ? "line-through" : ""}`}>{rec.item.name}</span>
+                          {rec.matchesPhase && !isPurchased && (
+                            <span className="phase-tag">Recomendado para esta fase</span>
+                          )}
+                          {isPurchased && (
+                            <span className="purchased-tag">Comprado</span>
+                          )}
+                        </div>
                       </div>
-                      <div className="item-details">
-                        <span className="item-name">{rec.item.name}</span>
-                        {rec.matchesPhase && (
-                          <span className="phase-tag">Recomendado para esta fase</span>
-                        )}
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
                 <div className="no-recommendations">
@@ -595,18 +831,113 @@ export default function LiveGame() {
         </button>
       )}
 
-      {/* Empty State - No Steam ID */}
-      {!steamId && !isEditing && (
-        <div className="empty-state">
-          <ActivityIcon className="empty-icon" />
-          <h2>Configura tu perfil de Steam</h2>
-          <p>
-            Introduce tu Steam ID numérico o tu nombre de usuario de Steam para detectar
-            automáticamente tus partidas en vivo.
-          </p>
-          <button onClick={() => setIsEditing(true)} className="btn-primary">
-            Configurar Steam ID
-          </button>
+      {/* Onboarding, Configuration and Recent Matches when not in-game */}
+      {!isInGame && (
+        <div className="idle-container">
+          {/* Status or Config Prompt */}
+          {!steamId ? (
+            !isEditing && (
+              <div className="empty-state">
+                <ActivityIcon className="empty-icon" />
+                <h2>Configura tu perfil de Steam</h2>
+                <p>
+                  Introduce tu Steam ID o tu nombre de usuario de Steam para detectar
+                  automáticamente tus partidas en vivo.
+                </p>
+                <button onClick={() => setIsEditing(true)} className="btn-primary">
+                  Configurar Steam ID
+                </button>
+              </div>
+            )
+          ) : (
+            gameState === "idle" && (
+              <div className="status-card idle">
+                <ClockIcon />
+                <div>
+                  <h3>No se detectó partida activa</h3>
+                  <p>Inicia una partida de Deadlock para ver información en tiempo real</p>
+                </div>
+              </div>
+            )
+          )}
+
+          {/* Onboarding Guide */}
+          <div className="onboarding-guide-card">
+            <div className="onboarding-header">
+              <h2>🚀 Guía de Inicio Rápido: Juego en Directo</h2>
+              <p>Aprende a exprimir al máximo tu asistente de Deadlock en tiempo real.</p>
+            </div>
+            <div className="onboarding-steps">
+              <div className="onboarding-step">
+                <div className="step-number">1</div>
+                <div className="step-content">
+                  <h4>Configura tu cuenta de Steam</h4>
+                  <p>Introduce tu nombre de usuario o Steam ID arriba. El coach buscará tu perfil en tiempo real.</p>
+                </div>
+              </div>
+              <div className="onboarding-step">
+                <div className="step-number">2</div>
+                <div className="step-content">
+                  <h4>Añade perfiles favoritos</h4>
+                  <p>Pulsa la estrella ⭐️ en el buscador para guardar accesos directos y cambiar de cuenta al instante.</p>
+                </div>
+              </div>
+              <div className="onboarding-step">
+                <div className="step-number">3</div>
+                <div className="step-content">
+                  <h4>Entrenador de Línea Inteligente</h4>
+                  <p>Durante la partida, haz clic en los oponentes de tu línea en la tabla para recibir consejos tácticos específicos en español.</p>
+                </div>
+              </div>
+              <div className="onboarding-step">
+                <div className="step-number">4</div>
+                <div className="step-content">
+                  <h4>Checklist de Compra Interactivo</h4>
+                  <p>Haz clic sobre las recomendaciones de ítems cuando los compres para tacharlos y actualizar el overlay compacto.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Recent Matches */}
+          <div className="recent-matches">
+            <h3>Historial de Partidas Coachadas</h3>
+            {getRecentMatches().length > 0 ? (
+              <div className="recent-matches-list">
+                {getRecentMatches().map((match, idx) => {
+                  const hero = heroMap?.[match.heroId];
+                  return (
+                    <div key={idx} className="recent-match-card">
+                      <div className="recent-match-left">
+                        {hero && (
+                          <img
+                            src={getHeroImageUrl(hero)}
+                            alt={hero.name}
+                            className="recent-match-hero-avatar"
+                            onError={(e) => { e.target.style.display = 'none'; }}
+                          />
+                        )}
+                        <div>
+                          <span className="recent-match-hero">{hero ? hero.name : "Héroe Desconocido"}</span>
+                          <span className="recent-match-id">Partida #{match.matchId}</span>
+                        </div>
+                      </div>
+                      <div className="recent-match-right">
+                        <span className="recent-match-time">
+                          {new Date(match.timestamp).toLocaleDateString()}
+                        </span>
+                        <span className="recent-match-duration">
+                          {match.duration ? `${Math.floor(match.duration / 60)} min` : "En curso"}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="no-recent">Aún no tienes partidas registradas.</p>
+            )}
+          </div>
         </div>
       )}
 
@@ -622,6 +953,7 @@ export default function LiveGame() {
           counterAnalysis={counterAnalysis}
           getElapsedTime={getElapsedTime}
           getGamePhase={getGamePhase}
+          purchasedItems={purchasedItems}
           onExpand={() => setOverlayMode(false)}
           onClose={() => setOverlayMode(false)}
         />

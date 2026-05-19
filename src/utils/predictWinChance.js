@@ -29,14 +29,14 @@ export function predictWinChance(matchData, heroMap, counterStats) {
   }
 
   // 2. Team Composition Balance Factor (25% weight)
-  const compositionFactor = calculateCompositionFactor(amberTeam, sapphireTeam, heroMap);
-  amberScore += compositionFactor.amber * 0.25;
-  sapphireScore += compositionFactor.sapphire * 0.25;
+  const compFactor = calculateCompositionFactor(amberTeam, sapphireTeam, heroMap);
+  amberScore += compFactor.amber * 0.25;
+  sapphireScore += compFactor.sapphire * 0.25;
   
-  if (Math.abs(compositionFactor.amber - compositionFactor.sapphire) > 3) {
+  if (Math.abs(compFactor.amber - compFactor.sapphire) > 3) {
     factors.push({
-      type: compositionFactor.amber > compositionFactor.sapphire ? 'advantage' : 'disadvantage',
-      text: `Composición ${compositionFactor.amber > compositionFactor.sapphire ? 'superior' : 'inferior'}`,
+      type: compFactor.amber > compFactor.sapphire ? 'advantage' : 'disadvantage',
+      text: `Composición ${compFactor.amber > compFactor.sapphire ? 'superior' : 'inferior'}`,
       weight: 0.25
     });
   }
@@ -55,14 +55,14 @@ export function predictWinChance(matchData, heroMap, counterStats) {
   }
 
   // 4. Team Balance Factor (20% weight)
-  const balanceFactor = calculateBalanceFactor(amberTeam, sapphireTeam, heroMap);
-  amberScore += balanceFactor.amber * 0.2;
-  sapphireScore += balanceFactor.sapphire * 0.2;
+  const balFactor = calculateBalanceFactor(amberTeam, sapphireTeam, heroMap);
+  amberScore += balFactor.amber * 0.2;
+  sapphireScore += balFactor.sapphire * 0.2;
   
-  if (Math.abs(balanceFactor.amber - balanceFactor.sapphire) > 2) {
+  if (Math.abs(balFactor.amber - balFactor.sapphire) > 2) {
     factors.push({
-      type: balanceFactor.amber > balanceFactor.sapphire ? 'advantage' : 'disadvantage',
-      text: `Balance de equipo ${balanceFactor.amber > balanceFactor.sapphire ? 'mejor' : 'peor'}`,
+      type: balFactor.amber > balFactor.sapphire ? 'advantage' : 'disadvantage',
+      text: `Balance de equipo ${balFactor.amber > balFactor.sapphire ? 'mejor' : 'peor'}`,
       weight: 0.2
     });
   }
@@ -79,12 +79,40 @@ export function predictWinChance(matchData, heroMap, counterStats) {
   if (variance > 15) confidence = 'high';
   else if (variance > 8) confidence = 'medium';
 
+  // Calculate detailed factor scores for UI display (0 to 100)
+  const isAmber = playerTeam === 'amber';
+  
+  // 1. Win Rate Factor Details
+  const wrDiff = calculateHeroWinRateFactor(amberTeam, sapphireTeam, heroMap).amber;
+  const playerWrDiff = isAmber ? wrDiff : -wrDiff;
+  const winRateFactor = Math.min(100, Math.max(0, Math.round(50 + playerWrDiff * 5)));
+
+  // 2. Composition Factor Details
+  const compDiff = calculateCompositionFactor(amberTeam, sapphireTeam, heroMap).amber * 2; // raw diff
+  const playerCompDiff = isAmber ? compDiff : -compDiff;
+  const compositionFactor = Math.min(100, Math.max(0, Math.round(50 + playerCompDiff * 2)));
+
+  // 3. Counter Factor Details
+  const playerCounterAdv = isAmber ? counterFactor.amber : counterFactor.sapphire;
+  const counterFactorScore = Math.min(100, Math.max(0, Math.round(50 + playerCounterAdv * 6)));
+
+  // 4. Balance/Diversity Factor Details
+  const balDiff = calculateBalanceFactor(amberTeam, sapphireTeam, heroMap).amber * 2; // raw diff
+  const playerBalDiff = isAmber ? balDiff : -balDiff;
+  const balanceFactor = Math.min(100, Math.max(0, Math.round(50 + playerBalDiff * 3)));
+
   return {
     winChance: Math.round(playerWinChance),
     confidence,
     factors: factors.slice(0, 3),
     enemyWinChance: Math.round(100 - playerWinChance),
-    isFavored: playerWinChance > 50
+    isFavored: playerWinChance > 50,
+    details: {
+      winRateFactor,
+      compositionFactor,
+      counterFactor: counterFactorScore,
+      balanceFactor
+    }
   };
 }
 

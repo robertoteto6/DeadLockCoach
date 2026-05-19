@@ -26,8 +26,6 @@ export function normalizeApiData(result) {
 }
 
 const LOADING_DEBOUNCE_MS = 150;
-const REQUEST_TIMEOUT_MS = 15000;
-const TIMEOUT_ERROR = "La solicitud tardó demasiado. Intenta recargar la página.";
 
 function executeFetch({
   controller,
@@ -41,15 +39,17 @@ function executeFetch({
   setData,
 }) {
   let loadingTimer;
-  let timeoutId;
   let progressTimer;
   const mountedRef = { current: true };
 
+  const clearTimers = () => {
+    clearTimeout(loadingTimer);
+    clearTimeout(progressTimer);
+  };
+
   const cleanup = () => {
     mountedRef.current = false;
-    clearTimeout(loadingTimer);
-    clearTimeout(timeoutId);
-    clearTimeout(progressTimer);
+    clearTimers();
   };
 
   const isStale = () => staleRef?.current ?? false;
@@ -64,19 +64,8 @@ function executeFetch({
         }
       }, LOADING_DEBOUNCE_MS);
 
-      timeoutId = setTimeout(() => {
-        if (!isStale() && mountedRef.current) {
-          controller.abort();
-          if (isCurrentController()) {
-            setError(TIMEOUT_ERROR);
-            setLoadingStage("Tiempo de espera agotado");
-            setLoading(false);
-          }
-        }
-      }, REQUEST_TIMEOUT_MS);
-
       const result = await fetchFn({ signal: controller.signal });
-      cleanup();
+      clearTimers();
 
       if (isStale() || controller.signal.aborted || !mountedRef.current) return;
       if (!isCurrentController()) return;
@@ -89,8 +78,10 @@ function executeFetch({
         if (mountedRef.current) setLoadingProgress(0);
       }, 500);
     } catch (err) {
-      cleanup();
-      if (isStale() || controller.signal.aborted || err.name === "AbortError") return;
+      clearTimers();
+      const isTimeout = err instanceof ApiError && err.kind === "timeout";
+      const isManualAbort = err.name === "AbortError" || (err instanceof ApiError && err.kind === "abort");
+      if (isStale() || (!isTimeout && (controller.signal.aborted || isManualAbort))) return;
       if (!isCurrentController() || !mountedRef.current) return;
       setError(
         err instanceof ApiError ? err.toUserMessage() : err.message || "Failed to fetch data"
@@ -101,6 +92,16 @@ function executeFetch({
   })();
 
   return { promise, cleanup };
+}
+
+function areDepsEqual(prevDeps, nextDeps) {
+  if (!prevDeps || !nextDeps) return false;
+  if (prevDeps === nextDeps) return true;
+  if (prevDeps.length !== nextDeps.length) return false;
+  for (let i = 0; i < prevDeps.length; i++) {
+    if (prevDeps[i] !== nextDeps[i]) return false;
+  }
+  return true;
 }
 
 export function useApi(fetchFn, deps = [], optionsOrLoadingContext = "Cargando datos...") {
@@ -120,20 +121,24 @@ export function useApi(fetchFn, deps = [], optionsOrLoadingContext = "Cargando d
   const fetchFnRef = useRef(fetchFn);
   const loadingContextRef = useRef(loadingContext);
   const prevFetchFnRef = useRef(fetchFn);
+  const prevDepsRef = useRef(deps);
 
   useEffect(() => {
     fetchFnRef.current = fetchFn;
     loadingContextRef.current = loadingContext;
 
     if (import.meta.env.DEV && prevFetchFnRef.current !== fetchFn) {
-      console.warn(
-        "[useApi] fetchFn identity changed between renders. Wrap it in useCallback to avoid unnecessary re-fetches.",
-        "\n  Current deps array:",
-        deps
-      );
+      if (areDepsEqual(prevDepsRef.current, deps)) {
+        console.warn(
+          "[useApi] fetchFn identity changed between renders. Wrap it in useCallback to avoid unnecessary re-fetches.",
+          "\n  Current deps array:",
+          deps
+        );
+      }
     }
     prevFetchFnRef.current = fetchFn;
-  }, [fetchFn, loadingContext, deps]);
+    prevDepsRef.current = deps;
+  });
 
   const abortRef = useRef(null);
 

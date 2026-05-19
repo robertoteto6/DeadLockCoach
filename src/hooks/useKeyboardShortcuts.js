@@ -24,6 +24,10 @@ export default function useKeyboardShortcuts({
   recentHeroes = [],
   selectedIndex = -1,
   onResultSelect,
+  onNextPage,
+  onPrevPage,
+  onCycleSort,
+  onToggleView,
 }) {
   const gKeyPressedRef = useRef(false);
   const gKeyTimeoutRef = useRef(null);
@@ -56,6 +60,35 @@ export default function useKeyboardShortcuts({
         e.preventDefault();
         onToggleShortcuts?.();
         return;
+      }
+
+      if (e.key === '?' && !searchOpen && !isTypingTarget) {
+        e.preventDefault();
+        onToggleShortcuts?.();
+        return;
+      }
+
+      if (!searchOpen && !isTypingTarget) {
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          onPrevPage?.();
+          return;
+        }
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          onNextPage?.();
+          return;
+        }
+        if (e.key.toLowerCase() === 's' && !e.ctrlKey && !e.metaKey) {
+          e.preventDefault();
+          onCycleSort?.();
+          return;
+        }
+        if (e.key.toLowerCase() === 'v' && !e.ctrlKey && !e.metaKey) {
+          e.preventDefault();
+          onToggleView?.();
+          return;
+        }
       }
 
       if (searchOpen) {
@@ -135,5 +168,9 @@ export default function useKeyboardShortcuts({
     recentHeroes,
     selectedIndex,
     onResultSelect,
+    onNextPage,
+    onPrevPage,
+    onCycleSort,
+    onToggleView,
   ]);
 }

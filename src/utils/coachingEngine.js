@@ -67,18 +67,21 @@ export function generateCounterTips(heroName, counterData, heroMap = {}) {
   if (!counterData || counterData.length === 0) return tips;
 
   const resolveName = (id) => heroMap[id]?.name || `Héroe #${id}`;
+  const getMatches = (entry) => entry.matches ?? entry.matches_played ?? 0;
+  const getWinRate = (entry) => {
+    const matches = getMatches(entry);
+    return matches > 0 ? entry.wins / matches : 0;
+  };
 
   // Sort by win rate against (ascending = hardest counters)
   const sorted = [...counterData].sort((a, b) => {
-    const wrA = a.matches > 0 ? a.wins / a.matches : 0;
-    const wrB = b.matches > 0 ? b.wins / b.matches : 0;
-    return wrA - wrB;
+    return getWinRate(a) - getWinRate(b);
   });
 
   // Hardest counters (lowest win rate against)
   const hardCounters = sorted.slice(0, 3);
   hardCounters.forEach((c) => {
-    const wr = (c.matches > 0 ? (c.wins / c.matches) * 100 : 0).toFixed(1);
+    const wr = (getWinRate(c) * 100).toFixed(1);
     const enemyId = c.enemy_hero_id || c.hero_id;
     tips.push({
       type: "danger",
@@ -90,7 +93,7 @@ export function generateCounterTips(heroName, counterData, heroMap = {}) {
   // Best matchups (highest win rate)
   const easyMatchups = sorted.slice(-3).reverse();
   easyMatchups.forEach((c) => {
-    const wr = (c.matches > 0 ? (c.wins / c.matches) * 100 : 0).toFixed(1);
+    const wr = (getWinRate(c) * 100).toFixed(1);
     const enemyId = c.enemy_hero_id || c.hero_id;
     tips.push({
       type: "advantage",
@@ -279,4 +282,59 @@ export function analyzeBestAbilityOrder(abilityData) {
     winRate: ((best.wins / best.matches) * 100).toFixed(1),
     matches: best.matches,
   };
+}
+
+// ── Lane Matchup Coach ──
+const SPECIFIC_MATCHUPS = {
+  "Abrams_Haze": "Abrams tiene excelente regeneración y aguante. Fuerza intercambios cortos cuerpo a cuerpo y usa el Parry (defensa) si intenta golpearte físicamente. Ten cuidado con su Daga Dormilona.",
+  "Haze_Abrams": "Como Haze, mantén la distancia. Usa tu movilidad para hostigarlo desde lejos. Guarda tu Daga Dormilona para cuando Abrams intente iniciar con su carga pesada.",
+  "Seven_Kelvin": "Kelvin puede ralentizarte y atraparte en su domo. Evita activar tu Ultimate si Kelvin tiene listo su Domo Glacial, ya que bloqueará tus disparos. Compra resistencia Spirit.",
+  "Infernus_Kelvin": "Infernus destaca por su daño sostenido por quemaduras. Kelvin puede mitigar parte del daño con su curación. Cómprale Healbane temprano para reducir su sustain.",
+  "Bebop_Ivy": "Cuidado con el gancho de Bebop cerca de su guardián. Usa el escudo de Ivy o tu movilidad en el aire para esquivar su agarre. Ivy puede limpiar la bomba de Bebop si usa su forma de gárgola.",
+  "Ivy_Bebop": "Ivy puede evitar ser hostigada volando y curándose. Mantente atenta para esquivar su gancho y aprovecha para lanzarle gárgolas si Bebop se expone demasiado.",
+  "Wraith_GreyTalon": "Wraith puede teletransportarse para acortar distancia y usar cartas para desgastar. Grey Talon debe abusar de su rango y mantenerse en el aire. Compra ítems de movilidad.",
+  "GreyTalon_Wraith": "Como Grey Talon, tu rango es superior. Desgástala con flechas cargadas desde lejos. Si intenta acercarse con su TP, usa tu trampa aérea para inmovilizarla.",
+  "Lash_Bebop": "Lash destaca por su movilidad vertical. Bebop es un blanco fácil para tus agarres, pero ten cuidado de no comer un gancho bajo su guardián. Mantén presión constante.",
+  "Bebop_Lash": "Como Bebop, tu gancho puede interrumpir las subidas y saltos de Lash. Intenta engancharlo cuando esté en el aire o use su carga terrestre.",
+  "Mo & Krill_Haze": "Tienes mucho más aguante que Haze. Cómprale Healbane para cuando intente curarse y aprovecha tu excavación para esquivar su daga e iniciar con ventaja.",
+  "Paradox_Seven": "Usa tu intercambio temporal para sacar a Seven de posiciones cómodas. Si Seven lanza su Ultimate, puedes intercambiarlo para meterlo detrás de una pared y anular su efecto.",
+  "Dynamo_Wraith": "Dynamo es excelente aportando utilidad. No intentes ganarle en daño directo a Wraith; concéntrate en limpiar la línea con tu singularidad y curarte ante su pokeo.",
+};
+
+export function getLaneMatchupTips(myHero, enemyHero) {
+  if (!myHero || !enemyHero) return "Concéntrate en asegurar las almas de los troopers y denegar los orbes del oponente. El early game se gana con farm.";
+
+  const myName = myHero.trim();
+  const enemyName = enemyHero.trim();
+
+  // Try to find specific matchup tip
+  const key = `${myName}_${enemyName}`;
+  if (SPECIFIC_MATCHUPS[key]) {
+    return SPECIFIC_MATCHUPS[key];
+  }
+
+  // Fallback to role-based coaching tips
+  const myRole = getHeroRole(myName);
+  const enemyRole = getHeroRole(enemyName);
+
+  if (myRole === "carries" && enemyRole === "assassins") {
+    return `Enfrentas a ${enemyName} (Asesino). Tiene alto daño de ráfaga (burst). No intentes peleas largas en zonas cerradas y mantén la línea cerca de tu guardián.`;
+  }
+  if (myRole === "tanks" && enemyRole === "carries") {
+    return `Enfrentas a ${enemyName} (Carry). Tienes mayor vida y resistencia en early. Presiónalo constantemente para denegarle last-hits de almas y retrasar su escalado.`;
+  }
+  if (myRole === "supports" && enemyRole === "tanks") {
+    return `Enfrentas a ${enemyName} (Tanque). Es muy resistente. Evita duelos 1v1 prolongados. Concéntrate en limpiar rápido los troopers y busca desgastarlo con habilidades a rango.`;
+  }
+  if (myRole === "assassins" && enemyRole === "supports") {
+    return `Enfrentas a ${enemyName} (Soporte). Es vulnerable a tu daño explosivo si lo tomas por sorpresa. Espera a que gaste su principal habilidad defensiva antes de saltar sobre él.`;
+  }
+  if (myRole === "carries" && enemyRole === "supports") {
+    return `Enfrentas a ${enemyName} (Soporte). Ten cuidado con su capacidad de curación o escudos. Prioriza comprar Healbane o daño plano para superar su utilidad.`;
+  }
+  if (myRole === "tanks" && enemyRole === "assassins") {
+    return `Enfrentas a ${enemyName} (Asesino). Intenta bloquear su burst con tus habilidades defensivas. Eres el counter natural de su fragilidad si logras mantener el contacto físico.`;
+  }
+
+  return `Enfrentas a ${enemyName}. Recuerda comprar ítems reactivos: si tiene mucho daño mágico compra Spirit Armor, si tiene curación compra Healbane, y si tiene movilidad compra Slowing Hex.`;
 }

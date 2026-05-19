@@ -9,10 +9,17 @@ export default function ImageWithFallback({
   loading = "lazy",
   ...props
 }) {
-  const [hasError, setHasError] = useState(false);
-  const [isLoaded, setIsLoaded] = useState(false);
+  const [imageState, setImageState] = useState({
+    src,
+    hasError: false,
+    isLoaded: false,
+  });
   const [isInView, setIsInView] = useState(loading === "eager");
   const imgRef = useRef(null);
+
+  const hasError = imageState.src === src && imageState.hasError;
+  const isLoaded = imageState.src === src && imageState.isLoaded;
+  const shouldRenderImage = loading === "eager" || isInView;
 
   useEffect(() => {
     if (loading === "eager") {
@@ -37,12 +44,11 @@ export default function ImageWithFallback({
   }, [loading]);
 
   const handleError = () => {
-    setHasError(true);
-    setIsLoaded(true);
+    setImageState({ src, hasError: true, isLoaded: true });
   };
 
   const handleLoad = () => {
-    setIsLoaded(true);
+    setImageState({ src, hasError: false, isLoaded: true });
   };
 
   if (hasError || !src) {
@@ -60,7 +66,7 @@ export default function ImageWithFallback({
           <span className="placeholder-icon">{fallbackIcon}</span>
         </div>
       )}
-      {isInView && (
+      {shouldRenderImage && (
         <img
           src={src}
           alt={alt}
@@ -68,7 +74,6 @@ export default function ImageWithFallback({
           onError={handleError}
           onLoad={handleLoad}
           loading={loading}
-          style={{ display: isLoaded ? "block" : "none" }}
         />
       )}
     </div>

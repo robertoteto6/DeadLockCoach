@@ -12,7 +12,6 @@ export function UpdateNotifier() {
 
     const { electronAPI } = window;
 
-    // Set up event listeners
     const handleUpdateAvailable = () => {
       setUpdateAvailable(true);
       setError(null);
@@ -33,19 +32,21 @@ export function UpdateNotifier() {
     };
 
     const handleDownloadProgress = (progress) => {
-      setDownloadProgress(Math.round(progress.percent));
+      setDownloadProgress(Math.round(Number(progress?.percent) || 0));
     };
 
-    // Register listeners
-    electronAPI.onUpdateAvailable(handleUpdateAvailable);
-    electronAPI.onUpdateNotAvailable(handleUpdateNotAvailable);
-    electronAPI.onUpdateDownloaded(handleUpdateDownloaded);
-    electronAPI.onUpdateError(handleUpdateError);
-    electronAPI.onDownloadProgress(handleDownloadProgress);
+    const removeUpdateAvailable = electronAPI.onUpdateAvailable(handleUpdateAvailable);
+    const removeUpdateNotAvailable = electronAPI.onUpdateNotAvailable(handleUpdateNotAvailable);
+    const removeUpdateDownloaded = electronAPI.onUpdateDownloaded(handleUpdateDownloaded);
+    const removeUpdateError = electronAPI.onUpdateError(handleUpdateError);
+    const removeDownloadProgress = electronAPI.onDownloadProgress(handleDownloadProgress);
 
-    // Cleanup
     return () => {
-      electronAPI.removeAllUpdateListeners();
+      removeUpdateAvailable();
+      removeUpdateNotAvailable();
+      removeUpdateDownloaded();
+      removeUpdateError();
+      removeDownloadProgress();
     };
   }, []);
 

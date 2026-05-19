@@ -345,3 +345,233 @@
     height: 140px;
   }
 }
+
+/* Profile Layout Expansion */
+.profile-banner-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr;
+  gap: var(--space-lg);
+  margin-bottom: var(--space-xl);
+  align-items: stretch;
+}
+
+@media (max-width: 900px) {
+  .profile-banner-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Holographic Rank ML Card */
+.holographic-rank-card {
+  position: relative;
+  overflow: hidden;
+  background: rgba(25, 20, 45, 0.45);
+  border: 1px solid rgba(168, 85, 247, 0.25);
+  box-shadow: 0 8px 32px 0 rgba(168, 85, 247, 0.15), inset 0 0 20px rgba(168, 85, 247, 0.1);
+  transition: transform var(--transition-slow), box-shadow var(--transition-slow);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.holographic-rank-card:hover {
+  transform: translateY(-4px) scale(1.01);
+  box-shadow: 0 12px 40px 0 rgba(168, 85, 247, 0.35), inset 0 0 30px rgba(168, 85, 247, 0.2);
+}
+
+.holo-glare {
+  position: absolute;
+  top: -150%;
+  left: -150%;
+  width: 400%;
+  height: 400%;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(0, 212, 255, 0.15) 30%,
+    rgba(168, 85, 247, 0.2) 40%,
+    rgba(245, 166, 35, 0.15) 50%,
+    transparent 60%
+  );
+  opacity: 0.6;
+  pointer-events: none;
+  z-index: 1;
+  animation: holoAnimation 8s ease-in-out infinite;
+  mix-blend-mode: color-dodge;
+}
+
+@keyframes holoAnimation {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate(15%, 15%) rotate(10deg);
+  }
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+}
+
+.holo-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+.holo-label {
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent-purple);
+  text-shadow: 0 0 10px rgba(168, 85, 247, 0.5);
+}
+
+.holo-badge-container {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.holo-badge-img {
+  height: 64px;
+  width: 64px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 8px rgba(168, 85, 247, 0.6));
+  animation: pulseBadge 3s ease-in-out infinite alternate;
+}
+
+@keyframes pulseBadge {
+  0% {
+    transform: scale(0.96);
+    filter: drop-shadow(0 0 6px rgba(168, 85, 247, 0.4));
+  }
+  100% {
+    transform: scale(1.04);
+    filter: drop-shadow(0 0 14px rgba(0, 212, 255, 0.8));
+  }
+}
+
+.holo-rank-info h4 {
+  margin: 0 0 4px 0;
+  font-size: 1.15rem;
+  color: var(--text-primary);
+}
+
+.holo-rank-info p {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.holo-desc {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+/* Steam Patreon Bot Fallback Card */
+.patreon-fallback-card {
+  background: rgba(26, 17, 17, 0.55);
+  border: 1px solid rgba(255, 71, 87, 0.2);
+  box-shadow: 0 6px 24px rgba(255, 71, 87, 0.05), inset 0 0 15px rgba(255, 71, 87, 0.05);
+  margin-bottom: var(--space-xl);
+  padding: var(--space-lg);
+  border-radius: var(--radius-md);
+  transition: transform var(--transition-base);
+}
+
+.patreon-fallback-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 71, 87, 0.35);
+}
+
+.patreon-fallback-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  margin-bottom: var(--space-md);
+}
+
+.patreon-icon {
+  font-size: 1.8rem;
+  filter: drop-shadow(0 0 8px var(--accent-red));
+}
+
+.patreon-fallback-card h3 {
+  margin: 0;
+  color: var(--accent-red);
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  letter-spacing: 0.03em;
+}
+
+.patreon-fallback-card p {
+  margin: 0 0 var(--space-md) 0;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.patreon-instructions {
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: var(--radius-md);
+  padding: var(--space-md) var(--space-lg);
+  border: 1px solid rgba(255, 255, 255, 0.03);
+}
+
+.patreon-instructions ol {
+  margin: var(--space-sm) 0 var(--space-lg) 0;
+  padding-left: 20px;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.patreon-instructions ol li::marker {
+  color: var(--accent-red);
+  font-weight: bold;
+}
+
+.patreon-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  background: linear-gradient(135deg, var(--accent-red) 0%, #d63031 100%) !important;
+  border: none !important;
+  box-shadow: 0 4px 12px rgba(255, 71, 87, 0.3) !important;
+  font-weight: 600;
+  transition: all var(--transition-base) !important;
+}
+
+.patreon-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(255, 71, 87, 0.5) !important;
+  background: linear-gradient(135deg, #ff6b81 0%, var(--accent-red) 100%) !important;
+}
+
+.elo-select {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-medium);
+  color: var(--text-primary);
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  outline: none;
+  cursor: pointer;
+  transition: border-color var(--transition-fast);
+}
+
+.elo-select:focus {
+  border-color: var(--accent-amber);
+}
+

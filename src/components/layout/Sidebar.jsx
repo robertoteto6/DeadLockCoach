@@ -22,6 +22,7 @@ import { useFavorites } from "../../hooks/useFavorites";
 import useFocusTrap from "../../hooks/useFocusTrap";
 import { useTourContext } from "../common/TourContext";
 import KeyboardShortcuts from "../common/KeyboardShortcuts";
+import KeyboardTooltip from "../common/KeyboardTooltip";
 import SearchModal from "./SearchModal";
 import SettingsDropdown from "./SettingsDropdown";
 import CategoryModal from "./CategoryModal";
@@ -30,6 +31,7 @@ import useSidebarPreferences from "../../hooks/useSidebarPreferences";
 import useSidebarSearch from "../../hooks/useSidebarSearch";
 import useSidebarRecentFilters from "../../hooks/useSidebarRecentFilters";
 import useKeyboardShortcuts from "../../hooks/useKeyboardShortcuts";
+import { useAchievements } from "../../hooks/useAchievements";
 import "./Sidebar.css";
 
 const navItems = [
@@ -58,7 +60,8 @@ const navItems = [
     path: "/counter-pick",
     icon: <TargetIcon />,
     label: "Counter-Pick",
-    keywords: "counter counterpick counters",
+    badge: "Draft",
+    keywords: "counter counterpick counters contrapick draft picks composicion enemigos",
   },
   {
     path: "/compare",
@@ -71,6 +74,12 @@ const navItems = [
     icon: <TrophyIcon />,
     label: "Leaderboard",
     keywords: "ranking clasificacion top",
+  },
+  {
+    path: "/achievements",
+    icon: <TrophyIcon />,
+    label: "Logros",
+    keywords: "logros progreso medallas trofeos stats coach nivel level achievements",
   },
   { path: "/profile", icon: <UserIcon />, label: "Perfil", keywords: "perfil jugador stats" },
 ];
@@ -97,7 +106,8 @@ export default function Sidebar() {
   const { colorblindMode, setColorblind } = useColorblind();
   const { setCategory, getCategory, getAllCategories } = useFavorites();
   const { tourEnabled, toggleTourEnabled, startTour } = useTourContext();
-  const { fontSize, setFontSize, highContrast, setHighContrast } = useSidebarPreferences();
+  const { fontSize, setFontSize, highContrast, setHighContrast, reduceMotion, setReduceMotion } = useSidebarPreferences();
+  const { trackSearch } = useAchievements();
 
   const {
     searchOpen,
@@ -163,6 +173,7 @@ export default function Sidebar() {
   const handleHeroSelect = (heroId) => {
     const hero = heroList.find((h) => h.id === heroId);
     if (hero) addToHistory(searchQuery, { type: "hero", id: heroId, name: hero.name });
+    trackSearch();
     navigate(`/heroes/${heroId}`);
     resetSearch();
     closeMobile();
@@ -171,6 +182,7 @@ export default function Sidebar() {
   const handleItemSelect = (itemId) => {
     const item = itemList.find((i) => i.id === itemId);
     if (item) addToHistory(searchQuery, { type: "item", id: itemId, name: item.name });
+    trackSearch();
     navigate(`/items?search=${encodeURIComponent(item?.name || "")}`);
     resetSearch();
     closeMobile();
@@ -179,6 +191,7 @@ export default function Sidebar() {
   const handlePageSelect = (path) => {
     const page = navItems.find((n) => n.path === path);
     if (page) addToHistory(searchQuery, { type: "page", path, label: page.label });
+    trackSearch();
     navigate(path);
     resetSearch();
     closeMobile();
@@ -237,39 +250,40 @@ export default function Sidebar() {
         />
       )}
 
-      <button
-        className="sidebar-search-trigger"
-        onClick={() => setSearchOpen(true)}
-        aria-label="Búsqueda rápida"
-      >
-        <span>🔍</span>
-        <span>Búsqueda rápida</span>
-        <span className="search-shortcut">/</span>
-      </button>
+      <KeyboardTooltip shortcut="/" position="right">
+        <button
+          className="sidebar-search-trigger"
+          onClick={() => setSearchOpen(true)}
+          aria-label="Búsqueda rápida"
+        >
+          <span>🔍</span>
+          <span>Búsqueda rápida</span>
+          <span className="search-shortcut">/</span>
+        </button>
+      </KeyboardTooltip>
 
-      {searchOpen && (
-        <SearchModal
-          searchQuery={searchQuery}
-          setSearchQuery={setSearchQuery}
-          searchFilterType={searchFilterType}
-          setSearchFilterType={setSearchFilterType}
-          searchResults={searchResults}
-          searchSuggestions={searchSuggestions}
-          searchHistory={searchHistory}
-          recentHeroes={recentHeroes}
-          selectedIndex={selectedIndex}
-          hoveredResult={hoveredResult}
-          setHoveredResult={setHoveredResult}
-          statsMap={statsMap}
-          onHeroSelect={handleHeroSelect}
-          onItemSelect={handleItemSelect}
-          onPageSelect={handlePageSelect}
-          onClose={handleSearchClose}
-          modalRef={searchModalRef}
-          clearHistory={clearHistory}
-          removeFromHistory={removeFromHistory}
-        />
-      )}
+      <SearchModal
+        isOpen={searchOpen}
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+        searchFilterType={searchFilterType}
+        setSearchFilterType={setSearchFilterType}
+        searchResults={searchResults}
+        searchSuggestions={searchSuggestions}
+        searchHistory={searchHistory}
+        recentHeroes={recentHeroes}
+        selectedIndex={selectedIndex}
+        hoveredResult={hoveredResult}
+        setHoveredResult={setHoveredResult}
+        statsMap={statsMap}
+        onHeroSelect={handleHeroSelect}
+        onItemSelect={handleItemSelect}
+        onPageSelect={handlePageSelect}
+        onClose={handleSearchClose}
+        modalRef={searchModalRef}
+        clearHistory={clearHistory}
+        removeFromHistory={removeFromHistory}
+      />
 
       <aside
         className={`sidebar${mobileOpen ? " sidebar-open" : ""}`}
@@ -326,6 +340,7 @@ export default function Sidebar() {
                 {item.icon}
               </span>
               <span className="nav-label">{item.label}</span>
+              {item.badge && <span className="nav-badge">{item.badge}</span>}
             </NavLink>
           ))}
         </nav>
@@ -369,6 +384,8 @@ export default function Sidebar() {
             onFontSizeChange={setFontSize}
             highContrast={highContrast}
             onContrastToggle={() => setHighContrast((prev) => !prev)}
+            reduceMotion={reduceMotion}
+            onReduceMotionToggle={() => setReduceMotion((prev) => !prev)}
             tourEnabled={tourEnabled}
             onTourToggle={toggleTourEnabled}
             onStartTour={() => {

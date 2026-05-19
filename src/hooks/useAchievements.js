@@ -4,7 +4,7 @@ const ACHIEVEMENTS_KEY = "deadlockcoach_achievements";
 const STATS_KEY = "deadlockcoach_stats";
 
 // Achievement definitions
-const ACHIEVEMENTS = [
+export const ACHIEVEMENTS = [
   {
     id: "first_search",
     name: "Primera Búsqueda",

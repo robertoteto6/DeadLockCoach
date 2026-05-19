@@ -1,6 +1,6 @@
-﻿import { useApi } from "../hooks/useApi";
+import { useApi } from "../hooks/useApi";
 import { useMetaNotifications } from "../hooks/useMetaNotifications";
-import { getPatches } from "../api/deadlockApi";
+import { getPatches, getGameStats, getBadgeDistribution } from "../api/deadlockApi";
 import { useData } from "../context/DataContext";
 import { analyzeWinRate, getGeneralTips, getHeroRole } from "../utils/coachingEngine";
 import { PageLoader } from "../components/common/LoadingSkeleton";
@@ -10,10 +10,11 @@ import Tour from "../components/common/Tour";
 import { useNavigate } from "react-router-dom";
 import { useState, useMemo, useCallback } from "react";
 import { useTourContext } from "../components/common/TourContext";
+import { useAchievements } from "../hooks/useAchievements";
 import "./Dashboard.css";
 
 const DASHBOARD_WIDGET_ORDER_KEY = "deadlockcoach_dashboardWidgetOrder";
-const DEFAULT_WIDGET_ORDER = ["tierList", "tips", "patches"];
+const DEFAULT_WIDGET_ORDER = ["tierList", "tips", "gameStats", "badgeDist", "patches"];
 
 const readStoredValue = (key, fallback) => {
   if (typeof window === "undefined") return fallback;
@@ -31,7 +32,16 @@ const readStoredJson = (key, fallback) => {
 
   try {
     const value = window.localStorage.getItem(key);
-    return value ? JSON.parse(value) : fallback;
+    if (!value) return fallback;
+    const parsed = JSON.parse(value);
+    // Merge fallback widgets if not present in custom saved order
+    const merged = [...parsed];
+    fallback.forEach((widget) => {
+      if (!merged.includes(widget)) {
+        merged.push(widget);
+      }
+    });
+    return merged;
   } catch {
     return fallback;
   }
@@ -48,8 +58,16 @@ const formatPatchDate = (value) => {
 export default function Dashboard() {
   const navigate = useNavigate();
   const { heroes, heroStats, heroesLoading, statsLoading, heroesError, statsError } = useData();
+  const { trackTourComplete } = useAchievements();
   const fetchPatches = useCallback((opts) => getPatches(opts), []);
   const { data: patches, error: patchesError, refetch: refetchPatches } = useApi(fetchPatches);
+  
+  const fetchGameStats = useCallback((opts) => getGameStats(undefined, opts), []);
+  const { data: gameStats, error: gameStatsError, loading: gameStatsLoading } = useApi(fetchGameStats);
+
+  const fetchBadgeDist = useCallback((opts) => getBadgeDistribution(undefined, opts), []);
+  const { data: badgeDist, error: badgeDistError, loading: badgeDistLoading } = useApi(fetchBadgeDist);
+
   const { hasNewPatch, latestPatch, dismissPatch, metaChanges, dismissMetaChanges } =
     useMetaNotifications(patches, heroStats);
   const { tourActive, setTourActive } = useTourContext();
@@ -62,7 +80,7 @@ export default function Dashboard() {
   );
 
   const loading = heroesLoading || statsLoading;
-  const error = heroesError || statsError || patchesError;
+  const error = heroesError || statsError || patchesError || gameStatsError || badgeDistError;
 
   const heroesList = useMemo(() => {
     if (Array.isArray(heroes)) return heroes;
@@ -190,7 +208,8 @@ export default function Dashboard() {
     if (typeof window !== "undefined") {
       window.localStorage.setItem("deadlockcoach_tourCompleted", "true");
     }
-  }, [setTourActive]);
+    trackTourComplete();
+  }, [setTourActive, trackTourComplete]);
 
   const skipTour = useCallback(() => {
     setTourActive(false);
@@ -198,7 +217,8 @@ export default function Dashboard() {
     if (typeof window !== "undefined") {
       window.localStorage.setItem("deadlockcoach_tourCompleted", "true");
     }
-  }, [setTourActive]);
+    trackTourComplete();
+  }, [setTourActive, trackTourComplete]);
 
   // Dashboard customization functions
   const moveWidget = useCallback((fromIndex, toIndex) => {
@@ -237,6 +257,45 @@ export default function Dashboard() {
       window.localStorage.setItem(DASHBOARD_WIDGET_ORDER_KEY, JSON.stringify(DEFAULT_WIDGET_ORDER));
     }
   }, []);
+
+  const tierData = useMemo(() => {
+    if (!badgeDist) return [];
+    const list = Array.isArray(badgeDist) ? badgeDist : (badgeDist.data || []);
+    const sums = {};
+    for (let i = 1; i <= 11; i++) {
+      sums[i] = 0;
+    }
+    list.forEach((item) => {
+      const tier = Math.floor(item.badge_level / 10);
+      if (sums[tier] !== undefined) {
+        sums[tier] += item.total_matches;
+      }
+    });
+
+    const tierNames = [
+      "",
+      "Iniciado",
+      "Buscador",
+      "Alquimista",
+      "Arcanista",
+      "Ritualista",
+      "Emisario",
+      "Arconte",
+      "Obelisco",
+      "Etereo",
+      "Ascendente",
+      "Soberano",
+    ];
+
+    return Object.keys(sums).map((tierNum) => {
+      const t = Number(tierNum);
+      return {
+        tier: t,
+        name: tierNames[t] || `Rango ${t}`,
+        matches: sums[t],
+      };
+    });
+  }, [badgeDist]);
 
   const showInitialLoader =
     loading && !heroesList.length && !heroStatsList.length && !patchesList.length;
@@ -465,6 +524,138 @@ export default function Dashboard() {
                     </div>
                   ))}
                 </div>
+              </div>
+            );
+          } else if (widgetId === "gameStats") {
+            const stats = gameStats && gameStats[0];
+            return (
+              <div
+                key="gameStats"
+                className={`glass-card dashboard-game-stats ${customizeMode ? "dashboard-widget-draggable" : ""}`}
+                draggable={customizeMode}
+                onDragStart={(e) => handleWidgetDragStart(e, index)}
+                onDragOver={(e) => customizeMode && e.preventDefault()}
+                onDrop={(e) => handleWidgetDrop(e, index)}
+              >
+                {customizeMode && <div className="widget-drag-handle">⋮⋮</div>}
+                <div className="section-title">
+                  <h2>📡 Telemetría Global del Meta</h2>
+                </div>
+                {gameStatsLoading ? (
+                  <div className="loading-dots">Cargando telemetría...</div>
+                ) : stats ? (
+                  <div className="game-stats-grid">
+                    <div className="game-stat-item">
+                      <span className="game-stat-icon">🎮</span>
+                      <div className="game-stat-info">
+                        <span className="game-stat-lbl">Partidas Analizadas</span>
+                        <span className="game-stat-val">{stats.total_matches.toLocaleString()}</span>
+                      </div>
+                    </div>
+                    <div className="game-stat-item">
+                      <span className="game-stat-icon">👥</span>
+                      <div className="game-stat-info">
+                        <span className="game-stat-lbl">Jugadores Activos</span>
+                        <span className="game-stat-val">{stats.total_players.toLocaleString()}</span>
+                      </div>
+                    </div>
+                    <div className="game-stat-item">
+                      <span className="game-stat-icon">⏱️</span>
+                      <div className="game-stat-info">
+                        <span className="game-stat-lbl">Duración Promedio</span>
+                        <span className="game-stat-val">{Math.floor(stats.avg_duration_s / 60)}m {Math.floor(stats.avg_duration_s % 60)}s</span>
+                      </div>
+                    </div>
+                    <div className="game-stat-item">
+                      <span className="game-stat-icon">☠️</span>
+                      <div className="game-stat-info">
+                        <span className="game-stat-lbl">K/D/A Promedio</span>
+                        <span className="game-stat-val">{stats.avg_kills.toFixed(1)}/{stats.avg_deaths.toFixed(1)}/{stats.avg_assists.toFixed(1)}</span>
+                      </div>
+                    </div>
+                    <div className="game-stat-item">
+                      <span className="game-stat-icon">🎯</span>
+                      <div className="game-stat-info">
+                        <span className="game-stat-lbl">Precisión Disparos</span>
+                        <span className="game-stat-val">{(stats.avg_accuracy * 100).toFixed(1)}%</span>
+                      </div>
+                    </div>
+                    <div className="game-stat-item">
+                      <span className="game-stat-icon">🏃</span>
+                      <div className="game-stat-info">
+                        <span className="game-stat-lbl">Tasa Abandono</span>
+                        <span className="game-stat-val">{(stats.abandon_rate * 100).toFixed(2)}%</span>
+                      </div>
+                    </div>
+                    <div className="game-stat-full-item">
+                      <span className="game-stat-lbl">Balance de Victoria por Lado</span>
+                      <div className="winrate-bar-container">
+                        <div className="winrate-bar amber" style={{ width: `${(stats.team0_wins / stats.total_matches * 100).toFixed(1)}%` }}>
+                          Amber: {(stats.team0_wins / stats.total_matches * 100).toFixed(1)}%
+                        </div>
+                        <div className="winrate-bar sapphire" style={{ width: `${(stats.team1_wins / stats.total_matches * 100).toFixed(1)}%` }}>
+                          Sapphire: {(stats.team1_wins / stats.total_matches * 100).toFixed(1)}%
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <p style={{ color: "var(--text-muted)" }}>Telemetría no disponible</p>
+                )}
+              </div>
+            );
+          } else if (widgetId === "badgeDist") {
+            const totalMatchesDist = tierData.reduce((acc, curr) => acc + curr.matches, 0);
+            const maxMatches = Math.max(...tierData.map((t) => t.matches), 1);
+            return (
+              <div
+                key="badgeDist"
+                className={`glass-card dashboard-badge-dist ${customizeMode ? "dashboard-widget-draggable" : ""}`}
+                draggable={customizeMode}
+                onDragStart={(e) => handleWidgetDragStart(e, index)}
+                onDragOver={(e) => customizeMode && e.preventDefault()}
+                onDrop={(e) => handleWidgetDrop(e, index)}
+              >
+                {customizeMode && <div className="widget-drag-handle">⋮⋮</div>}
+                <div className="section-title">
+                  <h2>📊 Distribución de Rangos (Meta)</h2>
+                </div>
+                {badgeDistLoading ? (
+                  <div className="loading-dots">Cargando distribución...</div>
+                ) : tierData.length > 0 ? (
+                  <div className="badge-dist-container">
+                    <p className="badge-dist-subtitle">Porcentaje de partidas disputadas por elo competitivo (Tiers 1-11)</p>
+                    <div className="badge-chart">
+                      {tierData.map((t) => {
+                        const pct = totalMatchesDist > 0 ? (t.matches / totalMatchesDist * 100).toFixed(1) : 0;
+                        const heightPct = (t.matches / maxMatches * 100).toFixed(1);
+                        const hue = 200 + (t.tier * 15);
+                        return (
+                          <div key={t.tier} className="badge-bar-col">
+                            <div className="badge-bar-wrapper">
+                              <div
+                                className="badge-bar-fill"
+                                style={{
+                                  height: `${heightPct}%`,
+                                  background: `linear-gradient(to top, hsla(${hue}, 85%, 45%, 0.4), hsla(${hue}, 95%, 60%, 0.8))`
+                                }}
+                              >
+                                <span className="badge-bar-tooltip">
+                                  <strong>{t.name} (Tier {t.tier})</strong>
+                                  <br />
+                                  {pct}% ({t.matches.toLocaleString()} part.)
+                                </span>
+                              </div>
+                            </div>
+                            <span className="badge-bar-label" title={t.name}>{t.name.substring(0, 3)}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : (
+                  <p style={{ color: "var(--text-muted)" }}>Distribución no disponible</p>
+                )}
               </div>
             );
           } else if (widgetId === "patches") {

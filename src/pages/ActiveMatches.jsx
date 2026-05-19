@@ -16,9 +16,9 @@ export default function ActiveMatches() {
     loading: matchesLoading,
     error: matchesError,
     refetch: refetchMatches,
-  } = useApi((opts) => getActiveMatches(opts));
+  } = useApi(getActiveMatches);
 
-  const { data: heroes, loading: heroesLoading } = useApi((opts) => getHeroes(opts));
+  const { data: heroes, loading: heroesLoading } = useApi(getHeroes);
 
   const loading = matchesLoading || heroesLoading;
 

@@ -1,13 +1,42 @@
 import { useState, useEffect } from "react";
 import "./Confetti.css";
 
+const CONFETTI_COLORS = [
+  "var(--accent-amber, #ffb000)",
+  "var(--accent-cyan, #00f0ff)",
+  "var(--accent-red, #ff3b30)",
+  "var(--accent-green, #34c759)",
+  "var(--accent-purple, #af52de)",
+  "var(--accent-primary, #007aff)",
+];
+
 export default function Confetti({ trigger }) {
   const [showConfetti, setShowConfetti] = useState(false);
+  const [particles, setParticles] = useState([]);
 
   useEffect(() => {
     if (trigger) {
+      const newParticles = Array.from({ length: 60 }).map((_, i) => {
+        const size = Math.random() * 8 + 6;
+        const color = Math.random() > 0.5 
+          ? CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)]
+          : `hsl(${Math.random() * 360}, 90%, 65%)`;
+        return {
+          id: i,
+          style: {
+            left: `${Math.random() * 100}%`,
+            width: `${size}px`,
+            height: `${size}px`,
+            background: color,
+            animationDelay: `${Math.random() * 1.5}s`,
+            animationDuration: `${Math.random() * 1.5 + 2}s`,
+            borderRadius: Math.random() > 0.5 ? "50%" : "0px",
+          }
+        };
+      });
+      setParticles(newParticles);
       const showTimer = setTimeout(() => setShowConfetti(true), 0);
-      const hideTimer = setTimeout(() => setShowConfetti(false), 3000);
+      const hideTimer = setTimeout(() => setShowConfetti(false), 4500);
       return () => {
         clearTimeout(showTimer);
         clearTimeout(hideTimer);
@@ -19,8 +48,8 @@ export default function Confetti({ trigger }) {
 
   return (
     <div className="confetti-container" role="presentation" aria-hidden="true">
-      {[...Array(10)].map((_, i) => (
-        <div key={i} className="confetti" />
+      {particles.map((p) => (
+        <div key={p.id} className="confetti" style={p.style} />
       ))}
     </div>
   );

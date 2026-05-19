@@ -7,6 +7,7 @@ import ImageWithFallback from "../components/common/ImageWithFallback";
 import { PageLoader } from "../components/common/LoadingSkeleton";
 import ErrorMessage from "../components/common/ErrorMessage";
 import Breadcrumb from "../components/common/Breadcrumb";
+import useKeyboardShortcuts from "../hooks/useKeyboardShortcuts";
 import "./Builds.css";
 
 const ROLE_MAP = {
@@ -116,17 +117,22 @@ export default function Builds() {
   const [selectedBuilds, setSelectedBuilds] = useState([]);
   const [viewMode, setViewMode] = useState("grid");
 
-  const { data: builds, loading: buildsLoading } = useApi(
-    () =>
-      searchBuilds({
-        ...(selectedHero ? { hero_id: selectedHero } : {}),
-        sort_by: sortBy,
-        sort_direction: "desc",
-        only_latest: true,
-        limit: 30,
-      }),
+  const fetchBuilds = useCallback(
+    (opts) =>
+      searchBuilds(
+        {
+          ...(selectedHero ? { hero_id: selectedHero } : {}),
+          sort_by: sortBy,
+          sort_direction: "desc",
+          only_latest: true,
+          limit: 30,
+        },
+        opts
+      ),
     [selectedHero, sortBy]
   );
+
+  const { data: builds, loading: buildsLoading } = useApi(fetchBuilds, [fetchBuilds]);
 
   const heroList = useMemo(() => {
     if (!heroes) return [];
@@ -157,6 +163,15 @@ export default function Builds() {
   const clearBuildSelection = useCallback(() => {
     setSelectedBuilds([]);
   }, []);
+
+  useKeyboardShortcuts({
+    onCycleSort: () => {
+      const fields = ["weekly_favorites", "favorites", "updated_at"];
+      const nextIndex = (fields.indexOf(sortBy) + 1) % fields.length;
+      setSortBy(fields[nextIndex]);
+    },
+    onToggleView: () => setViewMode((v) => (v === "grid" ? "list" : "grid")),
+  });
 
   const loading = heroesLoading || itemsLoading;
   if (loading) return <PageLoader />;
@@ -220,6 +235,7 @@ export default function Builds() {
               <span className="tab-label">Recientes</span>
             </button>
           </div>
+          <kbd title="Presiona 'S' para cambiar orden" style={{ marginLeft: '6px', fontSize: '0.75em', padding: '2px 5px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '3px', color: 'var(--text-muted)', fontFamily: 'monospace', alignSelf: 'center' }}>S</kbd>
         </div>
 
         <div className="builds-controls-right">
@@ -240,6 +256,7 @@ export default function Builds() {
             >
               <ListIcon />
             </button>
+            <kbd title="Presiona 'V' para alternar vista" style={{ marginLeft: '6px', fontSize: '0.75em', padding: '2px 5px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '3px', color: 'var(--text-muted)', fontFamily: 'monospace', alignSelf: 'center' }}>V</kbd>
           </div>
 
           <button

@@ -31,8 +31,12 @@ const URL_REGISTRY_KEY = "deadlockcoach_cache_registry";
 let cacheNamespace = "unknown";
 
 function getStorage(): Storage | null {
-  if (typeof window !== "undefined" && window.localStorage) return window.localStorage;
-  if (typeof globalThis.localStorage !== "undefined") return globalThis.localStorage;
+  try {
+    if (typeof window !== "undefined" && window.localStorage) return window.localStorage;
+    if (typeof globalThis.localStorage !== "undefined") return globalThis.localStorage;
+  } catch {
+    return null;
+  }
   return null;
 }
 
@@ -152,7 +156,11 @@ export function writeCache<T>(
     storage.setItem(cacheKey, JSON.stringify(entry));
   } catch {
     clearExpiredCache();
-    storage.setItem(cacheKey, JSON.stringify(entry));
+    try {
+      storage.setItem(cacheKey, JSON.stringify(entry));
+    } catch {
+      return;
+    }
   }
 
   const registry = readRegistry();
