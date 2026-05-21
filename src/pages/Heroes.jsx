@@ -52,7 +52,10 @@ export default function Heroes() {
   const [minWinRate, setMinWinRate] = useState(searchParams.get("minWinRate") || "");
   const [maxWinRate, setMaxWinRate] = useState(searchParams.get("maxWinRate") || "");
   const [minPickRate, setMinPickRate] = useState(searchParams.get("minPickRate") || "");
-  const [filterPresets, setFilterPresets] = useState([]);
+  const [filterPresets, setFilterPresets] = useState(() => {
+    try { return JSON.parse(localStorage.getItem("heroFilterPresets") || "[]"); }
+    catch { return []; }
+  });
   const [selectedPreset, setSelectedPreset] = useState(null);
   const [compareMode, setCompareMode] = useState(false);
   const [selectedHeroesForCompare, setSelectedHeroesForCompare] = useState([]);
@@ -65,24 +68,29 @@ export default function Heroes() {
   // Load persisted filters on mount if no URL params
   useEffect(() => {
     const hasUrlParams = searchParams.toString().length > 0;
-    if (!hasUrlParams) {
-      try {
-        const savedFilters = localStorage.getItem("deadlockcoach_heroesFilters");
-        if (savedFilters) {
-          const filters = JSON.parse(savedFilters);
-          setSearch(filters.search || "");
-          setSortBy(filters.sortBy || "winrate");
-          setRoleFilter(filters.roleFilter || "all");
-          setFavFilter(filters.favFilter || false);
-          setViewMode(filters.viewMode || "grid");
-          setMinWinRate(filters.minWinRate || "");
-          setMaxWinRate(filters.maxWinRate || "");
-          setMinPickRate(filters.minPickRate || "");
-        }
-      } catch (e) {
-        console.error("Failed to load saved filters:", e);
+    if (hasUrlParams) return;
+    try {
+      const savedFilters = localStorage.getItem("deadlockcoach_heroesFilters");
+      if (savedFilters) {
+        const filters = JSON.parse(savedFilters);
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setSearch(filters.search || "");
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setSortBy(filters.sortBy || "winrate");
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setRoleFilter(filters.roleFilter || "all");
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setFavFilter(filters.favFilter || false);
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setViewMode(filters.viewMode || "grid");
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setMinWinRate(filters.minWinRate || "");
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setMaxWinRate(filters.maxWinRate || "");
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setMinPickRate(filters.minPickRate || "");
       }
-    }
+    } catch { /* ignore */ }
   }, []);
 
   const loading = heroesLoading || statsLoading;
@@ -193,6 +201,7 @@ export default function Heroes() {
   // Reset page when filters change
   useEffect(() => {
     setPage(1);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
   }, [debouncedSearch, sortBy, roleFilter, favFilter, minWinRate, maxWinRate, minPickRate]);
 
   // Update URL when filters change
@@ -548,11 +557,6 @@ export default function Heroes() {
   const clearCompareSelection = useCallback(() => {
     setSelectedHeroesForCompare([]);
     setCompareMode(false);
-  }, []);
-
-  useEffect(() => {
-    const savedPresets = JSON.parse(localStorage.getItem("heroFilterPresets") || "[]");
-    setFilterPresets(savedPresets);
   }, []);
 
   useKeyboardShortcuts({

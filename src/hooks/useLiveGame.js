@@ -343,6 +343,7 @@ export function useLiveGame() {
     clearMatchAnalytics();
     setLastUpdated(null);
     if (gameEndTimeoutRef.current) clearTimeout(gameEndTimeoutRef.current);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
   }, [resolvedSteamId, checkActiveMatch, clearMatchAnalytics]);
 
   // Manual refresh

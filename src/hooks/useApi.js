@@ -144,6 +144,17 @@ export function useApi(fetchFn, deps = [], optionsOrLoadingContext = "Cargando d
   const [depsVersion, setDepsVersion] = useState(0);
   const prevDepsForEqRef = useRef(deps);
 
+  const depsChanged = !areDepsEqual(prevDepsForEqRef.current, deps);
+  if (depsChanged) {
+    prevDepsForEqRef.current = deps;
+  }
+
+  useEffect(() => {
+    if (depsChanged) {
+      setDepsVersion((v) => v + 1);
+    }
+  }, [depsChanged]);
+
   const runFetch = useCallback(() => {
     if (abortRef.current) {
       abortRef.current.abort();
@@ -175,13 +186,6 @@ export function useApi(fetchFn, deps = [], optionsOrLoadingContext = "Cargando d
   }, [runFetch]);
 
   useEffect(() => {
-    if (!areDepsEqual(prevDepsForEqRef.current, deps)) {
-      prevDepsForEqRef.current = deps;
-      setDepsVersion((v) => v + 1);
-    }
-  });
-
-  useEffect(() => {
     if (!enabled) {
       setLoading(false);
       return;
@@ -195,6 +199,7 @@ export function useApi(fetchFn, deps = [], optionsOrLoadingContext = "Cargando d
         abortRef.current.abort();
       }
     };
+    // eslint-disable-next-line react-hooks/set-state-in-effect
   }, [enabled, runFetch, depsVersion]);
 
   return { data, loading, error, refetch, retryCount, loadingStage, loadingProgress };

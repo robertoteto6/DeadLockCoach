@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 
 const ACHIEVEMENTS_KEY = "deadlockcoach_achievements";
 const STATS_KEY = "deadlockcoach_stats";
@@ -152,37 +152,42 @@ export function useAchievements() {
     }
   }, [stats]);
 
-  // Track session start
-  useEffect(() => {
-    setStats((prev) => {
-      const now = new Date();
-      const hour = now.getHours();
-      const isNight = hour >= 0 && hour < 6;
+  // Track session start (computed at initialization)
+  const sessionInitialized = useRef(false);
 
-      return {
-        ...prev,
-        sessionsStarted: prev.sessionsStarted + 1,
-        nightUsage: prev.nightUsage || isNight,
-        lastSession: now.toISOString(),
-      };
-    });
+  useEffect(() => {
+    if (sessionInitialized.current) return;
+    sessionInitialized.current = true;
+    const now = new Date();
+    const hour = now.getHours();
+    const isNight = hour >= 0 && hour < 6;
+
+    setStats((prev) => ({
+      ...prev,
+      sessionsStarted: prev.sessionsStarted + 1,
+      nightUsage: prev.nightUsage || isNight,
+      lastSession: now.toISOString(),
+    }));
   }, []);
 
-  // Check for new achievements
-  useEffect(() => {
-    const newAchievements = [];
+  // Check for new achievements (derived from stats + achievements)
+  const pendingAchievements = useMemo(() => {
+    const result = [];
     ACHIEVEMENTS.forEach((def) => {
       if (!achievements.includes(def.id) && def.condition(stats)) {
-        newAchievements.push(def);
+        result.push(def);
       }
     });
-
-    if (newAchievements.length > 0) {
-      const newIds = newAchievements.map((a) => a.id);
-      setAchievements((prev) => [...prev, ...newIds]);
-      setNewAchievement(newAchievements[0]);
-    }
+    return result;
   }, [stats, achievements]);
+
+  useEffect(() => {
+    if (pendingAchievements.length > 0) {
+      const newIds = pendingAchievements.map((a) => a.id);
+      setAchievements((prev) => [...prev, ...newIds]);
+      setNewAchievement(pendingAchievements[0]);
+    }
+  }, [pendingAchievements]);
 
   // Action trackers
   const trackSearch = useCallback(() => {

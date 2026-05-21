@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useApi, useLazyApi } from "../hooks/useApi";
 import { useData } from "../context/DataContext";
@@ -165,7 +165,6 @@ export default function HeroDetail() {
   const { success, error } = useToast();
   const { addRecentHero } = useRecentHeroes();
   const { trackHeroView, trackBuildView } = useAchievements();
-  const [activeTab, setActiveTab] = useState(searchParams.get("tab") || "overview");
   const [tabLoading, setTabLoading] = useState(false);
   const [compareModalOpen, setCompareModalOpen] = useState(false);
   const compareModalTransition = useModalTransition(compareModalOpen, 200);
@@ -174,6 +173,12 @@ export default function HeroDetail() {
 
   // Skill Tier Elo Filter States
   const [eloFilter, setEloFilter] = useState(searchParams.get("elo") || "all");
+  const urlTab = searchParams.get("tab") || "overview";
+  const activeTabRef = useRef(urlTab);
+  if (activeTabRef.current !== urlTab) {
+    activeTabRef.current = urlTab;
+  }
+  const activeTab = urlTab;
 
   const eloParams = useMemo(() => {
     if (eloFilter === "high") return { min_average_badge: 81 };
@@ -264,7 +269,6 @@ export default function HeroDetail() {
     }
 
     setTabLoading(false);
-    setActiveTab(newTab);
     setSearchParams({ tab: newTab, elo: eloFilter }, { replace: true });
   };
 
@@ -291,46 +295,43 @@ export default function HeroDetail() {
     }
   }, [activeTab, trackBuildView]);
 
-  // Sync tab with URL
-  useEffect(() => {
-    const tab = searchParams.get("tab");
-    if (tab && tab !== activeTab) {
-      setActiveTab(tab);
-    }
-  }, [searchParams, activeTab]);
-
   // Reactive refetches of active lazy tabs when Elo changes
   useEffect(() => {
     if (activeTab === "overview" || activeTab === "counters" || activeTab === "killdeath") {
       return;
     }
     setLoadedTabs(new Set([activeTab]));
+    let cancelled = false;
     const reloadActiveTab = async () => {
       setTabLoading(true);
       try {
         if (activeTab === "synergies") {
-          const resS = await fetchSynergies({ same_lane_filter: false, min_matches: 50, ...eloParams });
-          setSynergies(resS);
-          const resC = await fetchCombStats({ include_hero_ids: heroId, comb_size: 2, min_matches: 30, ...eloParams });
-          setCombStats(resC);
+          const [resS, resC] = await Promise.all([
+            fetchSynergies({ same_lane_filter: false, min_matches: 50, ...eloParams }),
+            fetchCombStats({ include_hero_ids: heroId, comb_size: 2, min_matches: 30, ...eloParams }),
+          ]);
+          if (!cancelled) { setSynergies(resS); setCombStats(resC); }
         } else if (activeTab === "items") {
-          const resI = await fetchItemStats({ hero_ids: heroId, min_matches: 50, ...eloParams });
-          setItemStats(resI);
-          const resP = await fetchItemPermStats({ hero_id: heroId, comb_size: 2, min_matches: 20, ...eloParams });
-          setItemPermStats(resP);
+          const [resI, resP] = await Promise.all([
+            fetchItemStats({ hero_ids: heroId, min_matches: 50, ...eloParams }),
+            fetchItemPermStats({ hero_id: heroId, comb_size: 2, min_matches: 20, ...eloParams }),
+          ]);
+          if (!cancelled) { setItemStats(resI); setItemPermStats(resP); }
         } else if (activeTab === "builds") {
           const res = await fetchBuilds({ hero_id: heroId, limit: 10, ...eloParams });
-          setBuilds(res);
+          if (!cancelled) setBuilds(res);
         } else if (activeTab === "abilities") {
           const res = await fetchAbilityOrder(heroId, { min_matches: 50, ...eloParams });
-          setAbilityOrder(res);
+          if (!cancelled) setAbilityOrder(res);
         }
       } finally {
-        setTabLoading(false);
+        if (!cancelled) setTabLoading(false);
       }
     };
     reloadActiveTab();
-  }, [eloFilter, heroId]);
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eloFilter, heroId, activeTab]);
 
   // Fetch historical win rate data from API
   const fetchWinRateHistory = useCallback(

@@ -15,7 +15,7 @@ export default defineConfig([
   reactRefresh.configs.vite,
   eslintConfigPrettier,
   {
-    files: ["**/*.{js,jsx}"],
+    files: ["**/*.{js,jsx,tsx}"],
     plugins: {
       "jsx-a11y": jsxA11y,
     },
@@ -44,6 +44,7 @@ export default defineConfig([
     files: ["**/*.{ts,tsx}"],
     languageOptions: {
       globals: globals.browser,
+      parserOptions: { ecmaFeatures: { jsx: true } },
     },
     rules: {
       "@typescript-eslint/no-explicit-any": "off",
@@ -52,6 +53,8 @@ export default defineConfig([
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
       ],
       "no-console": ["warn", { allow: ["warn", "error"] }],
+      "jsx-a11y/alt-text": "warn",
+      "jsx-a11y/anchor-has-content": "warn",
     },
   },
   {

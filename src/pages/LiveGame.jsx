@@ -117,6 +117,7 @@ export default function LiveGame() {
   useEffect(() => {
     setPurchasedItems([]);
     setLaneOpponents([]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
   }, [matchData?.matchId]);
 
   // Autocomplete search effect

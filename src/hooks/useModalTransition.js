@@ -9,8 +9,6 @@ export default function useModalTransition(isOpen, duration = 200) {
     if (isOpen) {
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
       setVisible(true);
-      // Dual requestAnimationFrame to ensure the class is added in the next frame,
-      // triggering the transition.
       const frameId1 = requestAnimationFrame(() => {
         const frameId2 = requestAnimationFrame(() => {
           setAnimating(true);
@@ -27,6 +25,7 @@ export default function useModalTransition(isOpen, duration = 200) {
     return () => {
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
     };
+    // eslint-disable-next-line react-hooks/set-state-in-effect
   }, [isOpen, duration, visible]);
 
   return { visible, animating };

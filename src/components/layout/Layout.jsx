@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import ScrollToTop from "../common/ScrollToTop";
@@ -26,20 +26,22 @@ export default function Layout() {
   useScrollRestoration();
   useScrollToTopOnNavigate();
   const location = useLocation();
-  const [announcement, setAnnouncement] = useState("");
+  const [customAnnouncement, setCustomAnnouncement] = useState("");
   const { newAchievement, dismissNewAchievement } = useAchievements();
 
-  useEffect(() => {
+  const defaultAnnouncement = useMemo(() => {
     const base = location.pathname.split("/")[1];
     const path = "/" + base;
     const title = pageTitles[path] || (base === "heroes" ? "Detalle de héroe" : "Página");
-    setAnnouncement(`Navegando a: ${title}`);
+    return `Navegando a: ${title}`;
   }, [location.pathname]);
+
+  const announcement = customAnnouncement || defaultAnnouncement;
 
   useEffect(() => {
     const handleUpdateTitle = (e) => {
       if (e.detail) {
-        setAnnouncement(`Navegando a: ${e.detail}`);
+        setCustomAnnouncement(`Navegando a: ${e.detail}`);
       }
     };
     window.addEventListener("app-title-update", handleUpdateTitle);

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import "./Confetti.css";
 
 const CONFETTI_COLORS = [
@@ -10,35 +10,39 @@ const CONFETTI_COLORS = [
   "var(--accent-primary, #007aff)",
 ];
 
+function createParticles() {
+  return Array.from({ length: 60 }).map((_, i) => {
+    const size = Math.random() * 8 + 6;
+    const color = Math.random() > 0.5
+      ? CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)]
+      : `hsl(${Math.random() * 360}, 90%, 65%)`;
+    return {
+      id: i,
+      style: {
+        left: `${Math.random() * 100}%`,
+        width: `${size}px`,
+        height: `${size}px`,
+        background: color,
+        animationDelay: `${Math.random() * 1.5}s`,
+        animationDuration: `${Math.random() * 1.5 + 2}s`,
+        borderRadius: Math.random() > 0.5 ? "50%" : "0px",
+      }
+    };
+  });
+}
+
 export default function Confetti({ trigger }) {
   const [showConfetti, setShowConfetti] = useState(false);
   const [particles, setParticles] = useState([]);
+  const versionRef = useRef(0);
 
   useEffect(() => {
     if (trigger) {
-      const newParticles = Array.from({ length: 60 }).map((_, i) => {
-        const size = Math.random() * 8 + 6;
-        const color = Math.random() > 0.5 
-          ? CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)]
-          : `hsl(${Math.random() * 360}, 90%, 65%)`;
-        return {
-          id: i,
-          style: {
-            left: `${Math.random() * 100}%`,
-            width: `${size}px`,
-            height: `${size}px`,
-            background: color,
-            animationDelay: `${Math.random() * 1.5}s`,
-            animationDuration: `${Math.random() * 1.5 + 2}s`,
-            borderRadius: Math.random() > 0.5 ? "50%" : "0px",
-          }
-        };
-      });
-      setParticles(newParticles);
-      const showTimer = setTimeout(() => setShowConfetti(true), 0);
+      versionRef.current += 1;
+      setParticles(createParticles());
+      setShowConfetti(true);
       const hideTimer = setTimeout(() => setShowConfetti(false), 4500);
       return () => {
-        clearTimeout(showTimer);
         clearTimeout(hideTimer);
       };
     }

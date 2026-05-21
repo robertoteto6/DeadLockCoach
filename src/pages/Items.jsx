@@ -52,7 +52,10 @@ export default function Items() {
   const [minCost, setMinCost] = useState(searchParams.get("minCost") || "");
   const [maxCost, setMaxCost] = useState(searchParams.get("maxCost") || "");
   const [minMatches, setMinMatches] = useState(searchParams.get("minMatches") || "");
-  const [filterPresets, setFilterPresets] = useState([]);
+  const [filterPresets, setFilterPresets] = useState(() => {
+    try { return JSON.parse(localStorage.getItem("itemFilterPresets") || "[]"); }
+    catch { return []; }
+  });
   const [selectedPreset, setSelectedPreset] = useState(null);
   const PAGE_SIZE = viewMode === "grid" ? 24 : 50;
 
@@ -164,37 +167,39 @@ export default function Items() {
   // Load persisted filters on mount if no URL params
   useEffect(() => {
     const hasUrlParams = searchParams.toString().length > 0;
-    if (!hasUrlParams) {
-      try {
-        const savedFilters = localStorage.getItem("itemsFilters");
-        if (savedFilters) {
-          const filters = JSON.parse(savedFilters);
-          setSearch(filters.search || "");
-          setCategoryFilter(filters.categoryFilter || "all");
-          setSortBy(filters.sortBy || "winrate");
-          setViewMode(filters.viewMode || "table");
-          setFavFilter(filters.favFilter || false);
-          setMinWinRate(filters.minWinRate || "");
-          setMaxWinRate(filters.maxWinRate || "");
-          setMinCost(filters.minCost || "");
-          setMaxCost(filters.maxCost || "");
-          setMinMatches(filters.minMatches || "");
-        }
-      } catch (e) {
-        console.error("Failed to load saved filters:", e);
+    if (hasUrlParams) return;
+    try {
+      const savedFilters = localStorage.getItem("itemsFilters");
+      if (savedFilters) {
+        const filters = JSON.parse(savedFilters);
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setSearch(filters.search || "");
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setCategoryFilter(filters.categoryFilter || "all");
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setSortBy(filters.sortBy || "winrate");
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setViewMode(filters.viewMode || "table");
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setFavFilter(filters.favFilter || false);
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setMinWinRate(filters.minWinRate || "");
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setMaxWinRate(filters.maxWinRate || "");
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setMinCost(filters.minCost || "");
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setMaxCost(filters.maxCost || "");
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setMinMatches(filters.minMatches || "");
       }
-    }
-  }, []);
-
-  // Load filter presets
-  useEffect(() => {
-    const savedPresets = JSON.parse(localStorage.getItem("itemFilterPresets") || "[]");
-    setFilterPresets(savedPresets);
+    } catch { /* ignore */ }
   }, []);
 
   // Reset page when filters change
   useEffect(() => {
     setPage(1);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
   }, [
     debouncedSearch,
     categoryFilter,

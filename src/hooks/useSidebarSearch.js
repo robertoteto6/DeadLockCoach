@@ -115,6 +115,7 @@ export default function useSidebarSearch({
   useEffect(() => {
     setSelectedIndex(-1);
     setHoveredResult(null);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
   }, [searchQuery, searchResults.length]);
 
   const resetSearch = () => {

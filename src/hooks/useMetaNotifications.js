@@ -1,41 +1,37 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 
 const LAST_SEEN_PATCH_KEY = "deadlockcoach_last_seen_patch";
 const HERO_WIN_RATES_KEY = "deadlockcoach_hero_win_rates";
 const META_CHANGES_KEY = "deadlockcoach_meta_changes";
 
+function normalizeList(value) {
+  if (Array.isArray(value)) return value;
+  if (value && Array.isArray(value.data)) return value.data;
+  if (value && Array.isArray(value.patches)) return value.patches;
+  if (value && Array.isArray(value.stats)) return value.stats;
+  return [];
+}
+
 export function useMetaNotifications(patches, heroStats) {
   const [hasNewPatch, setHasNewPatch] = useState(false);
-  const [latestPatch, setLatestPatch] = useState(null);
   const [metaChanges, setMetaChanges] = useState([]);
 
-  const normalizedPatches = Array.isArray(patches)
-    ? patches
-    : Array.isArray(patches?.data)
-      ? patches.data
-      : Array.isArray(patches?.patches)
-        ? patches.patches
-        : [];
+  const normalizedPatches = useMemo(() => normalizeList(patches), [patches]);
+  const normalizedHeroStats = useMemo(() => normalizeList(heroStats), [heroStats]);
 
-  const normalizedHeroStats = Array.isArray(heroStats)
-    ? heroStats
-    : Array.isArray(heroStats?.data)
-      ? heroStats.data
-      : Array.isArray(heroStats?.stats)
-        ? heroStats.stats
-        : [];
+  const latestPatch = useMemo(() => {
+    if (!normalizedPatches.length) return null;
+    return normalizedPatches[0];
+  }, [normalizedPatches]);
 
   useEffect(() => {
-    if (!normalizedPatches.length) return;
-
-    const latest = normalizedPatches[0];
-    setLatestPatch(latest);
+    if (!latestPatch) return;
 
     const lastSeen = localStorage.getItem(LAST_SEEN_PATCH_KEY);
-    if (lastSeen !== latest.title) {
+    if (lastSeen !== latestPatch.title) {
       setHasNewPatch(true);
     }
-  }, [normalizedPatches]);
+  }, [latestPatch]);
 
   useEffect(() => {
     if (!normalizedHeroStats.length) return;
@@ -80,7 +76,7 @@ export function useMetaNotifications(patches, heroStats) {
         localStorage.setItem(META_CHANGES_KEY, now.toString());
       }
     }
-  }, [heroStats]);
+  }, [normalizedHeroStats]);
 
   const dismissPatch = () => {
     if (latestPatch) {
