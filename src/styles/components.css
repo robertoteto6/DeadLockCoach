@@ -11,12 +11,23 @@
   border-radius: var(--radius-lg);
   padding: var(--space-lg);
   transition: all var(--transition-base);
+  position: relative;
+}
+
+.glass-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(245, 166, 35, 0.2), transparent);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 }
 
 .glass-card:hover {
   background: var(--bg-card-hover);
   border-color: var(--border-medium);
-  box-shadow: var(--shadow-md);
   transform: translateY(-2px);
   box-shadow: var(--shadow-lg);
 }
@@ -467,13 +478,13 @@
 /* ── Skeleton Loading ── */
 .skeleton {
   background: linear-gradient(
-    90deg,
-    var(--bg-tertiary) 25%,
-    rgba(255, 255, 255, 0.05) 50%,
-    var(--bg-tertiary) 75%
+    110deg,
+    var(--bg-tertiary) 30%,
+    rgba(255, 255, 255, 0.08) 50%,
+    var(--bg-tertiary) 70%
   );
   background-size: 200% 100%;
-  animation: shimmer 1.5s ease-in-out infinite;
+  animation: shimmer 1.8s ease-in-out infinite;
   border-radius: var(--radius-md);
 }
 
@@ -499,7 +510,7 @@
 .pagination-btn {
   padding: 6px 12px;
   background: var(--bg-tertiary);
-  border: 1px solid var(--border-subium);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   color: var(--text-secondary);
   cursor: pointer;
@@ -616,3 +627,9 @@
 .confetti:nth-child(8) { left: 80%; animation-delay: 0.7s; background: var(--accent-red); }
 .confetti:nth-child(9) { left: 90%; animation-delay: 0.8s; background: var(--accent-green); }
 .confetti:nth-child(10) { left: 95%; animation-delay: 0.9s; background: var(--accent-purple); }
+
+/* ── Modal Overlay ── */
+.modal-overlay {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}

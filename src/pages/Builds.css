@@ -154,7 +154,7 @@
   -webkit-backdrop-filter: blur(12px);
   max-width: 420px;
   margin: 0 auto var(--space-xl);
-  animation: slide-up 0.3s ease-out;
+  animation: slideUp 0.3s ease-out;
 }
 
 .compare-count {
@@ -484,18 +484,6 @@
   display: flex;
   align-items: center;
   gap: var(--space-sm);
-}
-
-/* ── Animations ── */
-@keyframes slide-up {
-  from {
-    transform: translateY(40px);
-    opacity: 0;
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
 }
 
 /* ── Responsive ── */

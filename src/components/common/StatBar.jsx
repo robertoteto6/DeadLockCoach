@@ -2,7 +2,8 @@ import Tooltip from './Tooltip';
 import './StatBar.css';
 
 export default function StatBar({ label, value, maxValue, color, suffix = '', showValue = true, tooltip }) {
-  const percentage = Math.min((value / maxValue) * 100, 100);
+  const safeValue = Number(value) || 0;
+  const percentage = Math.min((safeValue / maxValue) * 100, 100);
   
   const getColorVar = (color) => {
     switch (color) {
@@ -19,7 +20,7 @@ export default function StatBar({ label, value, maxValue, color, suffix = '', sh
     <div className="stat-bar">
       <div className="stat-bar-header">
         <span className="stat-bar-label">{label}</span>
-        {showValue && <span className="stat-bar-value">{value.toFixed(1)}{suffix}</span>}
+        {showValue && <span className="stat-bar-value">{safeValue.toFixed(1)}{suffix}</span>}
       </div>
       <div className="stat-bar-track">
         <div
@@ -55,7 +56,7 @@ export function WinRateIndicator({ winRate, size = 'md' }) {
         className={`winrate-indicator ${winRate >= 50 ? 'positive' : 'negative'}`}
         style={style}
       >
-        {winRate.toFixed(1)}%
+        {(Number(winRate) || 0).toFixed(1)}%
       </span>
     </Tooltip>
   );

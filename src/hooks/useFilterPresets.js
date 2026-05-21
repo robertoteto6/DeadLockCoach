@@ -22,7 +22,11 @@ export function useFilterPresets() {
 
   const savePresets = useCallback((newPresets) => {
     setPresets(newPresets);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(newPresets));
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(newPresets));
+    } catch (e) {
+      console.error('Failed to save filter presets:', e);
+    }
   }, []);
 
   const addPreset = useCallback(
@@ -82,7 +86,11 @@ export function useCustomTags() {
 
   const saveTags = useCallback((newTags) => {
     setTags(newTags);
-    localStorage.setItem(TAGS_STORAGE_KEY, JSON.stringify(newTags));
+    try {
+      localStorage.setItem(TAGS_STORAGE_KEY, JSON.stringify(newTags));
+    } catch (e) {
+      console.error('Failed to save custom tags:', e);
+    }
   }, []);
 
   const addTag = useCallback(

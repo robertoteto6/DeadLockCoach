@@ -81,6 +81,11 @@
   transform: translateY(-2px);
 }
 
+.hero-select-btn:focus-visible {
+  outline: 2px solid var(--accent-amber);
+  outline-offset: 2px;
+}
+
 .hero-select-btn.active {
   background: rgba(99, 102, 241, 0.15);
   border-color: var(--accent-primary);
@@ -101,4 +106,69 @@
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
+}
+
+/* ── Tablet breakpoint ── */
+@media (max-width: 768px) {
+  .hero-select-grid {
+    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+  }
+
+  .leaderboard-controls {
+    margin-bottom: var(--space-lg);
+  }
+
+  /* Make the data table scrollable horizontally */
+  .leaderboard-controls + .glass-card,
+  .glass-card:has(table) {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .glass-card table {
+    min-width: 600px;
+  }
+}
+
+/* ── Phone breakpoint ── */
+@media (max-width: 480px) {
+  .hero-select-grid {
+    grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+    gap: var(--space-xs);
+  }
+
+  .hero-select-img {
+    width: 32px;
+    height: 32px;
+  }
+
+  .hero-select-btn {
+    padding: var(--space-xs);
+  }
+
+  .hero-select-btn span {
+    font-size: 0.65rem;
+  }
+
+  .hero-selector {
+    max-height: 220px;
+  }
+
+  .leaderboard-rank {
+    font-size: 0.8rem;
+  }
+
+  .leaderboard-rank.rank-1 {
+    font-size: 0.95rem;
+  }
+
+  .leaderboard-rank.rank-2,
+  .leaderboard-rank.rank-3 {
+    font-size: 0.9rem;
+  }
+
+  .glass-card table {
+    min-width: 480px;
+    font-size: 0.85rem;
+  }
 }

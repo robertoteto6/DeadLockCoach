@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useId } from 'react';
 import './Tooltip.css';
 
 export default function Tooltip({ children, content, title, description, position = 'top' }) {
@@ -6,6 +6,7 @@ export default function Tooltip({ children, content, title, description, positio
   const [positionStyle, setPositionStyle] = useState({});
   const tooltipRef = useRef(null);
   const triggerRef = useRef(null);
+  const tooltipId = useId();
 
   useEffect(() => {
     if (isVisible && triggerRef.current && tooltipRef.current) {
@@ -55,12 +56,14 @@ export default function Tooltip({ children, content, title, description, positio
         onFocus={() => setIsVisible(true)}
         onBlur={() => setIsVisible(false)}
         style={{ display: 'inline-block' }}
+        aria-describedby={isVisible ? tooltipId : undefined}
       >
         {children}
       </div>
       {isVisible && (
         <div
           ref={tooltipRef}
+          id={tooltipId}
           className={`tooltip tooltip-visible ${title || description ? 'tooltip-rich' : ''}`}
           style={positionStyle}
           role="tooltip"

@@ -34,6 +34,11 @@
   border-color: var(--border-medium);
 }
 
+.compare-hero-option:focus-visible {
+  outline: 2px solid var(--accent-amber);
+  outline-offset: 2px;
+}
+
 .compare-hero-option.selected {
   background: var(--accent-amber-dim);
   border-color: var(--accent-amber);
@@ -132,4 +137,64 @@
   right: 4px;
   font-size: 0.7rem;
   color: var(--accent-red);
+}
+
+/* ── Tablet breakpoint ── */
+@media (max-width: 768px) {
+  .compare-hero-grid {
+    grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+    max-height: 240px;
+  }
+
+  .compare-row {
+    grid-template-columns: 110px repeat(auto-fit, minmax(90px, 1fr));
+    gap: var(--space-xs);
+    padding: var(--space-sm) 0;
+  }
+
+  .compare-table-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-sm);
+  }
+
+  .compare-table {
+    min-width: 500px;
+  }
+}
+
+/* ── Phone breakpoint ── */
+@media (max-width: 480px) {
+  .compare-hero-grid {
+    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+    max-height: 200px;
+    gap: var(--space-xs);
+  }
+
+  .compare-hero-option {
+    padding: var(--space-xs);
+  }
+
+  .compare-hero-img {
+    width: 36px;
+    height: 36px;
+  }
+
+  .compare-row {
+    grid-template-columns: 80px repeat(auto-fit, minmax(70px, 1fr));
+    font-size: 0.85rem;
+  }
+
+  .compare-table {
+    min-width: 400px;
+  }
+
+  .compare-table-img {
+    width: 28px;
+    height: 28px;
+  }
+
+  .compare-selection {
+    margin-bottom: var(--space-md);
+  }
 }

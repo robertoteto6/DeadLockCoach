@@ -177,6 +177,7 @@ export default function Leaderboard() {
             className="input"
             placeholder="🔍 Buscar jugador..."
             value={search}
+            aria-label="Buscar jugador en el leaderboard"
             onChange={(e) => {
               setSearch(e.target.value);
               setPage(1);
@@ -207,9 +208,9 @@ export default function Leaderboard() {
                 const wr =
                   entry.matches > 0 ? ((entry.wins / entry.matches) * 100).toFixed(1) : "—";
                 return (
-                  <tr key={entry.account_id || i} className={i < 3 ? "leaderboard-top" : ""}>
+                  <tr key={entry.account_id || i} className={i < 3 && page === 1 ? "leaderboard-top" : ""}>
                     <td data-label="#">
-                      <span className={`leaderboard-rank rank-${i + 1}`}>{i + 1}</span>
+                      <span className={`leaderboard-rank ${(page - 1) * PAGE_SIZE + i + 1 <= 3 ? `rank-${(page - 1) * PAGE_SIZE + i + 1}` : ''}`}>{(page - 1) * PAGE_SIZE + i + 1}</span>
                     </td>
                     <td data-label="Jugador" style={{ fontWeight: 600 }}>
                       {entry.steam_name || entry.name || `Jugador #${entry.account_id}`}

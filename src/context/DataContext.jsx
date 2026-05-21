@@ -63,6 +63,13 @@ export function DataProvider({ children }) {
     refetchStats();
   }, [refetchHeroes, refetchItems, refetchStats]);
 
+  // Auto-refetch data when the browser regains connectivity
+  useEffect(() => {
+    const handleOnline = () => refreshAll();
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [refreshAll]);
+
   const value = useMemo(
     () => ({
       heroes,

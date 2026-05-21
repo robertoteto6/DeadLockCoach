@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useApi } from "../hooks/useApi";
 import { getActiveMatches, getHeroes, getHeroImageUrl, getMatchLiveUrl } from "../api/deadlockApi";
 import { PageLoader } from "../components/common/LoadingSkeleton";
@@ -8,8 +8,9 @@ import { useToast } from "../components/common/Toast";
 import "./ActiveMatches.css";
 
 export default function ActiveMatches() {
-  const { success } = useToast();
+  const { error: showError } = useToast();
   const [expandedMatch, setExpandedMatch] = useState(null);
+  const [refreshCountdown, setRefreshCountdown] = useState(30);
 
   const {
     data: matches,
@@ -36,12 +37,26 @@ export default function ActiveMatches() {
       if (liveUrl?.url) {
         window.open(liveUrl.url, "_blank");
       } else {
-        success("URL de espectador no disponible para esta partida");
+        showError("URL de espectador no disponible para esta partida");
       }
     } catch {
-      success("No se pudo obtener el enlace de espectador");
+      showError("No se pudo obtener el enlace de espectador");
     }
   };
+
+  // Auto-refresh every 30 seconds
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setRefreshCountdown((prev) => {
+        if (prev <= 1) {
+          refetchMatches();
+          return 30;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [refetchMatches]);
 
   const toggleExpand = (matchId) => {
     setExpandedMatch(expandedMatch === matchId ? null : matchId);
@@ -264,7 +279,7 @@ export default function ActiveMatches() {
       {/* Auto-refresh hint */}
       {matches && matches.length > 0 && (
         <div className="refresh-hint">
-          <span>🔄 Los datos se actualizan automáticamente cada 30 segundos</span>
+          <span>🔄 Próxima actualización en {refreshCountdown}s</span>
         </div>
       )}
     </div>

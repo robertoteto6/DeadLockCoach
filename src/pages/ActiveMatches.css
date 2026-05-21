@@ -158,6 +158,12 @@
   color: var(--text-primary);
 }
 
+.match-header-row:focus-visible,
+.expand-btn:focus-visible {
+  outline: 2px solid var(--accent-amber);
+  outline-offset: 2px;
+}
+
 .match-teams-preview {
   display: flex;
   align-items: center;

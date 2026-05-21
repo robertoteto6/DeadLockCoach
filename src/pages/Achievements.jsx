@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { useAchievements, ACHIEVEMENTS } from "../hooks/useAchievements";
+import { useData } from "../context/DataContext";
 import Breadcrumb from "../components/common/Breadcrumb";
 import "./Achievements.css";
 
@@ -10,6 +11,12 @@ export default function Achievements() {
     getAchievementProgress,
     getCompletionPercentage,
   } = useAchievements();
+
+  const { heroes } = useData();
+  const totalHeroCount = useMemo(() => {
+    if (!heroes) return 0;
+    return Object.values(heroes).filter((h) => h?.id).length;
+  }, [heroes]);
 
   const [activeTab, setActiveTab] = useState("all");
 
@@ -176,7 +183,7 @@ export default function Achievements() {
               <div className="stat-row-item">
                 <span className="stat-icon">🗺️</span>
                 <span className="stat-label">Héroes Únicos Vistos</span>
-                <span className="stat-value">{stats.uniqueHeroesViewed} / 50</span>
+                <span className="stat-value">{stats.uniqueHeroesViewed} / {totalHeroCount || '...'}</span>
               </div>
               <div className="stat-row-item">
                 <span className="stat-icon">📋</span>

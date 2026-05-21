@@ -255,6 +255,7 @@ export default function Sidebar() {
           className="sidebar-search-trigger"
           onClick={() => setSearchOpen(true)}
           aria-label="Búsqueda rápida"
+          id="search"
         >
           <span>🔍</span>
           <span>Búsqueda rápida</span>
@@ -327,7 +328,7 @@ export default function Sidebar() {
           closeMobile={closeMobile}
         />
 
-        <nav className="sidebar-nav">
+        <nav className="sidebar-nav" id="navigation">
           {navItems.map((item) => (
             <NavLink
               key={item.path}

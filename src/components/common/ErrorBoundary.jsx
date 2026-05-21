@@ -35,6 +35,29 @@ export default class ErrorBoundary extends Component {
             >
               Intentar de nuevo
             </button>
+            {import.meta.env.DEV && this.state.error && (
+              <details className="error-boundary-details" style={{ marginTop: '1.5rem', width: '100%', textAlign: 'left' }}>
+                <summary style={{ cursor: 'pointer', fontWeight: 600, color: 'var(--accent-red, #f44)' }}>
+                  🐛 Detalles del error (solo desarrollo)
+                </summary>
+                <pre style={{
+                  marginTop: '0.5rem',
+                  padding: '1rem',
+                  background: 'rgba(0,0,0,0.4)',
+                  borderRadius: '8px',
+                  fontSize: '0.75rem',
+                  overflow: 'auto',
+                  maxHeight: '300px',
+                  whiteSpace: 'pre-wrap',
+                  wordBreak: 'break-word',
+                  color: 'var(--text-secondary, #ccc)',
+                }}>
+                  {this.state.error.message}
+                  {'\n\n'}
+                  {this.state.error.stack}
+                </pre>
+              </details>
+            )}
           </div>
         </div>
       );
