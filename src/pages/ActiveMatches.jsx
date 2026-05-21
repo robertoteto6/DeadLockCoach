@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { useApi } from "../hooks/useApi";
 import { getActiveMatches, getHeroes, getHeroImageUrl, getMatchLiveUrl } from "../api/deadlockApi";
 import { PageLoader } from "../components/common/LoadingSkeleton";

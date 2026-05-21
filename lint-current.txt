@@ -1,0 +1,347 @@
+
+> deadlockcoach@0.0.1 lint
+> eslint .
+
+
+C:\Users\rober\Desktop\DEM\EMob2\DeadLockCoach\src\components\common\Confetti.jsx
+  37:7  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  35 |         };
+  36 |       });
+> 37 |       setParticles(newParticles);
+     |       ^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  38 |       const showTimer = setTimeout(() => setShowConfetti(true), 0);
+  39 |       const hideTimer = setTimeout(() => setShowConfetti(false), 4500);
+  40 |       return () => {  react-hooks/set-state-in-effect
+
+C:\Users\rober\Desktop\DEM\EMob2\DeadLockCoach\src\components\common\Toast.jsx
+  39:17  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+
+C:\Users\rober\Desktop\DEM\EMob2\DeadLockCoach\src\components\common\TourContext.jsx
+  28:17  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+
+C:\Users\rober\Desktop\DEM\EMob2\DeadLockCoach\src\components\layout\Layout.jsx
+  36:5  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  34 |     const path = "/" + base;
+  35 |     const title = pageTitles[path] || (base === "heroes" ? "Detalle de h├®roe" : "P├ígina");
+> 36 |     setAnnouncement(`Navegando a: ${title}`);
+     |     ^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  37 |   }, [location.pathname]);
+  38 |
+  39 |   useEffect(() => {  react-hooks/set-state-in-effect
+
+C:\Users\rober\Desktop\DEM\EMob2\DeadLockCoach\src\context\DataContext.jsx
+  129:17  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+
+C:\Users\rober\Desktop\DEM\EMob2\DeadLockCoach\src\hooks\useAchievements.js
+  157:5  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  155 |   // Track session start
+  156 |   useEffect(() => {
+> 157 |     setStats((prev) => {
+      |     ^^^^^^^^ Avoid calling setState() directly within an effect
+  158 |       const now = new Date();
+  159 |       const hour = now.getHours();
+  160 |       const isNight = hour >= 0 && hour < 6;                                                           react-hooks/set-state-in-effect
+  182:7  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  180 |     if (newAchievements.length > 0) {
+  181 |       const newIds = newAchievements.map((a) => a.id);
+> 182 |       setAchievements((prev) => [...prev, ...newIds]);
+      |       ^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  183 |       setNewAchievement(newAchievements[0]);
+  184 |     }
+  185 |   }, [stats, achievements]);  react-hooks/set-state-in-effect
+
+C:\Users\rober\Desktop\DEM\EMob2\DeadLockCoach\src\hooks\useApi.js
+  177:3  warning  React Hook useEffect contains a call to 'setDepsVersion'. Without a list of dependencies, this can lead to an infinite chain of updates. To fix this, pass [deps] as a second argument to the useEffect Hook                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         react-hooks/exhaustive-deps
+  186:7  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  184 |   useEffect(() => {
+  185 |     if (!enabled) {
+> 186 |       setLoading(false);
+      |       ^^^^^^^^^^ Avoid calling setState() directly within an effect
+  187 |       return;
+  188 |     }
+  189 |  react-hooks/set-state-in-effect
+
+C:\Users\rober\Desktop\DEM\EMob2\DeadLockCoach\src\hooks\useLiveGame.js
+  341:5  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  339 |     }
+  340 |
+> 341 |     setGameState('idle');
+      |     ^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  342 |     setMatchData(null);
+  343 |     clearMatchAnalytics();
+  344 |     setLastUpdated(null);  react-hooks/set-state-in-effect
+
+C:\Users\rober\Desktop\DEM\EMob2\DeadLockCoach\src\hooks\useMetaNotifications.js
+  12:9  warning  The 'normalizedPatches' conditional could make the dependencies of useEffect Hook (at line 38) change on every render. Move it inside the useEffect callback. Alternatively, wrap the initialization of 'normalizedPatches' in its own useMemo() Hook                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              react-hooks/exhaustive-deps
+  32:5  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  30 |
+  31 |     const latest = normalizedPatches[0];
+> 32 |     setLatestPatch(latest);
+     |     ^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  33 |
+  34 |     const lastSeen = localStorage.getItem(LAST_SEEN_PATCH_KEY);
+  35 |     if (lastSeen !== latest.title) {                                                                react-hooks/set-state-in-effect
+  79:9  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  77 |       const now = Date.now();
+  78 |       if (!lastChangeCheck || now - parseInt(lastChangeCheck) > 3600000) {
+> 79 |         setMetaChanges(changes.slice(0, 5));
+     |         ^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  80 |         localStorage.setItem(META_CHANGES_KEY, now.toString());
+  81 |       }
+  82 |     }  react-hooks/set-state-in-effect
+  83:6  warning  React Hook useEffect has a missing dependency: 'normalizedHeroStats'. Either include it or remove the dependency array                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             react-hooks/exhaustive-deps
+
+C:\Users\rober\Desktop\DEM\EMob2\DeadLockCoach\src\hooks\useModalTransition.js
+  11:7  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+   9 |     if (isOpen) {
+  10 |       if (timeoutRef.current) clearTimeout(timeoutRef.current);
+> 11 |       setVisible(true);
+     |       ^^^^^^^^^^ Avoid calling setState() directly within an effect
+  12 |       // Dual requestAnimationFrame to ensure the class is added in the next frame,
+  13 |       // triggering the transition.
+  14 |       const frameId1 = requestAnimationFrame(() => {  react-hooks/set-state-in-effect
+
+C:\Users\rober\Desktop\DEM\EMob2\DeadLockCoach\src\hooks\useSidebarSearch.js
+  116:5  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  114 |
+  115 |   useEffect(() => {
+> 116 |     setSelectedIndex(-1);
+      |     ^^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  117 |     setHoveredResult(null);
+  118 |   }, [searchQuery, searchResults.length]);
+  119 |  react-hooks/set-state-in-effect
+
+C:\Users\rober\Desktop\DEM\EMob2\DeadLockCoach\src\pages\HeroDetail.jsx
+  298:7  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  296 |     const tab = searchParams.get("tab");
+  297 |     if (tab && tab !== activeTab) {
+> 298 |       setActiveTab(tab);
+      |       ^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  299 |     }
+  300 |   }, [searchParams, activeTab]);
+  301 |  react-hooks/set-state-in-effect
+  307:5  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  305 |       return;
+  306 |     }
+> 307 |     setLoadedTabs(new Set([activeTab]));
+      |     ^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  308 |     const reloadActiveTab = async () => {
+  309 |       setTabLoading(true);
+  310 |       try {  react-hooks/set-state-in-effect
+  333:6  warning  React Hook useEffect has missing dependencies: 'activeTab', 'eloParams', 'fetchAbilityOrder', 'fetchBuilds', 'fetchCombStats', 'fetchItemPermStats', 'fetchItemStats', and 'fetchSynergies'. Either include them or remove the dependency array. You can also replace multiple useState variables with useReducer if 'setLoadedTabs' needs the current value of 'activeTab'                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    react-hooks/exhaustive-deps
+
+C:\Users\rober\Desktop\DEM\EMob2\DeadLockCoach\src\pages\Heroes.jsx
+   73:11  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  71 |         if (savedFilters) {
+  72 |           const filters = JSON.parse(savedFilters);
+> 73 |           setSearch(filters.search || "");
+     |           ^^^^^^^^^ Avoid calling setState() directly within an effect
+  74 |           setSortBy(filters.sortBy || "winrate");
+  75 |           setRoleFilter(filters.roleFilter || "all");
+  76 |           setFavFilter(filters.favFilter || false);  react-hooks/set-state-in-effect
+   86:6   warning  React Hook useEffect has a missing dependency: 'searchParams'. Either include it or remove the dependency array                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    react-hooks/exhaustive-deps
+  177:6   warning  React Hook useMemo has missing dependencies: 'getItemTags' and 'tagFilter'. Either include them or remove the dependency array                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     react-hooks/exhaustive-deps
+  195:5   warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  193 |   // Reset page when filters change
+  194 |   useEffect(() => {
+> 195 |     setPage(1);
+      |     ^^^^^^^ Avoid calling setState() directly within an effect
+  196 |   }, [debouncedSearch, sortBy, roleFilter, favFilter, minWinRate, maxWinRate, minPickRate]);
+  197 |
+  198 |   // Update URL when filters change                                                                                 react-hooks/set-state-in-effect
+  555:5   warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  553 |   useEffect(() => {
+  554 |     const savedPresets = JSON.parse(localStorage.getItem("heroFilterPresets") || "[]");
+> 555 |     setFilterPresets(savedPresets);
+      |     ^^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  556 |   }, []);
+  557 |
+  558 |   useKeyboardShortcuts({                                                                                              react-hooks/set-state-in-effect
+
+C:\Users\rober\Desktop\DEM\EMob2\DeadLockCoach\src\pages\Items.jsx
+  172:11  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  170 |         if (savedFilters) {
+  171 |           const filters = JSON.parse(savedFilters);
+> 172 |           setSearch(filters.search || "");
+      |           ^^^^^^^^^ Avoid calling setState() directly within an effect
+  173 |           setCategoryFilter(filters.categoryFilter || "all");
+  174 |           setSortBy(filters.sortBy || "winrate");
+  175 |           setViewMode(filters.viewMode || "table");  react-hooks/set-state-in-effect
+  187:6   warning  React Hook useEffect has a missing dependency: 'searchParams'. Either include it or remove the dependency array                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   react-hooks/exhaustive-deps
+  192:5   warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  190 |   useEffect(() => {
+  191 |     const savedPresets = JSON.parse(localStorage.getItem("itemFilterPresets") || "[]");
+> 192 |     setFilterPresets(savedPresets);
+      |     ^^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  193 |   }, []);
+  194 |
+  195 |   // Reset page when filters change                                                                                                  react-hooks/set-state-in-effect
+  197:5   warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  195 |   // Reset page when filters change
+  196 |   useEffect(() => {
+> 197 |     setPage(1);
+      |     ^^^^^^^ Avoid calling setState() directly within an effect
+  198 |   }, [
+  199 |     debouncedSearch,
+  200 |     categoryFilter,                                                                                                                                                                                 react-hooks/set-state-in-effect
+
+C:\Users\rober\Desktop\DEM\EMob2\DeadLockCoach\src\pages\LiveGame.jsx
+  118:5  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  116 |   // Reset laning and purchase checklists when a new match begins
+  117 |   useEffect(() => {
+> 118 |     setPurchasedItems([]);
+      |     ^^^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  119 |     setLaneOpponents([]);
+  120 |   }, [matchData?.matchId]);
+  121 |  react-hooks/set-state-in-effect
+  125:7  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  123 |   useEffect(() => {
+  124 |     if (!inputSteamId || inputSteamId.trim().length < 2) {
+> 125 |       setSuggestedPlayers([]);
+      |       ^^^^^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  126 |       return;
+  127 |     }
+  128 |                                   react-hooks/set-state-in-effect
+
+Ô£û 30 problems (0 errors, 30 warnings)
+

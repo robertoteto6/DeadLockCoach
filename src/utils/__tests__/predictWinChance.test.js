@@ -45,4 +45,61 @@ describe('predictWinChance', () => {
     expect(result.details.counterFactor).toBeGreaterThanOrEqual(0);
     expect(result.details.balanceFactor).toBeGreaterThanOrEqual(0);
   });
+
+  it('should use heroStats lookup when hero objects lack win_rate (production path)', () => {
+    // Simulate production: hero objects from API lack win_rate, data comes from heroStats
+    const prodHeroMap = {
+      1: { id: 1, name: 'Haze', role: 'damage' },
+      2: { id: 2, name: 'Abrams', role: 'tank' },
+      3: { id: 3, name: 'Ivy', role: 'support' },
+      4: { id: 4, name: 'Seven', role: 'support' },
+    };
+
+    const heroStats = [
+      { hero_id: 1, wins: 550, matches: 1000 }, // 55%
+      { hero_id: 2, wins: 520, matches: 1000 }, // 52%
+      { hero_id: 3, wins: 480, matches: 1000 }, // 48%
+      { hero_id: 4, wins: 510, matches: 1000 }, // 51%
+    ];
+
+    const matchData = {
+      playerTeam: 'amber',
+      players: [
+        { hero_id: 1, team: 'amber' },
+        { hero_id: 3, team: 'amber' },
+        { hero_id: 2, team: 'sapphire' },
+        { hero_id: 4, team: 'sapphire' },
+      ],
+    };
+
+    const result = predictWinChance(matchData, prodHeroMap, counterStats, heroStats);
+
+    expect(result.winChance).toBeDefined();
+    expect(result.confidence).toBeDefined();
+    expect(result.details.winRateFactor).toBeDefined();
+    // With Haze (55%) and Ivy (48%) vs Abrams (52%) and Seven (51%),
+    // Amber avg = 51.5, Sapphire avg = 51.5, so win rate factor should be near 50
+    expect(result.details.winRateFactor).toBeGreaterThanOrEqual(45);
+    expect(result.details.winRateFactor).toBeLessThanOrEqual(55);
+  });
+
+  it('should not crash when no win rate data is available', () => {
+    const noWinRateHeroMap = {
+      1: { id: 1, name: 'Haze', role: 'damage' },
+      2: { id: 2, name: 'Abrams', role: 'tank' },
+    };
+
+    const matchData = {
+      playerTeam: 'amber',
+      players: [
+        { hero_id: 1, team: 'amber' },
+        { hero_id: 2, team: 'sapphire' },
+      ],
+    };
+
+    const result = predictWinChance(matchData, noWinRateHeroMap, []);
+
+    expect(result.winChance).toBeDefined();
+    expect(result.confidence).toBe('low');
+  });
 });

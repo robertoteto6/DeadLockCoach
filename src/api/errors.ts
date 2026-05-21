@@ -26,7 +26,7 @@ export class ApiError extends Error {
   timestamp: number;
 
   constructor(message: string, options: ApiErrorOptions = {}) {
-    super(message);
+    super(message, { cause: options.cause });
     this.name = "ApiError";
     this.kind = options.kind ?? (options.offline ? "offline" : "unknown");
     this.status = options.status;

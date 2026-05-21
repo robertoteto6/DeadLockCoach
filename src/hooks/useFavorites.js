@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { readStorageJSON, writeStorageJSON } from '../utils/shared';
 import { useAchievements } from './useAchievements';
 
 const FAVORITES_KEY = 'deadlockcoach_favorites';
@@ -6,51 +7,30 @@ const NOTES_KEY = 'deadlockcoach_notes';
 const CATEGORIES_KEY = 'deadlockcoach_categories';
 const PLAYER_PROFILES_KEY = 'deadlockcoach_player_profiles';
 
-const readStorage = (key, fallback) => {
-  if (typeof window === 'undefined') return fallback;
-
-  try {
-    const saved = window.localStorage.getItem(key);
-    return saved ? JSON.parse(saved) : fallback;
-  } catch {
-    return fallback;
-  }
-};
-
-const writeStorage = (key, value) => {
-  if (typeof window === 'undefined') return;
-
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore storage failures so the app keeps working.
-  }
-};
-
 const defaultFavorites = { heroes: [], builds: [], items: [] };
 const defaultCategories = { heroes: {}, builds: {}, items: {} };
 
 export function useFavorites() {
-  const [favorites, setFavorites] = useState(() => readStorage(FAVORITES_KEY, defaultFavorites));
-  const [notes, setNotes] = useState(() => readStorage(NOTES_KEY, {}));
-  const [categories, setCategories] = useState(() => readStorage(CATEGORIES_KEY, defaultCategories));
-  const [playerProfiles, setPlayerProfiles] = useState(() => readStorage(PLAYER_PROFILES_KEY, []));
+  const [favorites, setFavorites] = useState(() => readStorageJSON(FAVORITES_KEY, defaultFavorites));
+  const [notes, setNotes] = useState(() => readStorageJSON(NOTES_KEY, {}));
+  const [categories, setCategories] = useState(() => readStorageJSON(CATEGORIES_KEY, defaultCategories));
+  const [playerProfiles, setPlayerProfiles] = useState(() => readStorageJSON(PLAYER_PROFILES_KEY, []));
   const { trackFavorite } = useAchievements();
 
   useEffect(() => {
-    writeStorage(FAVORITES_KEY, favorites);
+    writeStorageJSON(FAVORITES_KEY, favorites);
   }, [favorites]);
 
   useEffect(() => {
-    writeStorage(NOTES_KEY, notes);
+    writeStorageJSON(NOTES_KEY, notes);
   }, [notes]);
 
   useEffect(() => {
-    writeStorage(CATEGORIES_KEY, categories);
+    writeStorageJSON(CATEGORIES_KEY, categories);
   }, [categories]);
 
   useEffect(() => {
-    writeStorage(PLAYER_PROFILES_KEY, playerProfiles);
+    writeStorageJSON(PLAYER_PROFILES_KEY, playerProfiles);
   }, [playerProfiles]);
 
   const toggleHero = useCallback((heroId) => {

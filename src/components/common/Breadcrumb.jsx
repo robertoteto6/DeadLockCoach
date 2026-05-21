@@ -20,9 +20,9 @@ export default function Breadcrumb({ items }) {
     return (
       <nav className="breadcrumb" aria-label="Navegación">
         <ol className="breadcrumb-list">
-          {items.map((item, i) => (
-            <li key={i} className="breadcrumb-item">
-              {i > 0 && <span className="breadcrumb-separator">/</span>}
+          {items.map((item, idx) => (
+            <li key={idx} className="breadcrumb-item">
+              {idx > 0 && <span className="breadcrumb-separator">/</span>}
               {item.to ? (
                 <Link to={item.to} className="breadcrumb-link">
                   {item.icon && <span className="breadcrumb-icon">{item.icon}</span>}
@@ -69,8 +69,8 @@ export default function Breadcrumb({ items }) {
   return (
     <nav className="breadcrumb" aria-label="Navegación de migas de pan">
       <ol className="breadcrumb-list">
-        {breadcrumbs.map((item, i) => {
-          const isLast = i === breadcrumbs.length - 1;
+        {breadcrumbs.map((item, idx) => {
+          const isLast = idx === breadcrumbs.length - 1;
           return (
             <li key={item.to} className="breadcrumb-item">
               {isLast ? (

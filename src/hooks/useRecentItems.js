@@ -1,34 +1,14 @@
 import { useState, useEffect, useCallback } from 'react';
+import { readStorageJSON, writeStorageJSON } from '../utils/shared';
 
 const RECENT_ITEMS_KEY = 'recentItems';
 const MAX_RECENT_ITEMS = 5;
 
-const readStorage = (key, fallback) => {
-  if (typeof window === 'undefined') return fallback;
-
-  try {
-    const saved = window.localStorage.getItem(key);
-    return saved ? JSON.parse(saved) : fallback;
-  } catch {
-    return fallback;
-  }
-};
-
-const writeStorage = (key, value) => {
-  if (typeof window === 'undefined') return;
-
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore storage failures so the app keeps working.
-  }
-};
-
 export function useRecentItems() {
-  const [recentItems, setRecentItems] = useState(() => readStorage(RECENT_ITEMS_KEY, []));
+  const [recentItems, setRecentItems] = useState(() => readStorageJSON(RECENT_ITEMS_KEY, []));
 
   useEffect(() => {
-    writeStorage(RECENT_ITEMS_KEY, recentItems);
+    writeStorageJSON(RECENT_ITEMS_KEY, recentItems);
   }, [recentItems]);
 
   const addRecentItem = useCallback((item) => {

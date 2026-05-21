@@ -3,9 +3,20 @@
  * Uses hero win rates, synergy, and counter data
  */
 
-export function predictWinChance(matchData, heroMap, counterStats) {
+export function predictWinChance(matchData, heroMap, counterStats, allHeroStats = null) {
   if (!matchData?.players || !heroMap) {
     return { winChance: 50, confidence: 'low', factors: [] };
+  }
+
+  // Build a win rate lookup from heroStats if provided (production path).
+  // Falls back to hero?.win_rate (test mock path).
+  const winRateLookup = {};
+  if (Array.isArray(allHeroStats)) {
+    allHeroStats.forEach(s => {
+      if (s.matches > 0) {
+        winRateLookup[s.hero_id] = (s.wins / s.matches) * 100;
+      }
+    });
   }
 
   const amberTeam = matchData.players.filter(p => p.team === 'amber' || p.team === 2);
@@ -16,7 +27,7 @@ export function predictWinChance(matchData, heroMap, counterStats) {
   let sapphireScore = 50;
 
   // 1. Hero Win Rate Factor (30% weight)
-  const heroWinRateFactor = calculateHeroWinRateFactor(amberTeam, sapphireTeam, heroMap);
+  const heroWinRateFactor = calculateHeroWinRateFactor(amberTeam, sapphireTeam, heroMap, winRateLookup);
   amberScore += heroWinRateFactor.amber * 0.3;
   sapphireScore += heroWinRateFactor.sapphire * 0.3;
   
@@ -116,11 +127,12 @@ export function predictWinChance(matchData, heroMap, counterStats) {
   };
 }
 
-function calculateHeroWinRateFactor(amberTeam, sapphireTeam, heroMap) {
+function calculateHeroWinRateFactor(amberTeam, sapphireTeam, heroMap, winRateLookup = {}) {
   const getTeamAvgWinRate = (team) => {
     const rates = team.map(p => {
       const hero = heroMap[p.hero_id];
-      return hero?.win_rate || 50;
+      const rate = winRateLookup[p.hero_id] ?? hero?.win_rate ?? 50;
+      return rate;
     }).filter(r => r > 0);
     return rates.length > 0 ? rates.reduce((a, b) => a + b, 0) / rates.length : 50;
   };

@@ -3,128 +3,83 @@ import { useState, useEffect, useCallback } from "react";
 const ACHIEVEMENTS_KEY = "deadlockcoach_achievements";
 const STATS_KEY = "deadlockcoach_stats";
 
-// Achievement definitions
-export const ACHIEVEMENTS = [
-  {
-    id: "first_search",
-    name: "Primera Búsqueda",
-    description: "Realiza tu primera búsqueda",
-    icon: "🔍",
-    condition: (stats) => stats.totalSearches >= 1,
-  },
-  {
-    id: "search_master",
-    name: "Maestro de Búsqueda",
-    description: "Realiza 50 búsquedas",
-    icon: "🔎",
-    condition: (stats) => stats.totalSearches >= 50,
-  },
-  {
-    id: "search_legend",
-    name: "Leyenda de Búsqueda",
-    description: "Realiza 200 búsquedas",
-    icon: "🌟",
-    condition: (stats) => stats.totalSearches >= 200,
-  },
-  {
-    id: "first_favorite",
-    name: "Primer Favorito",
-    description: "Añade tu primer favorito",
-    icon: "⭐",
-    condition: (stats) => stats.totalFavorites >= 1,
-  },
-  {
-    id: "collector",
-    name: "Coleccionista",
-    description: "Añade 10 favoritos",
-    icon: "🏆",
-    condition: (stats) => stats.totalFavorites >= 10,
-  },
-  {
-    id: "hero_explorer",
-    name: "Explorador de Héroes",
-    description: "Visualiza 20 héroes diferentes",
-    icon: "🗺️",
-    condition: (stats) => stats.uniqueHeroesViewed >= 20,
-  },
-  {
-    id: "hero_master",
-    name: "Maestro de Héroes",
-    description: "Visualiza todos los héroes",
-    icon: "🎖️",
-    condition: (stats) => stats.uniqueHeroesViewed >= 50,
-  },
-  {
-    id: "tour_complete",
-    name: "Tour Completo",
-    description: "Completa el tour del tour",
-    icon: "🎯",
-    condition: (stats) => stats.tourCompleted,
-  },
-  {
-    id: "preset_creator",
-    name: "Creador de Presets",
-    description: "Crea 5 presets de filtros",
-    icon: "📋",
-    condition: (stats) => stats.presetsCreated >= 5,
-  },
-  {
-    id: "preset_master",
-    name: "Maestro de Presets",
-    description: "Crea 20 presets de filtros",
-    icon: "📊",
-    condition: (stats) => stats.presetsCreated >= 20,
-  },
-  {
-    id: "comparison_king",
-    name: "Rey de la Comparación",
-    description: "Realiza 10 comparaciones",
-    icon: "⚖️",
-    condition: (stats) => stats.comparisonsMade >= 10,
-  },
-  {
-    id: "tag_master",
-    name: "Maestro de Etiquetas",
-    description: "Crea 10 etiquetas personalizadas",
-    icon: "🏷️",
-    condition: (stats) => stats.tagsCreated >= 10,
-  },
-  {
-    id: "night_owl",
-    name: "Búho Nocturno",
-    description: "Usa la app en modo oscuro",
-    icon: "🦉",
-    condition: (stats) => stats.nightUsage,
-  },
-  {
-    id: "session_streak",
-    name: "Racha de Sesiones",
-    description: "Inicia sesión 7 días seguidos",
-    icon: "🔥",
-    condition: (stats) => stats.sessionStreak >= 7,
-  },
-  {
-    id: "counter_pick_master",
-    name: "Maestro de Counter-Picks",
-    description: "Usa el asesor de counter-picks 20 veces",
-    icon: "🛡️",
-    condition: (stats) => stats.counterPickUses >= 20,
-  },
-  {
-    id: "profile_stalker",
-    name: "Perseguidor de Perfiles",
-    description: "Visualiza 10 perfiles de jugadores diferentes",
-    icon: "👤",
-    condition: (stats) => stats.profilesViewed >= 10,
-  },
-  {
-    id: "build_explorer",
-    name: "Explorador de Builds",
-    description: "Visualiza 50 builds diferentes",
-    icon: "🔧",
-    condition: (stats) => stats.buildsViewed >= 50,
-  },
+const ACHIEVEMENT_DEFS = [
+  { id: "first_search", target: 1, getCurrent: (s) => Math.min(s.totalSearches, 1) },
+  { id: "search_master", target: 50, getCurrent: (s) => s.totalSearches },
+  { id: "search_legend", target: 200, getCurrent: (s) => s.totalSearches },
+  { id: "first_favorite", target: 1, getCurrent: (s) => Math.min(s.totalFavorites, 1) },
+  { id: "collector", target: 10, getCurrent: (s) => s.totalFavorites },
+  { id: "hero_explorer", target: 20, getCurrent: (s) => s.uniqueHeroesViewed },
+  { id: "hero_master", target: 50, getCurrent: (s) => s.uniqueHeroesViewed },
+  { id: "tour_complete", target: 1, getCurrent: (s) => (s.tourCompleted ? 1 : 0) },
+  { id: "preset_creator", target: 5, getCurrent: (s) => s.presetsCreated },
+  { id: "preset_master", target: 20, getCurrent: (s) => s.presetsCreated },
+  { id: "comparison_king", target: 10, getCurrent: (s) => s.comparisonsMade },
+  { id: "tag_master", target: 10, getCurrent: (s) => s.tagsCreated },
+  { id: "night_owl", target: 1, getCurrent: (s) => (s.nightUsage ? 1 : 0) },
+  { id: "session_streak", target: 7, getCurrent: (s) => s.sessionStreak },
+  { id: "counter_pick_master", target: 20, getCurrent: (s) => s.counterPickUses },
+  { id: "profile_stalker", target: 10, getCurrent: (s) => s.profilesViewed },
+  { id: "build_explorer", target: 50, getCurrent: (s) => s.buildsViewed },
 ];
+
+export const ACHIEVEMENTS = ACHIEVEMENT_DEFS.map((def) => ({
+  id: def.id,
+  name: def.id === "first_search" ? "Primera Búsqueda"
+    : def.id === "search_master" ? "Maestro de Búsqueda"
+    : def.id === "search_legend" ? "Leyenda de Búsqueda"
+    : def.id === "first_favorite" ? "Primer Favorito"
+    : def.id === "collector" ? "Coleccionista"
+    : def.id === "hero_explorer" ? "Explorador de Héroes"
+    : def.id === "hero_master" ? "Maestro de Héroes"
+    : def.id === "tour_complete" ? "Tour Completo"
+    : def.id === "preset_creator" ? "Creador de Presets"
+    : def.id === "preset_master" ? "Maestro de Presets"
+    : def.id === "comparison_king" ? "Rey de la Comparación"
+    : def.id === "tag_master" ? "Maestro de Etiquetas"
+    : def.id === "night_owl" ? "Búho Nocturno"
+    : def.id === "session_streak" ? "Racha de Sesiones"
+    : def.id === "counter_pick_master" ? "Maestro de Counter-Picks"
+    : def.id === "profile_stalker" ? "Perseguidor de Perfiles"
+    : "Explorador de Builds",
+  description: def.id === "first_search" ? "Realiza tu primera búsqueda"
+    : def.id === "search_master" ? "Realiza 50 búsquedas"
+    : def.id === "search_legend" ? "Realiza 200 búsquedas"
+    : def.id === "first_favorite" ? "Añade tu primer favorito"
+    : def.id === "collector" ? "Añade 10 favoritos"
+    : def.id === "hero_explorer" ? "Visualiza 20 héroes diferentes"
+    : def.id === "hero_master" ? "Visualiza todos los héroes"
+    : def.id === "tour_complete" ? "Completa el tour del tour"
+    : def.id === "preset_creator" ? "Crea 5 presets de filtros"
+    : def.id === "preset_master" ? "Crea 20 presets de filtros"
+    : def.id === "comparison_king" ? "Realiza 10 comparaciones"
+    : def.id === "tag_master" ? "Crea 10 etiquetas personalizadas"
+    : def.id === "night_owl" ? "Usa la app en modo oscuro"
+    : def.id === "session_streak" ? "Inicia sesión 7 días seguidos"
+    : def.id === "counter_pick_master" ? "Usa el asesor de counter-picks 20 veces"
+    : def.id === "profile_stalker" ? "Visualiza 10 perfiles de jugadores diferentes"
+    : "Visualiza 50 builds diferentes",
+  icon: def.id === "first_search" ? "🔍"
+    : def.id === "search_master" ? "🔎"
+    : def.id === "search_legend" ? "🌟"
+    : def.id === "first_favorite" ? "⭐"
+    : def.id === "collector" ? "🏆"
+    : def.id === "hero_explorer" ? "🗺️"
+    : def.id === "hero_master" ? "🎖️"
+    : def.id === "tour_complete" ? "🎯"
+    : def.id === "preset_creator" ? "📋"
+    : def.id === "preset_master" ? "📊"
+    : def.id === "comparison_king" ? "⚖️"
+    : def.id === "tag_master" ? "🏷️"
+    : def.id === "night_owl" ? "🦉"
+    : def.id === "session_streak" ? "🔥"
+    : def.id === "counter_pick_master" ? "🛡️"
+    : def.id === "profile_stalker" ? "👤"
+    : "🔧",
+  condition: (stats) => def.getCurrent(stats) >= def.target,
+  target: def.target,
+  getCurrent: def.getCurrent,
+}));
 
 export function useAchievements() {
   const [achievements, setAchievements] = useState(() => {
@@ -292,110 +247,9 @@ export function useAchievements() {
       const def = ACHIEVEMENTS.find((a) => a.id === achievementId);
       if (!def) return { current: 0, target: 1, percentage: 0 };
 
-      if (achievementId === "first_search")
-        return {
-          current: Math.min(stats.totalSearches, 1),
-          target: 1,
-          percentage: Math.min(stats.totalSearches, 1) * 100,
-        };
-      if (achievementId === "search_master")
-        return {
-          current: stats.totalSearches,
-          target: 50,
-          percentage: (stats.totalSearches / 50) * 100,
-        };
-      if (achievementId === "search_legend")
-        return {
-          current: stats.totalSearches,
-          target: 200,
-          percentage: (stats.totalSearches / 200) * 100,
-        };
-      if (achievementId === "first_favorite")
-        return {
-          current: Math.min(stats.totalFavorites, 1),
-          target: 1,
-          percentage: Math.min(stats.totalFavorites, 1) * 100,
-        };
-      if (achievementId === "collector")
-        return {
-          current: stats.totalFavorites,
-          target: 10,
-          percentage: (stats.totalFavorites / 10) * 100,
-        };
-      if (achievementId === "hero_explorer")
-        return {
-          current: stats.uniqueHeroesViewed,
-          target: 20,
-          percentage: (stats.uniqueHeroesViewed / 20) * 100,
-        };
-      if (achievementId === "hero_master")
-        return {
-          current: stats.uniqueHeroesViewed,
-          target: 50,
-          percentage: (stats.uniqueHeroesViewed / 50) * 100,
-        };
-      if (achievementId === "tour_complete")
-        return {
-          current: stats.tourCompleted ? 1 : 0,
-          target: 1,
-          percentage: stats.tourCompleted ? 100 : 0,
-        };
-      if (achievementId === "preset_creator")
-        return {
-          current: stats.presetsCreated,
-          target: 5,
-          percentage: (stats.presetsCreated / 5) * 100,
-        };
-      if (achievementId === "preset_master")
-        return {
-          current: stats.presetsCreated,
-          target: 20,
-          percentage: (stats.presetsCreated / 20) * 100,
-        };
-      if (achievementId === "comparison_king")
-        return {
-          current: stats.comparisonsMade,
-          target: 10,
-          percentage: (stats.comparisonsMade / 10) * 100,
-        };
-      if (achievementId === "tag_master")
-        return {
-          current: stats.tagsCreated,
-          target: 10,
-          percentage: (stats.tagsCreated / 10) * 100,
-        };
-      if (achievementId === "night_owl")
-        return {
-          current: stats.nightUsage ? 1 : 0,
-          target: 1,
-          percentage: stats.nightUsage ? 100 : 0,
-        };
-      if (achievementId === "session_streak")
-        return {
-          current: stats.sessionStreak,
-          target: 7,
-          percentage: (stats.sessionStreak / 7) * 100,
-        };
-      if (achievementId === "counter_pick_master")
-        return {
-          current: stats.counterPickUses,
-          target: 20,
-          percentage: (stats.counterPickUses / 20) * 100,
-        };
-      if (achievementId === "profile_stalker")
-        return {
-          current: stats.profilesViewed,
-          target: 10,
-          percentage: (stats.profilesViewed / 10) * 100,
-        };
-      if (achievementId === "build_explorer")
-        return {
-          current: stats.buildsViewed,
-          target: 50,
-          percentage: (stats.buildsViewed / 50) * 100,
-        };
-
-      return { current: 0, target: 1, percentage: 0 };
+      const current = def.getCurrent(stats);
+      const percentage = Math.min((current / def.target) * 100, 100);
+      return { current, target: def.target, percentage };
     },
     [stats]
   );

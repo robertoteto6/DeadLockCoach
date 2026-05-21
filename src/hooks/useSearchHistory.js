@@ -1,34 +1,14 @@
 import { useState, useEffect, useCallback } from 'react';
+import { readStorageJSON, writeStorageJSON } from '../utils/shared';
 
 const SEARCH_HISTORY_KEY = 'deadlock_search_history';
 const MAX_HISTORY = 10;
 
-const readStorage = (key, fallback) => {
-  if (typeof window === 'undefined') return fallback;
-
-  try {
-    const saved = window.localStorage.getItem(key);
-    return saved ? JSON.parse(saved) : fallback;
-  } catch {
-    return fallback;
-  }
-};
-
-const writeStorage = (key, value) => {
-  if (typeof window === 'undefined') return;
-
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore storage failures so the app keeps working.
-  }
-};
-
 export function useSearchHistory() {
-  const [history, setHistory] = useState(() => readStorage(SEARCH_HISTORY_KEY, []));
+  const [history, setHistory] = useState(() => readStorageJSON(SEARCH_HISTORY_KEY, []));
 
   useEffect(() => {
-    writeStorage(SEARCH_HISTORY_KEY, history);
+    writeStorageJSON(SEARCH_HISTORY_KEY, history);
   }, [history]);
 
   const addToHistory = useCallback((query, result) => {

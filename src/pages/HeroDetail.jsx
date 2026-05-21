@@ -31,6 +31,7 @@ import {
 import StatBar, { WinRateIndicator } from "../components/common/StatBar";
 import { PageLoader, LoadingSpinner } from "../components/common/LoadingSkeleton";
 import Breadcrumb from "../components/common/Breadcrumb";
+import { formatPercent, formatCompactNumber, getMatchCount } from "../utils/shared";
 import "./HeroDetail.css";
 
 const ROLE_LABELS = {
@@ -47,18 +48,6 @@ const ELO_LABELS = {
   medium: "Elo medio",
   low: "Elo bajo",
 };
-
-function formatPercent(value, digits = 1) {
-  return Number.isFinite(value) ? `${value.toFixed(digits)}%` : "—";
-}
-
-function formatCompactNumber(value) {
-  return Number.isFinite(value) ? Math.round(value).toLocaleString() : "—";
-}
-
-function getMatchCount(record) {
-  return Number(record?.matches ?? record?.matches_played ?? 0);
-}
 
 function getRecordWinRate(record) {
   const wins = Number(record?.wins ?? 0);

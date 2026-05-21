@@ -1,61 +1,6 @@
 import { useEffect, useRef } from "react";
 
 /**
- * Trap focus within a container (for modals, dialogs, etc.)
- * @param {boolean} isActive - Whether focus trap is active
- * @param {React.RefObject} containerRef - Reference to the container element
- */
-export function useFocusTrap(isActive, containerRef) {
-  const previousActiveElement = useRef(null);
-
-  useEffect(() => {
-    if (!isActive || !containerRef.current) return;
-
-    // Store the previously focused element
-    previousActiveElement.current = document.activeElement;
-
-    // Find all focusable elements within the container
-    const focusableElements = containerRef.current.querySelectorAll(
-      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-    );
-    const firstFocusable = focusableElements[0];
-    const lastFocusable = focusableElements[focusableElements.length - 1];
-
-    // Focus the first element
-    if (firstFocusable) {
-      firstFocusable.focus();
-    }
-
-    const handleKeyDown = (e) => {
-      if (e.key !== "Tab") return;
-
-      if (e.shiftKey) {
-        // Shift + Tab
-        if (document.activeElement === firstFocusable) {
-          e.preventDefault();
-          lastFocusable?.focus();
-        }
-      } else {
-        // Tab
-        if (document.activeElement === lastFocusable) {
-          e.preventDefault();
-          firstFocusable?.focus();
-        }
-      }
-    };
-
-    const container = containerRef.current;
-    container.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      container.removeEventListener("keydown", handleKeyDown);
-      // Restore focus to the previously focused element
-      previousActiveElement.current?.focus();
-    };
-  }, [isActive, containerRef]);
-}
-
-/**
  * Manage focus for elements that need to be focused on mount
  * @param {React.RefObject} elementRef - Reference to the element to focus
  * @param {boolean} shouldFocus - Whether to focus the element

@@ -2,8 +2,8 @@ import { predictWinChance } from "../../utils/predictWinChance";
 import { TrendingUpIcon, TrendingDownIcon, MinusIcon, TargetIcon } from "../common/Icon";
 import "./WinPrediction.css";
 
-export default function WinPrediction({ matchData, heroMap, counterStats }) {
-  const prediction = predictWinChance(matchData, heroMap, counterStats);
+export default function WinPrediction({ matchData, heroMap, counterStats, heroStats = null }) {
+  const prediction = predictWinChance(matchData, heroMap, counterStats, heroStats);
 
   const getConfidenceColor = (confidence) => {
     switch (confidence) {

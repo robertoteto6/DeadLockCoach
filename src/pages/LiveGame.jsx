@@ -96,7 +96,7 @@ export default function LiveGame() {
   const [isEditing, setIsEditing] = useState(!steamId);
   const [isResolving, setIsResolving] = useState(false);
   const [overlayMode, setOverlayMode] = useState(false);
-  const { heroMap, items, itemMap, heroesLoading, itemsLoading } = useData();
+  const { heroMap, heroStats, items, itemMap, heroesLoading, itemsLoading } = useData();
 
   // Autocomplete and selection states
   const [suggestedPlayers, setSuggestedPlayers] = useState([]);
@@ -680,6 +680,7 @@ export default function LiveGame() {
                 <WinPrediction
                   matchData={matchData}
                   heroMap={heroMap}
+                  heroStats={heroStats}
                   counterStats={counterStats}
                   playerTeam={matchData.playerTeam}
                 />
@@ -726,7 +727,7 @@ export default function LiveGame() {
                   </h2>
                   <div className="ability-order-card">
                     <div className="ability-sequence">
-                      {bestAbilityOrder.order?.split?.("")?.map((ability, idx) => (
+                      {bestAbilityOrder.order?.map((ability, idx) => (
                         <span key={idx} className="ability-slot">
                           {ability}
                         </span>

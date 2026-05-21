@@ -172,25 +172,33 @@ export function clearExpiredCache() {
   const storage = getStorage();
   if (!storage) return;
 
-  const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index)).filter(
-    (key): key is string => Boolean(key?.startsWith(CACHE_KEY_PREFIX))
-  );
+  const registry = readRegistry();
+  const now = Date.now();
+  let changed = false;
 
-  for (const key of keys) {
+  for (const [key, entry] of Object.entries(registry)) {
     try {
       const cached = storage.getItem(key);
-      if (!cached) continue;
-      const entry = JSON.parse(cached) as CachedPayload<unknown>;
-      const ttlMs = entry.ttlMs ?? API_DEFAULTS.cacheTtlMs;
-      if (Date.now() - entry.timestamp >= ttlMs) {
+      if (!cached) {
+        delete registry[key];
+        changed = true;
+        continue;
+      }
+      const parsed = JSON.parse(cached) as CachedPayload<unknown>;
+      const ttlMs = parsed.ttlMs ?? API_DEFAULTS.cacheTtlMs;
+      if (now - entry.timestamp >= ttlMs || now - parsed.timestamp >= ttlMs) {
         storage.removeItem(key);
-        removeRegistryEntry(key);
+        delete registry[key];
+        changed = true;
       }
     } catch {
       storage.removeItem(key);
-      removeRegistryEntry(key);
+      delete registry[key];
+      changed = true;
     }
   }
+
+  if (changed) writeRegistry(registry);
 }
 
 export function getAllCachedData() {
@@ -213,6 +221,12 @@ export function getAllCachedData() {
   return cachedData;
 }
 
+function patternMatches(text: string, pattern: string): boolean {
+  const escaped = pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const regex = new RegExp(`(?:^|[/._-])${escaped}(?:$|[/._-])`, "i");
+  return regex.test(text);
+}
+
 export function invalidateCache(matchPattern: string) {
   const storage = getStorage();
   if (!storage) return 0;
@@ -221,9 +235,9 @@ export function invalidateCache(matchPattern: string) {
   let count = 0;
 
   for (const [cacheKey, entry] of Object.entries(registry)) {
-    const matchesUrl = entry.url.includes(matchPattern);
-    const matchesEndpoint = entry.endpointKey?.includes(matchPattern);
-    const matchesTag = entry.tags.some((tag) => tag.includes(matchPattern));
+    const matchesUrl = patternMatches(entry.url, matchPattern);
+    const matchesEndpoint = entry.endpointKey ? patternMatches(entry.endpointKey, matchPattern) : false;
+    const matchesTag = entry.tags.some((tag) => patternMatches(tag, matchPattern));
     if (matchesUrl || matchesEndpoint || matchesTag) {
       storage.removeItem(cacheKey);
       delete registry[cacheKey];

@@ -1,34 +1,14 @@
 import { useState, useEffect, useCallback } from 'react';
+import { readStorageJSON, writeStorageJSON } from '../utils/shared';
 
 const RECENT_HEROES_KEY = 'deadlockcoach_recent_heroes';
 const MAX_RECENT = 5;
 
-const readStorage = (key, fallback) => {
-  if (typeof window === 'undefined') return fallback;
-
-  try {
-    const saved = window.localStorage.getItem(key);
-    return saved ? JSON.parse(saved) : fallback;
-  } catch {
-    return fallback;
-  }
-};
-
-const writeStorage = (key, value) => {
-  if (typeof window === 'undefined') return;
-
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore storage failures so the app keeps working.
-  }
-};
-
 export function useRecentHeroes() {
-  const [recentHeroes, setRecentHeroes] = useState(() => readStorage(RECENT_HEROES_KEY, []));
+  const [recentHeroes, setRecentHeroes] = useState(() => readStorageJSON(RECENT_HEROES_KEY, []));
 
   useEffect(() => {
-    writeStorage(RECENT_HEROES_KEY, recentHeroes);
+    writeStorageJSON(RECENT_HEROES_KEY, recentHeroes);
   }, [recentHeroes]);
 
   const addRecentHero = useCallback((hero) => {

@@ -11,25 +11,12 @@ import Breadcrumb from "../components/common/Breadcrumb";
 import { useToast } from "../components/common/Toast";
 import ImageWithFallback from "../components/common/ImageWithFallback";
 import { useAchievements } from "../hooks/useAchievements";
+import { asArray, getMatchCount, clamp } from "../utils/shared";
 import "./CounterPick.css";
 
 const MAX_SELECTED_ENEMIES = 6;
 const MIN_COUNTER_MATCHES = 50;
 const MAX_RECOMMENDATIONS = 12;
-
-function asArray(value) {
-  if (Array.isArray(value)) return value;
-  if (Array.isArray(value?.data)) return value.data;
-  return [];
-}
-
-function clamp(value, min, max) {
-  return Math.min(max, Math.max(min, value));
-}
-
-function getMatchCount(entry) {
-  return Number(entry?.matches ?? entry?.matches_played ?? 0);
-}
 
 function getCounterWinRate(entry) {
   const matches = getMatchCount(entry);

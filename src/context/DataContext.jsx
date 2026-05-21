@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useCallback, useEffect } from "react";
+import { createContext, useContext, useMemo, useCallback, useEffect, useState } from "react";
 import { useApi } from "../hooks/useApi";
 import {
   getHeroes,
@@ -11,6 +11,10 @@ import {
 const DataContext = createContext(null);
 
 export function DataProvider({ children }) {
+  const [isOffline, setIsOffline] = useState(
+    typeof navigator !== "undefined" && !navigator.onLine
+  );
+
   // Prime the API version on mount so cache keys include the patch version
   useEffect(() => {
     void getApiVersion();
@@ -65,9 +69,17 @@ export function DataProvider({ children }) {
 
   // Auto-refetch data when the browser regains connectivity
   useEffect(() => {
-    const handleOnline = () => refreshAll();
+    const handleOnline = () => {
+      setIsOffline(false);
+      refreshAll();
+    };
+    const handleOffline = () => setIsOffline(true);
     window.addEventListener('online', handleOnline);
-    return () => window.removeEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
   }, [refreshAll]);
 
   const value = useMemo(
@@ -89,6 +101,7 @@ export function DataProvider({ children }) {
       refreshAll,
       isReady: !!(heroes && items && heroStats),
       isLoading: heroesLoading || itemsLoading || statsLoading,
+      isOffline,
     }),
     [
       heroes,
@@ -106,6 +119,7 @@ export function DataProvider({ children }) {
       refetchItems,
       refetchStats,
       refreshAll,
+      isOffline,
     ]
   );
 

@@ -141,6 +141,8 @@ export function useApi(fetchFn, deps = [], optionsOrLoadingContext = "Cargando d
   });
 
   const abortRef = useRef(null);
+  const [depsVersion, setDepsVersion] = useState(0);
+  const prevDepsForEqRef = useRef(deps);
 
   const runFetch = useCallback(() => {
     if (abortRef.current) {
@@ -173,6 +175,13 @@ export function useApi(fetchFn, deps = [], optionsOrLoadingContext = "Cargando d
   }, [runFetch]);
 
   useEffect(() => {
+    if (!areDepsEqual(prevDepsForEqRef.current, deps)) {
+      prevDepsForEqRef.current = deps;
+      setDepsVersion((v) => v + 1);
+    }
+  });
+
+  useEffect(() => {
     if (!enabled) {
       setLoading(false);
       return;
@@ -186,7 +195,7 @@ export function useApi(fetchFn, deps = [], optionsOrLoadingContext = "Cargando d
         abortRef.current.abort();
       }
     };
-  }, [...deps, enabled, runFetch]);
+  }, [enabled, runFetch, depsVersion]);
 
   return { data, loading, error, refetch, retryCount, loadingStage, loadingProgress };
 }

@@ -277,8 +277,12 @@ export function analyzeBestAbilityOrder(abilityData) {
 
   if (!best) return null;
 
+  const order = Array.isArray(best.abilities)
+    ? best.abilities
+    : String(best.abilities ?? "").split("");
+
   return {
-    order: best.abilities,
+    order,
     winRate: ((best.wins / best.matches) * 100).toFixed(1),
     matches: best.matches,
   };
