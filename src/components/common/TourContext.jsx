@@ -25,6 +25,7 @@ export function TourProvider({ children }) {
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useTourContext() {
   const context = useContext(TourContext);
   if (!context) {

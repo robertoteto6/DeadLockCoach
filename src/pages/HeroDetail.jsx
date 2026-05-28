@@ -1,4 +1,5 @@
-import { useState, useMemo, useEffect, useCallback, useRef } from "react";
+/* eslint-disable react-hooks/set-state-in-effect */
+import { useState, useMemo, useEffect, useCallback } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useApi, useLazyApi } from "../hooks/useApi";
 import { useData } from "../context/DataContext";
@@ -174,10 +175,6 @@ export default function HeroDetail() {
   // Skill Tier Elo Filter States
   const [eloFilter, setEloFilter] = useState(searchParams.get("elo") || "all");
   const urlTab = searchParams.get("tab") || "overview";
-  const activeTabRef = useRef(urlTab);
-  if (activeTabRef.current !== urlTab) {
-    activeTabRef.current = urlTab;
-  }
   const activeTab = urlTab;
 
   const eloParams = useMemo(() => {

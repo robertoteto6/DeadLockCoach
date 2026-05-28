@@ -289,6 +289,44 @@ export function analyzeBestAbilityOrder(abilityData) {
 }
 
 // ── Lane Matchup Coach ──
+function sanitizeHeroName(name) {
+  if (!name) return "";
+  const clean = name.trim().replace(/\s+/g, " ");
+  const lower = clean.toLowerCase();
+  
+  const mapping = {
+    "abrams": "Abrams",
+    "bebop": "Bebop",
+    "dynamo": "Dynamo",
+    "grey talon": "Grey Talon",
+    "grey_talon": "Grey Talon",
+    "haze": "Haze",
+    "infernus": "Infernus",
+    "ivy": "Ivy",
+    "kelvin": "Kelvin",
+    "lady geist": "Lady Geist",
+    "lady_geist": "Lady Geist",
+    "lash": "Lash",
+    "mcginnis": "McGinnis",
+    "mirage": "Mirage",
+    "mo & krill": "Mo & Krill",
+    "mo and krill": "Mo & Krill",
+    "mo_and_krill": "Mo & Krill",
+    "paradox": "Paradox",
+    "pocket": "Pocket",
+    "seven": "Seven",
+    "shiv": "Shiv",
+    "vindicta": "Vindicta",
+    "viscous": "Viscous",
+    "warden": "Warden",
+    "wraith": "Wraith",
+    "yamato": "Yamato",
+    "vyper": "Vyper"
+  };
+  
+  return mapping[lower] || clean;
+}
+
 const SPECIFIC_MATCHUPS = {
   "Abrams_Haze": "Abrams tiene excelente regeneración y aguante. Fuerza intercambios cortos cuerpo a cuerpo y usa el Parry (defensa) si intenta golpearte físicamente. Ten cuidado con su Daga Dormilona.",
   "Haze_Abrams": "Como Haze, mantén la distancia. Usa tu movilidad para hostigarlo desde lejos. Guarda tu Daga Dormilona para cuando Abrams intente iniciar con su carga pesada.",
@@ -303,13 +341,35 @@ const SPECIFIC_MATCHUPS = {
   "Mo & Krill_Haze": "Tienes mucho más aguante que Haze. Cómprale Healbane para cuando intente curarse y aprovecha tu excavación para esquivar su daga e iniciar con ventaja.",
   "Paradox_Seven": "Usa tu intercambio temporal para sacar a Seven de posiciones cómodas. Si Seven lanza su Ultimate, puedes intercambiarlo para meterlo detrás de una pared y anular su efecto.",
   "Dynamo_Wraith": "Dynamo es excelente aportando utilidad. No intentes ganarle en daño directo a Wraith; concéntrate en limpiar la línea con tu singularidad y curarte ante su pokeo.",
+  
+  // Nuevos meta matchups
+  "Lady Geist_Infernus": "Lady Geist puede drenar la vida de Infernus y castigar su agresión. Conserva tu Intercambio de Vida (Ultimate) para cuando Infernus te intente burstear con su Conflagración. Compra Healbane para mitigar cualquier robo de vida.",
+  "Infernus_Lady Geist": "Infernus causa daño constante por fuego. Mantén la distancia y desgasta a Lady Geist. Cuidado con su Ultimate de intercambio de vida: si está baja de salud, no te acerques demasiado y remátala desde lejos.",
+  "Kelvin_Warden": "Ralentiza a Warden con tu rayo de hielo para evitar que cargue su habilidad de prisión. Si Warden activa su Ultimate de curación y daño en área, usa tu Domo Glacial para aislarte a ti o a tus aliados y denegar su curación.",
+  "Warden_Kelvin": "El domo de Kelvin bloquea tus disparos. Si Kelvin se encierra en su domo, mantente fuera y prepárate para lanzar tu frasco de prisión en cuanto salga, o usa tu Ultimate para ganar escudo y curación.",
+  "Mirage_Haze": "Usa tus escarabajos para desgastar a Haze y reducir su armadura. Si Haze activa su Daga Dormilona o su Danza de Balas, usa tu teletransporte o el tornado para interrumpir su posición y alejarte de su rango de disparo.",
+  "Haze_Mirage": "Mirage tiene excelente pokeo y control. Espera a que use su tornado antes de entrar con tu Ultimate. Compra Silencer para evitar que Mirage use sus habilidades de escape en duelos directos.",
+  "Vyper_Pocket": "Pocket tiene alta movilidad y daño en área con su capa y maletín. Usa tu velocidad y habilidades de Spirit para hostigarlo a rango. No agotes tus dash antes de que Pocket use su teletransporte.",
+  "Pocket_Vyper": "Vyper es muy escurridizo. Intenta acorralarlo usando tu maletín y ralentizándolo. Guarda tu capa para esquivar su principal habilidad de daño explosivo.",
+  "Bebop_Dynamo": "Dynamo puede curarse y teletransportar a sus aliados para esquivar tus ganchos. Intenta enganchar a Dynamo cuando su teletransporte esté en cooldown. Si usa su Singularidad, intenta alejarte con tu gancho a una pared.",
+  "Dynamo_Bebop": "Si Bebop intenta engancharte a ti o a un aliado, usa tu TP de grupo inmediatamente para reposicionarte. Puedes usar tu Singularidad para atrapar a Bebop y evitar que use su gancho u Ultimate devastador.",
+  "Pocket_Abrams": "Abrams es extremadamente duro cuerpo a cuerpo. Usa tu maletín para volverte invulnerable y esquivar su carga sísmica. Mantén la distancia teletransportándote con tu capa y desgástalo con daño constante.",
+  "Abrams_Pocket": "Pocket se teletransporta constantemente y se vuelve invulnerable. No desperdicies tu carga sísmica; espera a que Pocket use su maletín de invulnerabilidad, y embístelo inmediatamente cuando este termine.",
+  "Yamato_Lash": "Lash tiene gran movilidad vertical. Usa tu Espada de Spirit para golpearlo cuando intente descender sobre ti. Si Yamato activa su Transformación de Sombra para volverte inmune al control y curarte.",
+  "Lash_Yamato": "Yamato es muy peligrosa en combate cercano debido a su curación y robo de vida. Intenta hostigarla desde el aire. Si Yamato activa su Ultimate de inmortalidad, retírate temporalmente usando tu movilidad vertical hasta que expire.",
+  "Shiv_Haze": "Shiv tiene gran aguante pasivo gracias a su daño diferido. Aplica presión constante sobre Haze. Usa tu dash para cerrar la distancia rápido cuando Haze intente huir en sigilo, y ejecuta con tu Ultimate cuando esté baja.",
+  "Haze_Shiv": "Shiv mitiga el daño instantáneo convirtiéndolo en diferido, lo que reduce el impacto de tu burst inicial. Evita duelos largos cara a cara. Compra Healbane para reducir su curación y desgástalo poco a poco antes de ir por el kill.",
+  "Seven_Warden": "Warden intentará atrapar contra su prisión. Usa tu rayo o la nube eléctrica para mantenerlo alejado. Si te atrapa y activa su curación, puedes activar tu Ultimate si tienes buena altura para fulminarlo desde arriba.",
+  "Warden_Seven": "Cuando Seven active su Ultimate flotante, no te quedes en su línea de visión directa. Cúbrete detrás de una estructura sólida y usa tu frasco de prisión para castigarlo en cuanto intente descender.",
+  "McGinnis_Ivy": "Tus torretas limitan el movimiento terrestre de Ivy. Si Ivy intenta volar y soltar bombas sobre ti, colócate debajo de tu muro de piedra para bloquear su línea de visión y dispararles con tus torretas aéreas.",
+  "Ivy_McGinnis": "Las torretas de McGinnis pueden desgastarte rápido. Usa tu forma de piedra (Gárgola) para caer sobre sus torretas y destruirlas en área, o vuela por encima de su muro para flanquearla directamente.",
 };
 
 export function getLaneMatchupTips(myHero, enemyHero) {
   if (!myHero || !enemyHero) return "Concéntrate en asegurar las almas de los troopers y denegar los orbes del oponente. El early game se gana con farm.";
 
-  const myName = myHero.trim();
-  const enemyName = enemyHero.trim();
+  const myName = sanitizeHeroName(myHero);
+  const enemyName = sanitizeHeroName(enemyHero);
 
   // Try to find specific matchup tip
   const key = `${myName}_${enemyName}`;

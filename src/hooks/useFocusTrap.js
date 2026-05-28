@@ -1,15 +1,22 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useCallback } from 'react';
+
+function getFocusableElements(container) {
+  return container.querySelectorAll(
+    'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+  );
+}
 
 export default function useFocusTrap(isActive = true) {
   const containerRef = useRef(null);
+  const previousFocusRef = useRef(null);
 
-  useEffect(() => {
-    if (!isActive || !containerRef.current) return;
-
+  const trapFocus = useCallback(() => {
     const container = containerRef.current;
-    const focusableElements = container.querySelectorAll(
-      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-    );
+    if (!container) return;
+
+    const focusableElements = getFocusableElements(container);
+    if (focusableElements.length === 0) return;
+
     const firstElement = focusableElements[0];
     const lastElement = focusableElements[focusableElements.length - 1];
 
@@ -30,15 +37,20 @@ export default function useFocusTrap(isActive = true) {
     };
 
     container.addEventListener('keydown', handleTab);
-
-    if (firstElement) {
-      firstElement.focus();
-    }
+    previousFocusRef.current = document.activeElement;
+    firstElement.focus();
 
     return () => {
       container.removeEventListener('keydown', handleTab);
+      previousFocusRef.current?.focus();
     };
-  }, [isActive]);
+  }, []);
+
+  useEffect(() => {
+    if (!isActive) return;
+    const cleanup = trapFocus();
+    return () => cleanup?.();
+  }, [isActive, trapFocus]);
 
   return containerRef;
 }

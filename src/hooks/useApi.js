@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect */
 import { useState, useEffect, useCallback, useRef } from "react";
 import { ApiError } from "../api/ApiError";
 
@@ -38,13 +39,12 @@ function executeFetch({
   setLoadingProgress,
   setData,
 }) {
-  let loadingTimer;
-  let progressTimer;
+  const timers = { loading: null, progress: null };
   const mountedRef = { current: true };
 
   const clearTimers = () => {
-    clearTimeout(loadingTimer);
-    clearTimeout(progressTimer);
+    if (timers.loading !== null) { clearTimeout(timers.loading); timers.loading = null; }
+    if (timers.progress !== null) { clearTimeout(timers.progress); timers.progress = null; }
   };
 
   const cleanup = () => {
@@ -57,7 +57,7 @@ function executeFetch({
 
   const promise = (async () => {
     try {
-      loadingTimer = setTimeout(() => {
+      timers.loading = setTimeout(() => {
         if (!isStale() && mountedRef.current) {
           setLoading(true);
           setLoadingProgress(30);
@@ -72,9 +72,8 @@ function executeFetch({
 
       const normalized = normalizeApiData(result);
       if (mountedRef.current) setData(normalized);
-      if (mountedRef.current) setLoading(false);
-      if (mountedRef.current) setLoadingProgress(100);
-      progressTimer = setTimeout(() => {
+      if (mountedRef.current) { setLoading(false); setLoadingProgress(100); }
+      timers.progress = setTimeout(() => {
         if (mountedRef.current) setLoadingProgress(0);
       }, 500);
     } catch (err) {
@@ -142,18 +141,20 @@ export function useApi(fetchFn, deps = [], optionsOrLoadingContext = "Cargando d
 
   const abortRef = useRef(null);
   const [depsVersion, setDepsVersion] = useState(0);
-  const prevDepsForEqRef = useRef(deps);
+  const [prevDeps, setPrevDeps] = useState(deps);
 
-  const depsChanged = !areDepsEqual(prevDepsForEqRef.current, deps);
-  if (depsChanged) {
-    prevDepsForEqRef.current = deps;
+  if (!areDepsEqual(prevDeps, deps)) {
+    setPrevDeps(deps);
+    setDepsVersion((v) => v + 1);
   }
 
-  useEffect(() => {
-    if (depsChanged) {
-      setDepsVersion((v) => v + 1);
+  const [prevEnabled, setPrevEnabled] = useState(enabled);
+  if (enabled !== prevEnabled) {
+    setPrevEnabled(enabled);
+    if (!enabled) {
+      setLoading(false);
     }
-  }, [depsChanged]);
+  }
 
   const runFetch = useCallback(() => {
     if (abortRef.current) {
@@ -187,7 +188,6 @@ export function useApi(fetchFn, deps = [], optionsOrLoadingContext = "Cargando d
 
   useEffect(() => {
     if (!enabled) {
-      setLoading(false);
       return;
     }
 
@@ -199,7 +199,7 @@ export function useApi(fetchFn, deps = [], optionsOrLoadingContext = "Cargando d
         abortRef.current.abort();
       }
     };
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+
   }, [enabled, runFetch, depsVersion]);
 
   return { data, loading, error, refetch, retryCount, loadingStage, loadingProgress };

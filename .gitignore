@@ -33,7 +33,7 @@ desktop.ini
 *.rej
 
 # Build directories
-dist-electron
+dist-electron/
 build/*
 !build/icon.ico
 !build/icon.png
@@ -62,3 +62,7 @@ lint-report*.json
 
 # Local agent/tooling state
 .commandcode/
+.playwright-mcp/
+
+# Generated Husky internals. Keep real hooks under .husky/ versionable.
+.husky/_/

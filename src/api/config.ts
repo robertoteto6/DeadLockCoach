@@ -1,11 +1,11 @@
 export const DEFAULT_API_BASE = "https://api.deadlock-api.com";
 export const DEFAULT_ASSETS_BASE = "https://assets.deadlock-api.com";
 
-function trimTrailingSlash(value: string) {
+export function trimTrailingSlash(value: string): string {
   return value.replace(/\/+$/, "");
 }
 
-function readEnv(name: "VITE_API_BASE_URL" | "VITE_ASSETS_BASE_URL", fallback: string) {
+export function readEnv(name: "VITE_API_BASE_URL" | "VITE_ASSETS_BASE_URL", fallback: string): string {
   const value = import.meta.env?.[name];
   return trimTrailingSlash(typeof value === "string" && value.trim() ? value.trim() : fallback);
 }

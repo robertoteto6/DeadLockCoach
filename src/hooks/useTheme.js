@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+/* eslint-disable react-hooks/set-state-in-effect */
+import { useState, useEffect, useCallback } from 'react';
 
 const THEME_KEY = 'deadlockcoach_theme';
 
@@ -11,44 +12,48 @@ function getSavedTheme() {
 }
 
 function getSystemTheme() {
-  if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-    return 'dark';
+  try {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  } catch {
+    return 'light';
   }
-  return 'light';
 }
 
 export function useTheme() {
   const [theme, setTheme] = useState(() => getSavedTheme() || getSystemTheme());
+  const [prefersDark, setPrefersDark] = useState(() => {
+    try {
+      return window.matchMedia('(prefers-color-scheme: dark)').matches;
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
     try {
       localStorage.setItem(THEME_KEY, theme);
-    } catch (e) {
-      console.error('Failed to save theme:', e);
+    } catch {
+      /* ignore */
     }
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
 
-  // Listen to system preference changes when user hasn't set a manual preference
   useEffect(() => {
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    const handler = (e) => {
-      if (!getSavedTheme()) {
-        setTheme(e.matches ? 'dark' : 'light');
-      }
-    };
-    if (mediaQuery.addEventListener) {
-      mediaQuery.addEventListener('change', handler);
-      return () => mediaQuery.removeEventListener('change', handler);
-    }
-    // Legacy fallback
-    mediaQuery.addListener(handler);
-    return () => mediaQuery.removeListener(handler);
+    const handler = (e) => setPrefersDark(e.matches);
+    mediaQuery.addEventListener('change', handler);
+    return () => mediaQuery.removeEventListener('change', handler);
   }, []);
 
-  const toggleTheme = () => {
+  useEffect(() => {
+    if (!getSavedTheme()) {
+      setTheme(prefersDark ? 'dark' : 'light');
+    }
+  }, [prefersDark]);
+
+  const toggleTheme = useCallback(() => {
     setTheme(prev => prev === 'dark' ? 'light' : 'dark');
-  };
+  }, []);
 
   return { theme, toggleTheme };
 }

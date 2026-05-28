@@ -1,7 +1,8 @@
+/* eslint-disable react-hooks/set-state-in-effect */
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { getHeroCounterStats, getAbilityOrderStats, getItemStats, getPlayerMatchHistory, getMatchMetadata, searchSteamPlayer } from '../api/deadlockApi';
 import { useAudioAlerts } from '../utils/audioAlerts';
-import { readStorage, writeStorage } from '../utils/shared';
+import { readStorage, readStorageJSON, writeStorage, writeStorageJSON } from '../utils/shared';
 
 const POLLING_INTERVAL_FAST = 5000;
 const POLLING_INTERVAL_SLOW = 15000;
@@ -201,7 +202,7 @@ export function useLiveGame() {
           });
 
           try {
-            const history = JSON.parse(readStorage(LAST_MATCH_KEY, '[]'));
+            const history = readStorageJSON(LAST_MATCH_KEY, []);
             history.unshift({
               matchId: currentMatch.matchId,
               startTime: currentMatch.startTime,
@@ -209,7 +210,7 @@ export function useLiveGame() {
               heroId: currentMatch.playerHeroId,
               timestamp: Date.now(),
             });
-            writeStorage(LAST_MATCH_KEY, JSON.stringify(history.slice(0, 10)));
+            writeStorageJSON(LAST_MATCH_KEY, history.slice(0, 10));
           } catch {
             // Ignore history persistence issues.
           }
@@ -304,7 +305,7 @@ export function useLiveGame() {
         setMatchData(null);
         clearMatchAnalytics();
       }
-      
+
       setLastUpdated(new Date());
     } catch (err) {
       if (isAbortError(err)) return;
@@ -343,7 +344,7 @@ export function useLiveGame() {
     clearMatchAnalytics();
     setLastUpdated(null);
     if (gameEndTimeoutRef.current) clearTimeout(gameEndTimeoutRef.current);
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+
   }, [resolvedSteamId, checkActiveMatch, clearMatchAnalytics]);
 
   // Manual refresh
@@ -410,13 +411,8 @@ export function useLiveGame() {
     };
   }, []);
 
-  // Get recent match history
   const getRecentMatches = useCallback(() => {
-    try {
-      return JSON.parse(readStorage(LAST_MATCH_KEY, '[]'));
-    } catch {
-      return [];
-    }
+    return readStorageJSON(LAST_MATCH_KEY, []);
   }, []);
 
   return {

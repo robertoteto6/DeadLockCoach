@@ -197,8 +197,9 @@ function calculateCounterFactor(amberTeam, sapphireTeam, heroMap, counterStats) 
         );
 
         if (counterEntry) {
-          const winRate = counterEntry.matches > 0 ? (counterEntry.wins / counterEntry.matches) * 100 : 50;
-          // If winRate > 50, it's favorable for hero_id
+          const rawWinRate = counterEntry.matches > 0 ? (counterEntry.wins / counterEntry.matches) * 100 : 50;
+          const winRate = counterEntry.hero_id === playerHeroId ? rawWinRate : 100 - rawWinRate;
+          // If winRate > 50, it's favorable for playerHeroId
           const advantage = winRate - 50;
           totalAdvantage += advantage;
           matchups++;

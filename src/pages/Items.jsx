@@ -38,26 +38,55 @@ export default function Items() {
   const { favorites, toggleItem, isItemFavorite } = useFavorites();
   const { addRecentItem } = useRecentItems();
 
-  // Read initial state from URL
-  const [search, setSearch] = useState(searchParams.get("search") || "");
+  // Read initial state from URL or localStorage
+  const getInitialValue = (paramKey, filterKey, defaultValue, isBoolean = false) => {
+    const urlVal = searchParams.get(paramKey);
+    if (urlVal !== null) {
+      if (isBoolean) return urlVal === "true";
+      return urlVal;
+    }
+    const hasUrlParams = searchParams.toString().length > 0;
+    if (!hasUrlParams) {
+      try {
+        const savedFilters = localStorage.getItem("itemsFilters");
+        if (savedFilters) {
+          const filters = JSON.parse(savedFilters);
+          if (filters[filterKey] !== undefined) return filters[filterKey];
+        }
+      } catch {
+        // ignore
+      }
+    }
+    return defaultValue;
+  };
+
+  const [search, setSearch] = useState(() => getInitialValue("search", "search", ""));
   const debouncedSearch = useDebounce(search, 300);
-  const [categoryFilter, setCategoryFilter] = useState(searchParams.get("category") || "all");
-  const [sortBy, setSortBy] = useState(searchParams.get("sort") || "winrate");
-  const [viewMode, setViewMode] = useState(searchParams.get("view") || "table");
+  const [categoryFilter, setCategoryFilter] = useState(() => getInitialValue("category", "categoryFilter", "all"));
+  const [sortBy, setSortBy] = useState(() => getInitialValue("sort", "sortBy", "winrate"));
+  const [viewMode, setViewMode] = useState(() => getInitialValue("view", "viewMode", "table"));
   const [page, setPage] = useState(parseInt(searchParams.get("page") || "1", 10));
-  const [favFilter, setFavFilter] = useState(searchParams.get("favorites") === "true");
+  const [favFilter, setFavFilter] = useState(() => getInitialValue("favorites", "favFilter", false, true));
   const [advancedSearchOpen, setAdvancedSearchOpen] = useState(false);
-  const [minWinRate, setMinWinRate] = useState(searchParams.get("minWinRate") || "");
-  const [maxWinRate, setMaxWinRate] = useState(searchParams.get("maxWinRate") || "");
-  const [minCost, setMinCost] = useState(searchParams.get("minCost") || "");
-  const [maxCost, setMaxCost] = useState(searchParams.get("maxCost") || "");
-  const [minMatches, setMinMatches] = useState(searchParams.get("minMatches") || "");
+  const [minWinRate, setMinWinRate] = useState(() => getInitialValue("minWinRate", "minWinRate", ""));
+  const [maxWinRate, setMaxWinRate] = useState(() => getInitialValue("maxWinRate", "maxWinRate", ""));
+  const [minCost, setMinCost] = useState(() => getInitialValue("minCost", "minCost", ""));
+  const [maxCost, setMaxCost] = useState(() => getInitialValue("maxCost", "maxCost", ""));
+  const [minMatches, setMinMatches] = useState(() => getInitialValue("minMatches", "minMatches", ""));
   const [filterPresets, setFilterPresets] = useState(() => {
     try { return JSON.parse(localStorage.getItem("itemFilterPresets") || "[]"); }
     catch { return []; }
   });
   const [selectedPreset, setSelectedPreset] = useState(null);
   const PAGE_SIZE = viewMode === "grid" ? 24 : 50;
+
+  const currentFiltersKey = `${debouncedSearch}_${categoryFilter}_${sortBy}_${favFilter}_${minWinRate}_${maxWinRate}_${minCost}_${maxCost}_${minMatches}`;
+  const [prevFiltersKey, setPrevFiltersKey] = useState(currentFiltersKey);
+
+  if (currentFiltersKey !== prevFiltersKey) {
+    setPrevFiltersKey(currentFiltersKey);
+    setPage(1);
+  }
 
   const loading = itemsLoading || statsLoading;
   const error = itemsError || statsError;
@@ -164,53 +193,7 @@ export default function Items() {
   const totalPages = Math.ceil(itemList.length / PAGE_SIZE);
   const paginatedItems = itemList.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  // Load persisted filters on mount if no URL params
-  useEffect(() => {
-    const hasUrlParams = searchParams.toString().length > 0;
-    if (hasUrlParams) return;
-    try {
-      const savedFilters = localStorage.getItem("itemsFilters");
-      if (savedFilters) {
-        const filters = JSON.parse(savedFilters);
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setSearch(filters.search || "");
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setCategoryFilter(filters.categoryFilter || "all");
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setSortBy(filters.sortBy || "winrate");
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setViewMode(filters.viewMode || "table");
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setFavFilter(filters.favFilter || false);
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setMinWinRate(filters.minWinRate || "");
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setMaxWinRate(filters.maxWinRate || "");
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setMinCost(filters.minCost || "");
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setMaxCost(filters.maxCost || "");
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setMinMatches(filters.minMatches || "");
-      }
-    } catch { /* ignore */ }
-  }, []);
-
-  // Reset page when filters change
-  useEffect(() => {
-    setPage(1);
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-  }, [
-    debouncedSearch,
-    categoryFilter,
-    sortBy,
-    favFilter,
-    minWinRate,
-    maxWinRate,
-    minCost,
-    maxCost,
-    minMatches,
-  ]);
+  // Reset page when filters change (handled directly in render above)
 
   // Update URL when filters change
   useEffect(() => {

@@ -102,4 +102,36 @@ describe('predictWinChance', () => {
     expect(result.winChance).toBeDefined();
     expect(result.confidence).toBe('low');
   });
+
+  it('should compute counter factor correctly when counterStats entry is in reversed direction (enemy vs player)', () => {
+    const testHeroMap = {
+      1: { id: 1, name: 'Haze', win_rate: 50, role: 'damage' },
+      2: { id: 2, name: 'Abrams', win_rate: 50, role: 'tank' },
+    };
+
+    const matchData = {
+      playerTeam: 'amber',
+      players: [
+        { hero_id: 1, team: 'amber' }, // Haze
+        { hero_id: 2, team: 'sapphire' }, // Abrams
+      ],
+    };
+
+    // Case A: Direct direction (Haze vs Abrams, Haze has 40% win rate = disadvantaged)
+    const counterStatsDirect = [
+      { hero_id: 1, enemy_hero_id: 2, wins: 40, matches: 100 },
+    ];
+    const resultDirect = predictWinChance(matchData, testHeroMap, counterStatsDirect);
+
+    // Case B: Reversed direction (Abrams vs Haze, Abrams has 60% win rate = Haze has 40% win rate)
+    const counterStatsReversed = [
+      { hero_id: 2, enemy_hero_id: 1, wins: 60, matches: 100 },
+    ];
+    const resultReversed = predictWinChance(matchData, testHeroMap, counterStatsReversed);
+
+    // Both should yield the exact same disadvantaged win rate (winChance < 50)
+    expect(resultDirect.details.counterFactor).toBeLessThan(50);
+    expect(resultReversed.details.counterFactor).toBeLessThan(50);
+    expect(resultDirect.details.counterFactor).toBe(resultReversed.details.counterFactor);
+  });
 });

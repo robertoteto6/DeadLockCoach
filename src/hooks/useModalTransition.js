@@ -1,31 +1,39 @@
 import { useState, useEffect, useRef } from 'react';
 
 export default function useModalTransition(isOpen, duration = 200) {
-  const [visible, setVisible] = useState(false);
-  const [animating, setAnimating] = useState(false);
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+  const [visible, setVisible] = useState(isOpen);
+  const [animating, setAnimating] = useState(isOpen);
   const timeoutRef = useRef(null);
+  const rafRef = useRef(null);
+
+  if (isOpen !== prevIsOpen) {
+    setPrevIsOpen(isOpen);
+    if (isOpen) {
+      setVisible(true);
+    } else {
+      setAnimating(false);
+    }
+  }
 
   useEffect(() => {
     if (isOpen) {
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
-      setVisible(true);
-      const frameId1 = requestAnimationFrame(() => {
-        const frameId2 = requestAnimationFrame(() => {
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = requestAnimationFrame(() => {
           setAnimating(true);
         });
-        return () => cancelAnimationFrame(frameId2);
       });
-      return () => cancelAnimationFrame(frameId1);
     } else if (visible) {
-      setAnimating(false);
       timeoutRef.current = setTimeout(() => {
         setVisible(false);
       }, duration);
     }
+
     return () => {
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-    // eslint-disable-next-line react-hooks/set-state-in-effect
   }, [isOpen, duration, visible]);
 
   return { visible, animating };

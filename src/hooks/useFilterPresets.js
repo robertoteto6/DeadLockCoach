@@ -1,71 +1,64 @@
 import { useState, useCallback } from "react";
+import { readStorageJSON, writeStorageJSON } from "../utils/shared";
 import { useAchievements } from "./useAchievements";
 
 const STORAGE_KEY = "deadlockcoach_filter_presets";
 const TAGS_STORAGE_KEY = "deadlockcoach_custom_tags";
 
-function readJsonStorage(key, fallback) {
-  try {
-    const saved = localStorage.getItem(key);
-    return saved ? JSON.parse(saved) : fallback;
-  } catch (e) {
-    console.error(`Failed to load ${key}:`, e);
-    return fallback;
-  }
-}
-
 /**
  * Hook for managing filter presets
  */
 export function useFilterPresets() {
-  const [presets, setPresets] = useState(() => readJsonStorage(STORAGE_KEY, []));
-
-  const savePresets = useCallback((newPresets) => {
-    setPresets(newPresets);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(newPresets));
-    } catch (e) {
-      console.error('Failed to save filter presets:', e);
-    }
-  }, []);
+  const [presets, setPresets] = useState(() => readStorageJSON(STORAGE_KEY, []));
 
   const addPreset = useCallback(
     (name, filters) => {
-      const newPreset = {
-        id: Date.now().toString(),
-        name,
-        filters,
-        createdAt: new Date().toISOString(),
-      };
-      savePresets([...presets, newPreset]);
+      setPresets((prev) => {
+        const next = [
+          ...prev,
+          {
+            id: Date.now().toString(),
+            name,
+            filters,
+            createdAt: new Date().toISOString(),
+          },
+        ];
+        writeStorageJSON(STORAGE_KEY, next);
+        return next;
+      });
     },
-    [presets, savePresets]
+    []
   );
 
   const removePreset = useCallback(
     (id) => {
-      savePresets(presets.filter((p) => p.id !== id));
+      setPresets((prev) => {
+        const next = prev.filter((p) => p.id !== id);
+        writeStorageJSON(STORAGE_KEY, next);
+        return next;
+      });
     },
-    [presets, savePresets]
+    []
   );
 
   const applyPreset = useCallback(
     (id) => {
-      const preset = presets.find((p) => p.id === id);
-      return preset?.filters || null;
+      return presets.find((p) => p.id === id)?.filters || null;
     },
     [presets]
   );
 
   const updatePreset = useCallback(
     (id, name, filters) => {
-      savePresets(
-        presets.map((p) =>
+      setPresets((prev) => {
+        const next = prev.map((p) =>
           p.id === id ? { ...p, name, filters, updatedAt: new Date().toISOString() } : p
-        )
-      );
+        );
+        writeStorageJSON(STORAGE_KEY, next);
+        return next;
+      });
     },
-    [presets, savePresets]
+    []
   );
 
   return {
@@ -81,67 +74,53 @@ export function useFilterPresets() {
  * Hook for managing custom tags on heroes/items
  */
 export function useCustomTags() {
-  const [tags, setTags] = useState(() => readJsonStorage(TAGS_STORAGE_KEY, {}));
+  const [tags, setTags] = useState(() => readStorageJSON(TAGS_STORAGE_KEY, {}));
   const { trackTagCreation } = useAchievements();
 
-  const saveTags = useCallback((newTags) => {
-    setTags(newTags);
-    try {
-      localStorage.setItem(TAGS_STORAGE_KEY, JSON.stringify(newTags));
-    } catch (e) {
-      console.error('Failed to save custom tags:', e);
-    }
+  const updateTags = useCallback((updater) => {
+    setTags((prev) => {
+      const next = typeof updater === "function" ? updater(prev) : updater;
+      writeStorageJSON(TAGS_STORAGE_KEY, next);
+      return next;
+    });
   }, []);
 
   const addTag = useCallback(
     (itemId, tag) => {
-      const itemTags = tags[itemId] || [];
-      if (!itemTags.includes(tag)) {
-        saveTags({
-          ...tags,
-          [itemId]: [...itemTags, tag],
-        });
-        trackTagCreation();
-      }
+      updateTags((prev) => {
+        const itemTags = prev[itemId] || [];
+        if (itemTags.includes(tag)) return prev;
+        return { ...prev, [itemId]: [...itemTags, tag] };
+      });
+      trackTagCreation();
     },
-    [tags, saveTags, trackTagCreation]
+    [updateTags, trackTagCreation]
   );
 
   const removeTag = useCallback(
     (itemId, tag) => {
-      const itemTags = tags[itemId] || [];
-      saveTags({
-        ...tags,
-        [itemId]: itemTags.filter((t) => t !== tag),
+      updateTags((prev) => {
+        const itemTags = prev[itemId] || [];
+        return { ...prev, [itemId]: itemTags.filter((t) => t !== tag) };
       });
     },
-    [tags, saveTags]
+    [updateTags]
   );
 
   const getItemTags = useCallback(
-    (itemId) => {
-      return tags[itemId] || [];
-    },
+    (itemId) => tags[itemId] || [],
     [tags]
   );
 
   const getAllTags = useCallback(() => {
-    const allTags = new Set();
-    Object.values(tags).forEach((itemTags) => {
-      itemTags.forEach((tag) => allTags.add(tag));
-    });
-    return Array.from(allTags);
+    return [...new Set(Object.values(tags).flat())];
   }, [tags]);
 
   const getItemsByTag = useCallback(
     (tag) => {
-      const items = [];
-      Object.entries(tags).forEach(([itemId, itemTags]) => {
-        if (itemTags.includes(tag)) {
-          items.push(itemId);
-        }
-      });
-      return items;
+      return Object.entries(tags)
+        .filter(([, itemTags]) => itemTags.includes(tag))
+        .map(([itemId]) => itemId);
     },
     [tags]
   );

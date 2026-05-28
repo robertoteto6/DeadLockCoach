@@ -1,23 +1,17 @@
-import { useState, useEffect, useMemo } from "react";
+/* eslint-disable react-hooks/set-state-in-effect */
+import { useState, useEffect, useMemo, useCallback } from "react";
+import { asArray } from "../utils/shared";
 
 const LAST_SEEN_PATCH_KEY = "deadlockcoach_last_seen_patch";
 const HERO_WIN_RATES_KEY = "deadlockcoach_hero_win_rates";
 const META_CHANGES_KEY = "deadlockcoach_meta_changes";
 
-function normalizeList(value) {
-  if (Array.isArray(value)) return value;
-  if (value && Array.isArray(value.data)) return value.data;
-  if (value && Array.isArray(value.patches)) return value.patches;
-  if (value && Array.isArray(value.stats)) return value.stats;
-  return [];
-}
-
 export function useMetaNotifications(patches, heroStats) {
   const [hasNewPatch, setHasNewPatch] = useState(false);
   const [metaChanges, setMetaChanges] = useState([]);
 
-  const normalizedPatches = useMemo(() => normalizeList(patches), [patches]);
-  const normalizedHeroStats = useMemo(() => normalizeList(heroStats), [heroStats]);
+  const normalizedPatches = useMemo(() => asArray(patches), [patches]);
+  const normalizedHeroStats = useMemo(() => asArray(heroStats), [heroStats]);
 
   const latestPatch = useMemo(() => {
     if (!normalizedPatches.length) return null;
@@ -78,16 +72,16 @@ export function useMetaNotifications(patches, heroStats) {
     }
   }, [normalizedHeroStats]);
 
-  const dismissPatch = () => {
+  const dismissPatch = useCallback(() => {
     if (latestPatch) {
       localStorage.setItem(LAST_SEEN_PATCH_KEY, latestPatch.title);
       setHasNewPatch(false);
     }
-  };
+  }, [latestPatch]);
 
-  const dismissMetaChanges = () => {
+  const dismissMetaChanges = useCallback(() => {
     setMetaChanges([]);
-  };
+  }, []);
 
   return { hasNewPatch, latestPatch, dismissPatch, metaChanges, dismissMetaChanges };
 }

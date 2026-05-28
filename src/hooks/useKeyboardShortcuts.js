@@ -29,6 +29,21 @@ export default function useKeyboardShortcuts({
   onCycleSort,
   onToggleView,
 }) {
+  const callbacksRef = useRef({
+    onOpenSearch, onCloseSearch, onToggleShortcuts, onEscape, onNavigate,
+    onResultSelect, onNextPage, onPrevPage, onCycleSort, onToggleView,
+  });
+
+  const searchStateRef = useRef({ searchOpen, searchQuery, searchResults, searchHistory, recentHeroes, selectedIndex });
+
+  useEffect(() => {
+    callbacksRef.current = {
+      onOpenSearch, onCloseSearch, onToggleShortcuts, onEscape, onNavigate,
+      onResultSelect, onNextPage, onPrevPage, onCycleSort, onToggleView,
+    };
+    searchStateRef.current = { searchOpen, searchQuery, searchResults, searchHistory, recentHeroes, selectedIndex };
+  });
+
   const gKeyPressedRef = useRef(false);
   const gKeyTimeoutRef = useRef(null);
 
@@ -36,79 +51,82 @@ export default function useKeyboardShortcuts({
     if (!enabled) return;
 
     const handleKeyDown = (e) => {
+      const cb = callbacksRef.current;
+      const st = searchStateRef.current;
       const isTypingTarget = ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName);
 
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        onOpenSearch?.();
+        cb.onOpenSearch?.();
         return;
       }
 
-      if (e.key === '/' && !searchOpen && !isTypingTarget) {
+      if (e.key === '/' && !st.searchOpen && !isTypingTarget) {
         e.preventDefault();
-        onOpenSearch?.();
+        cb.onOpenSearch?.();
         return;
       }
 
       if (e.key === 'Escape') {
-        onEscape?.();
-        onCloseSearch?.();
+        e.preventDefault();
+        cb.onEscape?.();
+        cb.onCloseSearch?.();
         return;
       }
 
       if ((e.ctrlKey || e.metaKey) && e.key === '?') {
         e.preventDefault();
-        onToggleShortcuts?.();
+        cb.onToggleShortcuts?.();
         return;
       }
 
-      if (e.key === '?' && !searchOpen && !isTypingTarget) {
+      if (e.key === '?' && !st.searchOpen && !isTypingTarget) {
         e.preventDefault();
-        onToggleShortcuts?.();
+        cb.onToggleShortcuts?.();
         return;
       }
 
-      if (!searchOpen && !isTypingTarget) {
+      if (!st.searchOpen && !isTypingTarget) {
         if (e.key === 'ArrowLeft') {
           e.preventDefault();
-          onPrevPage?.();
+          cb.onPrevPage?.();
           return;
         }
         if (e.key === 'ArrowRight') {
           e.preventDefault();
-          onNextPage?.();
+          cb.onNextPage?.();
           return;
         }
         if (e.key.toLowerCase() === 's' && !e.ctrlKey && !e.metaKey) {
           e.preventDefault();
-          onCycleSort?.();
+          cb.onCycleSort?.();
           return;
         }
         if (e.key.toLowerCase() === 'v' && !e.ctrlKey && !e.metaKey) {
           e.preventDefault();
-          onToggleView?.();
+          cb.onToggleView?.();
           return;
         }
       }
 
-      if (searchOpen) {
-        const hasQuery = searchQuery.trim().length > 0;
+      if (st.searchOpen) {
+        const hasQuery = st.searchQuery.trim().length > 0;
         const searchList = hasQuery
-          ? searchResults
+          ? st.searchResults
           : [
-              ...searchHistory.map((entry) => ({
+              ...st.searchHistory.map((entry) => ({
                 type: 'history',
                 query: entry.query,
                 result: entry.result || null,
               })),
-              ...recentHeroes.map((hero) => ({ type: 'hero', hero })),
+              ...st.recentHeroes.map((hero) => ({ type: 'hero', hero })),
             ];
         const resultsCount = searchList.length;
 
         if (e.key === 'ArrowDown') {
           e.preventDefault();
           if (resultsCount > 0) {
-            onResultSelect?.((selectedIndex + 1) % resultsCount, searchList[(selectedIndex + 1) % resultsCount]);
+            cb.onResultSelect?.((st.selectedIndex + 1) % resultsCount, searchList[(st.selectedIndex + 1) % resultsCount]);
           }
           return;
         }
@@ -116,16 +134,16 @@ export default function useKeyboardShortcuts({
         if (e.key === 'ArrowUp') {
           e.preventDefault();
           if (resultsCount > 0) {
-            const nextIndex = selectedIndex <= 0 ? resultsCount - 1 : selectedIndex - 1;
-            onResultSelect?.(nextIndex, searchList[nextIndex]);
+            const nextIndex = st.selectedIndex <= 0 ? resultsCount - 1 : st.selectedIndex - 1;
+            cb.onResultSelect?.(nextIndex, searchList[nextIndex]);
           }
           return;
         }
 
-        if (e.key === 'Enter' && selectedIndex >= 0) {
+        if (e.key === 'Enter' && st.selectedIndex >= 0) {
           e.preventDefault();
-          if (searchList[selectedIndex]) {
-            onResultSelect?.(selectedIndex, searchList[selectedIndex]);
+          if (searchList[st.selectedIndex]) {
+            cb.onResultSelect?.(st.selectedIndex, searchList[st.selectedIndex]);
           }
           return;
         }
@@ -144,7 +162,7 @@ export default function useKeyboardShortcuts({
         gKeyPressedRef.current = false;
         const path = NAV_KEYS[e.key.toLowerCase()];
         if (path) {
-          onNavigate?.(path);
+          cb.onNavigate?.(path);
         }
       }
     };
@@ -154,23 +172,5 @@ export default function useKeyboardShortcuts({
       window.removeEventListener('keydown', handleKeyDown);
       if (gKeyTimeoutRef.current) clearTimeout(gKeyTimeoutRef.current);
     };
-  }, [
-    enabled,
-    onOpenSearch,
-    onCloseSearch,
-    onToggleShortcuts,
-    onEscape,
-    onNavigate,
-    searchOpen,
-    searchQuery,
-    searchResults,
-    searchHistory,
-    recentHeroes,
-    selectedIndex,
-    onResultSelect,
-    onNextPage,
-    onPrevPage,
-    onCycleSort,
-    onToggleView,
-  ]);
+  }, [enabled]);
 }

@@ -168,6 +168,12 @@ export function writeCache<T>(
   writeRegistry(registry);
 }
 
+function getPrefixedKeys(storage: Storage): string[] {
+  return Array.from({ length: storage.length }, (_, index) => storage.key(index)).filter(
+    (key): key is string => Boolean(key?.startsWith(CACHE_KEY_PREFIX))
+  );
+}
+
 export function clearExpiredCache() {
   const storage = getStorage();
   if (!storage) return;
@@ -201,17 +207,14 @@ export function clearExpiredCache() {
   if (changed) writeRegistry(registry);
 }
 
-export function getAllCachedData() {
+export function getAllCachedData(): Record<string, unknown> {
   const storage = getStorage();
   if (!storage) return {};
 
   const registry = readRegistry();
   const cachedData: Record<string, unknown> = {};
-  const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index)).filter(
-    (key): key is string => Boolean(key?.startsWith(CACHE_KEY_PREFIX))
-  );
 
-  for (const key of keys) {
+  for (const key of getPrefixedKeys(storage)) {
     const cached = readCache(key, { allowStale: true });
     if (cached) {
       cachedData[registry[key]?.url || key.replace(CACHE_KEY_PREFIX, "")] = cached.data;
@@ -253,11 +256,7 @@ export function clearAllCache() {
   const storage = getStorage();
   if (!storage) return;
 
-  const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index)).filter(
-    (key): key is string => Boolean(key?.startsWith(CACHE_KEY_PREFIX))
-  );
-
-  for (const key of keys) {
+  for (const key of getPrefixedKeys(storage)) {
     storage.removeItem(key);
   }
   storage.removeItem(URL_REGISTRY_KEY);

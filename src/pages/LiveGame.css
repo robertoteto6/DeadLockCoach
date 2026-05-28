@@ -24,6 +24,12 @@
   gap: 12px;
 }
 
+.header-title svg {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+}
+
 .header-title h1 {
   font-size: 1.75rem;
   font-weight: 700;
@@ -45,6 +51,10 @@
 .steam-id-section {
   display: flex;
   align-items: center;
+}
+
+.autocomplete-container {
+  width: 100%;
 }
 
 .steam-id-form {
@@ -461,6 +471,200 @@
 /* Recommendations */
 .items-recommendations {
   display: flex;
+.match-id {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-family: monospace;
+}
+
+.last-updated {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+/* Game Layout */
+.game-layout {
+  display: grid;
+  grid-template-columns: 280px 1fr 320px;
+  gap: 24px;
+}
+
+@media (max-width: 1200px) {
+  .game-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Sections */
+.hero-section,
+.teams-section,
+.recommendations-section {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.hero-section h2,
+.teams-section h2,
+.recommendations-section h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0 0 16px 0;
+  color: var(--text-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* Hero Card */
+.hero-card-large {
+  text-align: center;
+  padding: 16px;
+  background: var(--bg-secondary);
+  border-radius: 12px;
+}
+
+.hero-image-large {
+  width: 100%;
+  max-width: 200px;
+  height: auto;
+  border-radius: 12px;
+  margin-bottom: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.hero-info h3 {
+  margin: 0 0 8px 0;
+  font-size: 1.25rem;
+}
+
+.role-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.role-badge.carries {
+  background: rgba(239, 68, 68, 0.2);
+  color: #ef4444;
+}
+
+.role-badge.tanks {
+  background: rgba(34, 197, 94, 0.2);
+  color: #22c55e;
+}
+
+.role-badge.supports {
+  background: rgba(59, 130, 246, 0.2);
+  color: #3b82f6;
+}
+
+.role-badge.assassins {
+  background: rgba(168, 85, 247, 0.2);
+  color: #a855f7;
+}
+
+/* Teams Grid */
+.teams-grid {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.team-column {
+  padding: 16px;
+  border-radius: 8px;
+  background: var(--bg-secondary);
+}
+
+.team-column.player-team {
+  border: 1px solid var(--accent-green);
+  box-shadow: 0 0 0 1px var(--accent-green);
+}
+
+.team-column.enemy-team {
+  border: 1px solid var(--accent-red);
+}
+
+.team-name {
+  text-align: center;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin: 0 0 12px 0;
+  padding-bottom: 8px;
+  border-bottom: 2px solid;
+}
+
+.team-name.amber {
+  color: #f59e0b;
+  border-color: #f59e0b;
+}
+
+.team-name.sapphire {
+  color: #3b82f6;
+  border-color: #3b82f6;
+}
+
+.vs-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  padding: 8px;
+}
+
+.team-players {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.team-player {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  background: var(--bg-elevated);
+  border-radius: 6px;
+}
+
+.team-player-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.player-hero-name {
+  font-size: 0.85rem;
+  font-weight: 500;
+  flex: 1;
+}
+
+.you-badge {
+  font-size: 0.65rem;
+  padding: 2px 6px;
+  background: var(--accent-green);
+  color: white;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+/* Recommendations */
+.items-recommendations {
+  display: flex;
   flex-direction: column;
   gap: 12px;
   margin-bottom: 20px;
@@ -473,11 +677,15 @@
   padding: 12px;
   background: var(--bg-secondary);
   border-radius: 8px;
-  transition: all 0.2s;
+  border: 1px solid transparent;
+  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.3s ease, background-color 0.3s ease, box-shadow 0.3s ease;
 }
 
-.item-recommendation:hover {
+.item-recommendation:hover:not(.is-purchased) {
   background: var(--bg-hover, rgba(255, 255, 255, 0.05));
+  border-color: rgba(99, 102, 241, 0.3);
+  transform: translateY(-3px) scale(1.015);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
 }
 
 .item-image-wrapper {
@@ -673,24 +881,29 @@
   padding: 10px 12px;
   border-radius: 8px;
   font-size: 0.85rem;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
 .insight-badge.danger {
-  background: rgba(239, 68, 68, 0.1);
-  border: 1px solid rgba(239, 68, 68, 0.3);
-  color: #ef4444;
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #ff6b6b;
+  text-shadow: 0 0 1px rgba(255, 107, 107, 0.3);
 }
 
 .insight-badge.warning {
-  background: rgba(234, 179, 8, 0.1);
-  border: 1px solid rgba(234, 179, 8, 0.3);
-  color: #eab308;
+  background: rgba(234, 179, 8, 0.15);
+  border: 1px solid rgba(234, 179, 8, 0.4);
+  color: #fbc531;
+  text-shadow: 0 0 1px rgba(251, 197, 49, 0.3);
 }
 
 .insight-badge.info {
-  background: rgba(59, 130, 246, 0.1);
-  border: 1px solid rgba(59, 130, 246, 0.3);
-  color: #3b82f6;
+  background: rgba(59, 130, 246, 0.15);
+  border: 1px solid rgba(59, 130, 246, 0.4);
+  color: #00d2d3;
+  text-shadow: 0 0 1px rgba(0, 210, 211, 0.3);
 }
 
 .insight-badge svg {
@@ -740,24 +953,32 @@
 
 .counter-winrate {
   font-family: monospace;
-  font-weight: 600;
-  padding: 2px 6px;
+  font-weight: 700;
+  padding: 3px 8px;
   border-radius: 4px;
+  font-size: 0.85rem;
+  letter-spacing: 0.5px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
 }
 
 .counter-winrate.danger {
-  background: rgba(239, 68, 68, 0.2);
-  color: #ef4444;
+  background: rgba(239, 68, 68, 0.25);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  color: #ff6b6b;
+  text-shadow: 0 0 1px rgba(255, 107, 107, 0.4);
 }
 
 .counter-winrate.advantage {
-  background: rgba(34, 197, 94, 0.2);
-  color: #22c55e;
+  background: rgba(34, 197, 94, 0.25);
+  border: 1px solid rgba(34, 197, 94, 0.45);
+  color: #4cd137;
+  text-shadow: 0 0 1px rgba(76, 209, 55, 0.4);
 }
 
 .counter-winrate.neutral {
-  background: var(--bg-elevated);
-  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text-primary, #e2e8f0);
 }
 
 .counter-badge {
@@ -925,506 +1146,48 @@
     align-items: stretch;
   }
 
+  .header-title {
+    align-items: center;
+  }
+
+  .header-title svg {
+    width: 28px;
+    height: 28px;
+    flex-basis: 28px;
+  }
+
   .header-title h1 {
     font-size: 1.25rem;
   }
 
+  .steam-id-section,
+  .autocomplete-container {
+    width: 100%;
+  }
+
   .steam-id-form {
     flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .input-wrapper,
+  .btn-save {
+    width: 100%;
+  }
+
+  .steam-id-input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .btn-save {
+    justify-content: center;
   }
 
   .steam-id-display {
     flex-wrap: wrap;
   }
-
-  .teams-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .vs-divider {
-    padding: 8px 0;
-  }
-
-  .match-header {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .last-updated {
-    margin-left: 0;
-  }
-
-  .team-analysis {
-    margin-top: 16px;
-    padding-top: 16px;
-  }
-
-  .counter-analysis,
-  .ability-order-section {
-    margin-bottom: 20px;
-    padding-bottom: 16px;
-  }
-
-  .ability-sequence {
-    justify-content: center;
-  }
-}
-
-/* Audio Toggle Button */
-.btn-audio {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 8px;
-  padding: 8px 12px;
-  cursor: pointer;
-  font-size: 1.2rem;
-  transition: all 0.2s;
-  margin-left: 8px;
-}
-
-.btn-audio:hover {
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.btn-audio.disabled {
-  opacity: 0.5;
-}
-
-/* Overlay Toggle Button */
-.btn-overlay-toggle {
-  position: fixed;
-  bottom: 24px;
-  right: 24px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 20px;
-  background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
-  border: none;
-  border-radius: 50px;
-  color: white;
-  font-weight: 600;
-  cursor: pointer;
-  box-shadow: 0 4px 15px rgba(99, 102, 241, 0.4);
-  transition: all 0.3s ease;
-  z-index: 100;
-}
-
-.btn-overlay-toggle:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(99, 102, 241, 0.5);
-}
-
-/* Recent Matches Section */
-.btn-toggle-recent {
-  margin: 20px auto;
-  display: block;
-  padding: 10px 20px;
-  background: rgba(99, 102, 241, 0.1);
-  border: 1px solid var(--accent-primary);
-  border-radius: 8px;
-  color: var(--accent-primary);
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.btn-toggle-recent:hover {
-  background: rgba(99, 102, 241, 0.2);
-}
-
-.recent-matches {
-  margin: 20px auto;
-  max-width: 600px;
-  padding: 20px;
-  background: var(--card-bg);
-  border-radius: 12px;
-  border: 1px solid var(--border-subtle);
-}
-
-.recent-matches h3 {
-  margin: 0 0 16px 0;
-  font-size: 1.1rem;
-  color: var(--text-primary);
-}
-
-.recent-matches-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.recent-match-card {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12px 16px;
-  background: rgba(255, 255, 255, 0.03);
-  border-radius: 8px;
-  font-size: 0.9rem;
-}
-
-.recent-match-id {
-  font-family: monospace;
-  color: var(--text-muted);
-}
-
-.recent-match-hero {
-  color: var(--text-primary);
-  font-weight: 500;
-}
-
-.recent-match-time {
-  color: var(--text-muted);
-  font-size: 0.8rem;
-}
-
-.no-recent {
-  color: var(--text-muted);
-  text-align: center;
-  padding: 20px;
-}
-
-/* Game Ended State */
-.status-card.game-ended {
-  background: linear-gradient(135deg, rgba(34, 197, 94, 0.1), rgba(34, 197, 94, 0.05));
-  border: 1px solid rgba(34, 197, 94, 0.3);
-  border-left: 4px solid #22c55e;
-}
-
-.status-card.game-ended svg {
-  color: #22c55e;
-}
-
-/* Animation for status cards */
-.status-card {
-  animation: fadeInUp 0.4s ease-out;
-}
-
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* Autocomplete Container & Search sugestions */
-.autocomplete-container {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-}
-
-.autocomplete-dropdown {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
-  background: var(--bg-elevated, #1a1a2e);
-  border: 1px solid var(--border-default, #2a2a4e);
-  border-radius: 8px;
-  margin-top: 4px;
-  max-height: 250px;
-  overflow-y: auto;
-  z-index: 1000;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-}
-
-.autocomplete-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.autocomplete-item:hover {
-  background: var(--bg-secondary, rgba(255, 255, 255, 0.05));
-}
-
-.autocomplete-avatar {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  object-fit: cover;
-}
-
-.autocomplete-name {
-  font-size: 0.9rem;
-  font-weight: 500;
-  color: var(--text-primary);
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.autocomplete-id {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-}
-
-.autocomplete-star-btn {
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-size: 1.1rem;
-  color: var(--text-muted);
-  padding: 4px;
-  transition: transform 0.2s, color 0.2s;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.autocomplete-star-btn:hover {
-  transform: scale(1.25);
-  color: #fbbf24;
-}
-
-.autocomplete-star-btn.is-favorite {
-  color: #fbbf24;
-}
-
-.autocomplete-searching {
-  padding: 12px;
-  text-align: center;
-  color: var(--text-muted);
-  font-size: 0.85rem;
-}
-
-/* Shortcuts Chips List */
-.favorite-shortcuts {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 12px 0 24px 0;
-  flex-wrap: wrap;
-  width: 100%;
-  animation: fadeIn 0.3s ease-out;
-}
-
-.shortcuts-label {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.shortcuts-list {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.shortcut-chip {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  background: var(--bg-elevated, #1a1a2e);
-  border: 1px solid var(--border-default, #2a2a4e);
-  border-radius: 16px;
-  font-size: 0.8rem;
-  cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.shortcut-chip:hover {
-  background: var(--bg-secondary, rgba(255, 255, 255, 0.05));
-  border-color: var(--border-strong, #3b82f6);
-  transform: translateY(-1px);
-}
-
-.shortcut-avatar {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  object-fit: cover;
-}
-
-.shortcut-name {
-  color: var(--text-primary);
-  font-weight: 500;
-}
-
-.shortcut-delete-btn {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  font-size: 1.1rem;
-  padding: 0 0 0 4px;
-  line-height: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: color 0.2s;
-}
-
-.shortcut-delete-btn:hover {
-  color: #f87171;
-}
-
-/* Premium Onboarding step-by-step cards */
-.onboarding-guide-card {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.02), rgba(255, 255, 255, 0.005));
-  border: 1px solid var(--border-default, #2a2a4e);
-  border-radius: 16px;
-  padding: 24px;
-  margin-bottom: 24px;
-  backdrop-filter: blur(12px);
-  box-shadow: 0 4px 30px rgba(0, 0, 0, 0.2);
-}
-
-.onboarding-header h2 {
-  font-size: 1.35rem;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin: 0 0 6px 0;
-}
-
-.onboarding-header p {
-  color: var(--text-muted);
-  font-size: 0.9rem;
-  margin: 0 0 20px 0;
-}
-
-.onboarding-steps {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 16px;
-}
-
-.onboarding-step {
-  display: flex;
-  gap: 12px;
-  padding: 16px;
-  background: var(--bg-secondary, rgba(255, 255, 255, 0.02));
-  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.03));
-  border-radius: 12px;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.onboarding-step:hover {
-  transform: translateY(-2px);
-  border-color: rgba(99, 102, 241, 0.4);
-  background: rgba(99, 102, 241, 0.02);
-  box-shadow: 0 8px 24px rgba(99, 102, 241, 0.08);
-}
-
-.step-number {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #6366f1, #4f46e5);
-  color: white;
-  font-weight: 700;
-  font-size: 0.85rem;
-  flex-shrink: 0;
-  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.4);
-}
-
-.step-content h4 {
-  margin: 0 0 4px 0;
-  font-size: 0.9rem;
-  color: var(--text-primary);
-  font-weight: 600;
-}
-
-.step-content p {
-  margin: 0;
-  font-size: 0.8rem;
-  color: var(--text-secondary);
-  line-height: 1.4;
-}
-
-/* Lane coach interactiveness in teams grid */
-.enemy-lane-target {
-  cursor: pointer;
-  transition: all 0.2s ease;
-  position: relative;
-  overflow: hidden;
-}
-
-.enemy-lane-target:hover {
-  background: rgba(239, 68, 68, 0.05);
-  border-color: rgba(239, 68, 68, 0.3);
-}
-
-.enemy-lane-target.is-lane-opponent {
-  background: rgba(239, 68, 68, 0.1);
-  border: 1px solid #ef4444 !important;
-  box-shadow: 0 0 10px rgba(239, 68, 68, 0.2);
-}
-
-.rival-badge {
-  font-size: 0.65rem;
-  padding: 2px 6px;
-  background: #ef4444;
-  color: white;
-  border-radius: 4px;
-  font-weight: 600;
-  margin-left: auto;
-  animation: pulseRival 1.5s infinite;
-  letter-spacing: 0.5px;
-}
-
-@keyframes pulseRival {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.85; transform: scale(0.95); }
-}
-
-/* Lane coach tips container */
-.lane-coach-section {
-  margin-top: 20px;
-  padding-top: 20px;
-  border-top: 1px solid var(--border-default, #2a2a4e);
-}
-
-.lane-coach-section h3 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.95rem;
-  font-weight: 600;
-  margin: 0 0 12px 0;
-  color: var(--text-primary);
-  text-transform: uppercase;
-}
-
-.lane-opponents-tips {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.lane-tip-card {
-  background: var(--bg-secondary, rgba(255, 255, 255, 0.02));
-  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.03));
-  border-radius: 8px;
-  padding: 12px 16px;
-  transition: all 0.2s ease;
-}
-
-.lane-tip-card:hover {
-  border-color: rgba(234, 179, 8, 0.3);
-  background: rgba(234, 179, 8, 0.01);
-}
-
-.lane-tip-header {
-  margin-bottom: 6px;
-}
-
 .lane-tip-vs {
   font-size: 0.75rem;
   font-weight: 700;

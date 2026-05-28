@@ -1,6 +1,4 @@
-/**
- * Utility functions for exporting data to CSV format
- */
+import { downloadBlob, downloadJSON } from "./shared";
 
 export function exportToCSV(data, filename, headers) {
   if (!data || data.length === 0) {
@@ -8,11 +6,6 @@ export function exportToCSV(data, filename, headers) {
     return;
   }
 
-  const csvContent = convertToCSV(data, headers);
-  downloadCSV(csvContent, filename);
-}
-
-function convertToCSV(data, headers) {
   const headerRow = headers ? headers : Object.keys(data[0]);
   const csvRows = [headerRow.join(',')];
 
@@ -25,23 +18,7 @@ function convertToCSV(data, headers) {
     csvRows.push(values.join(','));
   }
 
-  return csvRows.join('\n');
-}
-
-function downloadCSV(csvContent, filename) {
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  const link = document.createElement('a');
-  const url = URL.createObjectURL(blob);
-  
-  link.setAttribute('href', url);
-  link.setAttribute('download', `${filename}.csv`);
-  link.style.visibility = 'hidden';
-  
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  
-  URL.revokeObjectURL(url);
+  downloadBlob(csvRows.join('\n'), `${filename}.csv`);
 }
 
 export function exportHeroes(heroes, statsMap) {
@@ -80,20 +57,7 @@ export function exportHeroesJSON(heroes, statsMap) {
     };
   });
 
-  const jsonContent = JSON.stringify(data, null, 2);
-  const blob = new Blob([jsonContent], { type: 'application/json;charset=utf-8;' });
-  const link = document.createElement('a');
-  const url = URL.createObjectURL(blob);
-
-  link.setAttribute('href', url);
-  link.setAttribute('download', 'deadlock_heroes_stats.json');
-  link.style.visibility = 'hidden';
-
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-
-  URL.revokeObjectURL(url);
+  downloadJSON(data, 'deadlock_heroes_stats.json');
 }
 
 export function exportLeaderboard(leaderboard, region) {

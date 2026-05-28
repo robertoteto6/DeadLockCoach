@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { readStorageJSON, writeStorageJSON } from '../utils/shared';
 import { useAchievements } from './useAchievements';
 
@@ -10,6 +10,17 @@ const PLAYER_PROFILES_KEY = 'deadlockcoach_player_profiles';
 const defaultFavorites = { heroes: [], builds: [], items: [] };
 const defaultCategories = { heroes: {}, builds: {}, items: {} };
 
+function useSyncStorage(key, state) {
+  const isFirstRender = useRef(true);
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+    writeStorageJSON(key, state);
+  }, [key, state]);
+}
+
 export function useFavorites() {
   const [favorites, setFavorites] = useState(() => readStorageJSON(FAVORITES_KEY, defaultFavorites));
   const [notes, setNotes] = useState(() => readStorageJSON(NOTES_KEY, {}));
@@ -17,74 +28,35 @@ export function useFavorites() {
   const [playerProfiles, setPlayerProfiles] = useState(() => readStorageJSON(PLAYER_PROFILES_KEY, []));
   const { trackFavorite } = useAchievements();
 
-  useEffect(() => {
-    writeStorageJSON(FAVORITES_KEY, favorites);
-  }, [favorites]);
+  useSyncStorage(FAVORITES_KEY, favorites);
+  useSyncStorage(NOTES_KEY, notes);
+  useSyncStorage(CATEGORIES_KEY, categories);
+  useSyncStorage(PLAYER_PROFILES_KEY, playerProfiles);
 
-  useEffect(() => {
-    writeStorageJSON(NOTES_KEY, notes);
-  }, [notes]);
-
-  useEffect(() => {
-    writeStorageJSON(CATEGORIES_KEY, categories);
-  }, [categories]);
-
-  useEffect(() => {
-    writeStorageJSON(PLAYER_PROFILES_KEY, playerProfiles);
-  }, [playerProfiles]);
-
-  const toggleHero = useCallback((heroId) => {
+  const toggleGeneric = useCallback((field, id, trackOnAdd = false) => {
     let isAdded = false;
     setFavorites((prev) => {
-      const exists = prev.heroes.includes(heroId);
+      const list = prev[field];
+      const exists = list.includes(id);
       isAdded = !exists;
       return {
         ...prev,
-        heroes: exists ? prev.heroes.filter((id) => id !== heroId) : [...prev.heroes, heroId],
+        [field]: exists ? list.filter((item) => item !== id) : [...list, id],
       };
     });
-    if (isAdded) {
+    if (isAdded && trackOnAdd) {
       trackFavorite();
     }
   }, [trackFavorite]);
 
-  const toggleBuild = useCallback((buildId) => {
-    let isAdded = false;
-    setFavorites((prev) => {
-      const exists = prev.builds.includes(buildId);
-      isAdded = !exists;
-      return {
-        ...prev,
-        builds: exists ? prev.builds.filter((id) => id !== buildId) : [...prev.builds, buildId],
-      };
-    });
-    if (isAdded) {
-      trackFavorite();
-    }
-  }, [trackFavorite]);
+  const toggleHero = useCallback((heroId) => toggleGeneric("heroes", heroId, true), [toggleGeneric]);
+  const toggleBuild = useCallback((buildId) => toggleGeneric("builds", buildId, true), [toggleGeneric]);
+  const toggleItem = useCallback((itemId) => toggleGeneric("items", itemId, true), [toggleGeneric]);
 
-  const isHeroFavorite = useCallback((heroId) => favorites.heroes.includes(heroId), [favorites.heroes]);
-
-  const isBuildFavorite = useCallback((buildId) => {
-    return favorites.builds.includes(buildId);
-  }, [favorites.builds]);
-
-  const toggleItem = useCallback((itemId) => {
-    let isAdded = false;
-    setFavorites((prev) => {
-      const exists = prev.items.includes(itemId);
-      isAdded = !exists;
-      return {
-        ...prev,
-        items: exists ? prev.items.filter((id) => id !== itemId) : [...prev.items, itemId],
-      };
-    });
-    if (isAdded) {
-      trackFavorite();
-    }
-  }, [trackFavorite]);
-
-  const isItemFavorite = useCallback((itemId) => favorites.items.includes(itemId), [favorites.items]);
+  const isFavorite = useCallback((field, id) => favorites[field]?.includes(id) ?? false, [favorites]);
+  const isHeroFavorite = useCallback((heroId) => isFavorite("heroes", heroId), [isFavorite]);
+  const isBuildFavorite = useCallback((buildId) => isFavorite("builds", buildId), [isFavorite]);
+  const isItemFavorite = useCallback((itemId) => isFavorite("items", itemId), [isFavorite]);
 
   // Notes functionality
   const setNote = useCallback((type, id, note) => {

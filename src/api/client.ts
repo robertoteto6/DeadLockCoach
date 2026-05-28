@@ -27,21 +27,22 @@ export type ApiRequestOptions = Omit<RequestInit, "signal"> & {
 const API_META_SYMBOL = Symbol.for("deadlockcoach.apiMeta");
 const pendingRequests = new Map<string, Promise<unknown>>();
 
-function getStoredApiVersion(): string {
+let apiVersion: string;
+let versionFetchPromise: Promise<string> | null = null;
+let hasFetchedVersion = false;
+
+function readApiVersion(): string {
   try {
     if (typeof window !== "undefined" && window.localStorage) {
       return window.localStorage.getItem("deadlockcoach_api_version") || "unknown";
     }
   } catch {
-    return "unknown";
+    /* ignore */
   }
   return "unknown";
 }
 
-let apiVersion = getStoredApiVersion();
-let versionFetchPromise: Promise<string> | null = null;
-let hasFetchedVersion = false;
-
+apiVersion = readApiVersion();
 setCacheNamespace(apiVersion);
 
 export function setApiVersion(version: string) {
@@ -76,8 +77,15 @@ function attachApiMeta<T>(data: T, meta: ApiMeta): T {
   return data;
 }
 
+let onlineStatus = typeof navigator !== "undefined" ? navigator.onLine : true;
+
+if (typeof window !== "undefined") {
+  window.addEventListener("online", () => { onlineStatus = true; });
+  window.addEventListener("offline", () => { onlineStatus = false; });
+}
+
 export function isOnline() {
-  return typeof navigator !== "undefined" ? navigator.onLine : true;
+  return onlineStatus;
 }
 
 function isRetryableStatus(status: number) {
@@ -246,7 +254,7 @@ async function fetchWithRetry<T>(
     if (isNetworkFailure(error)) {
       throw new ApiError("No hay conexión a internet. Por favor, verifica tu conexión.", {
         kind: "network",
-        offline: !isOnline(),
+        offline: !onlineStatus,
         url,
         cause: error,
       });

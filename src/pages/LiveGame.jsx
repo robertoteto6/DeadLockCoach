@@ -113,22 +113,24 @@ export default function LiveGame() {
 
   const { getRecentMatches } = useLiveGame();
 
-  // Reset laning and purchase checklists when a new match begins
-  useEffect(() => {
+  const [prevMatchId, setPrevMatchId] = useState(matchData?.matchId);
+  if (matchData?.matchId !== prevMatchId) {
+    setPrevMatchId(matchData?.matchId);
     setPurchasedItems([]);
     setLaneOpponents([]);
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-  }, [matchData?.matchId]);
+  }
+
+  const [prevInputSteamId, setPrevInputSteamId] = useState(inputSteamId);
+  if (inputSteamId !== prevInputSteamId) {
+    setPrevInputSteamId(inputSteamId);
+    if (!inputSteamId || inputSteamId.trim().length < 2 || /^\d+$/.test(inputSteamId.trim())) {
+      setSuggestedPlayers([]);
+    }
+  }
 
   // Autocomplete search effect
   useEffect(() => {
-    if (!inputSteamId || inputSteamId.trim().length < 2) {
-      setSuggestedPlayers([]);
-      return;
-    }
-
-    if (/^\d+$/.test(inputSteamId.trim())) {
-      setSuggestedPlayers([]);
+    if (!inputSteamId || inputSteamId.trim().length < 2 || /^\d+$/.test(inputSteamId.trim())) {
       return;
     }
 
@@ -144,8 +146,7 @@ export default function LiveGame() {
           setSuggestedPlayers([]);
         }
       } catch (err) {
-        console.error("Error fetching autocomplete suggestions:", err);
-        setSuggestedPlayers([]);
+        console.error("Autocomplete search failed:", err);
       } finally {
         setIsSearchingAutocomplete(false);
       }
@@ -255,15 +256,18 @@ export default function LiveGame() {
       (p) => (p.team === "amber" || p.team === 2 ? "amber" : "sapphire") === enemyTeam
     );
 
+    const playerHeroId = matchData.playerHeroId;
     const analysis = enemyPlayers.map((enemy) => {
       const enemyName = heroMap[enemy.hero_id]?.name || "Unknown";
       const counterEntry = counterStats.find(
-        (c) => c.enemy_hero_id === enemy.hero_id || c.hero_id === enemy.hero_id
+        (c) => (c.hero_id === playerHeroId && c.enemy_hero_id === enemy.hero_id) ||
+               (c.hero_id === enemy.hero_id && c.enemy_hero_id === playerHeroId)
       );
-      const winRate =
-        counterEntry && counterEntry.matches > 0
-          ? (counterEntry.wins / counterEntry.matches) * 100
-          : 50;
+      let winRate = 50;
+      if (counterEntry && counterEntry.matches > 0) {
+        const rawWinRate = (counterEntry.wins / counterEntry.matches) * 100;
+        winRate = counterEntry.hero_id === playerHeroId ? rawWinRate : 100 - rawWinRate;
+      }
 
       let threat = "neutral";
       if (winRate < 45) threat = "danger";

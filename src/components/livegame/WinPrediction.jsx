@@ -40,7 +40,7 @@ export default function WinPrediction({ matchData, heroMap, counterStats, heroSt
   };
 
   return (
-    <div className={`win-prediction ${getTrendColor()}`}>
+    <div className={`win-prediction ${getTrendColor()} ${prediction.confidence === 'high' ? 'high-confidence' : ''}`}>
       <div className="prediction-header">
         <TargetIcon size={20} />
         <h3>Predicción de Victoria</h3>
@@ -67,10 +67,9 @@ export default function WinPrediction({ matchData, heroMap, counterStats, heroSt
       <div className="prediction-bar">
         <div className="bar-container">
           <div
-            className="bar-fill"
+            className={`bar-fill ${getTrendColor()} ${prediction.confidence === 'high' ? 'high-confidence' : ''}`}
             style={{
               width: `${prediction.winChance}%`,
-              backgroundColor: getConfidenceColor(prediction.confidence),
             }}
           />
         </div>
@@ -94,7 +93,9 @@ export default function WinPrediction({ matchData, heroMap, counterStats, heroSt
                 className="factor-progress-fill" 
                 style={{ 
                   width: `${prediction.details.winRateFactor}%`, 
-                  backgroundColor: prediction.details.winRateFactor >= 50 ? '#3b82f6' : '#64748b' 
+                  background: prediction.details.winRateFactor >= 50 
+                    ? 'linear-gradient(90deg, var(--accent-cyan, #00d4ff), #4f46e5)' 
+                    : 'linear-gradient(90deg, #475569, #64748b)' 
                 }} 
               />
             </div>
@@ -109,7 +110,9 @@ export default function WinPrediction({ matchData, heroMap, counterStats, heroSt
                 className="factor-progress-fill" 
                 style={{ 
                   width: `${prediction.details.compositionFactor}%`, 
-                  backgroundColor: prediction.details.compositionFactor >= 50 ? '#10b981' : '#64748b' 
+                  background: prediction.details.compositionFactor >= 50 
+                    ? 'linear-gradient(90deg, var(--accent-green, #2ed573), #0d9488)' 
+                    : 'linear-gradient(90deg, #475569, #64748b)' 
                 }} 
               />
             </div>
@@ -124,7 +127,9 @@ export default function WinPrediction({ matchData, heroMap, counterStats, heroSt
                 className="factor-progress-fill" 
                 style={{ 
                   width: `${prediction.details.counterFactor}%`, 
-                  backgroundColor: prediction.details.counterFactor >= 50 ? '#f59e0b' : '#64748b' 
+                  background: prediction.details.counterFactor >= 50 
+                    ? 'linear-gradient(90deg, var(--accent-amber, #f5a623), #ea580c)' 
+                    : 'linear-gradient(90deg, #475569, #64748b)' 
                 }} 
               />
             </div>
@@ -139,7 +144,9 @@ export default function WinPrediction({ matchData, heroMap, counterStats, heroSt
                 className="factor-progress-fill" 
                 style={{ 
                   width: `${prediction.details.balanceFactor}%`, 
-                  backgroundColor: prediction.details.balanceFactor >= 50 ? '#8b5cf6' : '#64748b' 
+                  background: prediction.details.balanceFactor >= 50 
+                    ? 'linear-gradient(90deg, var(--accent-purple, #a855f7), #6d28d9)' 
+                    : 'linear-gradient(90deg, #475569, #64748b)' 
                 }} 
               />
             </div>

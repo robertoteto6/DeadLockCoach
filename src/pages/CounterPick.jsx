@@ -125,28 +125,42 @@ export default function CounterPick() {
 
     const selectedSet = new Set(selectedEnemies);
     const heroScores = {};
+    const addedMatchups = new Set();
+
+    const addScore = (counterId, enemyId, winRate, matches) => {
+      const key = `${counterId}_${enemyId}`;
+      if (addedMatchups.has(key)) return;
+      addedMatchups.add(key);
+
+      if (!heroScores[counterId]) {
+        heroScores[counterId] = {
+          weightedWr: 0,
+          count: 0,
+          totalMatches: 0,
+          matchups: [],
+        };
+      }
+      heroScores[counterId].weightedWr += winRate * matches;
+      heroScores[counterId].count += 1;
+      heroScores[counterId].totalMatches += matches;
+      heroScores[counterId].matchups.push({
+        enemyId,
+        enemyName: heroMap[enemyId]?.name || `Hero #${enemyId}`,
+        winRate,
+        matches,
+      });
+    };
 
     counterList.forEach((c) => {
       const matches = getMatchCount(c);
-      if (selectedSet.has(c.enemy_hero_id) && !selectedSet.has(c.hero_id) && matches > 0) {
-        if (!heroScores[c.hero_id]) {
-          heroScores[c.hero_id] = {
-            weightedWr: 0,
-            count: 0,
-            totalMatches: 0,
-            matchups: [],
-          };
+      if (matches > 0) {
+        if (selectedSet.has(c.enemy_hero_id) && !selectedSet.has(c.hero_id)) {
+          const winRate = getCounterWinRate(c);
+          addScore(c.hero_id, c.enemy_hero_id, winRate, matches);
+        } else if (selectedSet.has(c.hero_id) && !selectedSet.has(c.enemy_hero_id)) {
+          const winRate = 100 - getCounterWinRate(c);
+          addScore(c.enemy_hero_id, c.hero_id, winRate, matches);
         }
-        const winRate = getCounterWinRate(c);
-        heroScores[c.hero_id].weightedWr += winRate * matches;
-        heroScores[c.hero_id].count += 1;
-        heroScores[c.hero_id].totalMatches += matches;
-        heroScores[c.hero_id].matchups.push({
-          enemyId: c.enemy_hero_id,
-          enemyName: heroMap[c.enemy_hero_id]?.name || `Hero #${c.enemy_hero_id}`,
-          winRate,
-          matches,
-        });
       }
     });
 

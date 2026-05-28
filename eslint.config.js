@@ -42,6 +42,9 @@ export default defineConfig([
   },
   {
     files: ["**/*.{ts,tsx}"],
+    plugins: {
+      "jsx-a11y": jsxA11y,
+    },
     languageOptions: {
       globals: globals.browser,
       parserOptions: { ecmaFeatures: { jsx: true } },

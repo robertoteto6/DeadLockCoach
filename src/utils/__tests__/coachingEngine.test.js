@@ -138,6 +138,20 @@ describe('getLaneMatchupTips', () => {
     expect(tip).toContain('Parry');
   });
 
+  it('should support robust input sanitization and normalize space/casing', () => {
+    const tip1 = getLaneMatchupTips('  abrams  ', '  HAZE ');
+    expect(tip1).toContain('regeneración');
+    
+    const tip2 = getLaneMatchupTips('lady_geist', 'infernus');
+    expect(tip2).toContain('drenar la vida');
+  });
+
+  it('should return new specific meta matchups like Lady Geist vs Infernus', () => {
+    const tip = getLaneMatchupTips('Lady Geist', 'Infernus');
+    expect(tip).toContain('drenar la vida');
+    expect(tip).toContain('Conflagración');
+  });
+
   it('should fallback to role-based warnings when specific matchup is missing', () => {
     const tip = getLaneMatchupTips('Haze', 'Lash'); // Haze (carry) vs Lash (assassin)
     expect(tip).toContain('Asesino');

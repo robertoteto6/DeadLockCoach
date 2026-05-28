@@ -40,18 +40,39 @@ export default function Heroes() {
   const [tagModalHeroId] = useState(null);
   const [newTagName, setNewTagName] = useState("");
 
-  // Read initial state from URL
-  const [search, setSearch] = useState(searchParams.get("search") || "");
+  // Read initial state from URL or localStorage
+  const getInitialValue = (paramKey, filterKey, defaultValue, isBoolean = false) => {
+    const urlVal = searchParams.get(paramKey);
+    if (urlVal !== null) {
+      if (isBoolean) return urlVal === "true";
+      return urlVal;
+    }
+    const hasUrlParams = searchParams.toString().length > 0;
+    if (!hasUrlParams) {
+      try {
+        const savedFilters = localStorage.getItem("deadlockcoach_heroesFilters");
+        if (savedFilters) {
+          const filters = JSON.parse(savedFilters);
+          if (filters[filterKey] !== undefined) return filters[filterKey];
+        }
+      } catch {
+        // ignore
+      }
+    }
+    return defaultValue;
+  };
+
+  const [search, setSearch] = useState(() => getInitialValue("search", "search", ""));
   const debouncedSearch = useDebounce(search, 300);
-  const [sortBy, setSortBy] = useState(searchParams.get("sort") || "winrate");
-  const [roleFilter, setRoleFilter] = useState(searchParams.get("role") || "all");
-  const [favFilter, setFavFilter] = useState(searchParams.get("favorites") === "true");
-  const [viewMode, setViewMode] = useState(searchParams.get("view") || "grid");
+  const [sortBy, setSortBy] = useState(() => getInitialValue("sort", "sortBy", "winrate"));
+  const [roleFilter, setRoleFilter] = useState(() => getInitialValue("role", "roleFilter", "all"));
+  const [favFilter, setFavFilter] = useState(() => getInitialValue("favorites", "favFilter", false, true));
+  const [viewMode, setViewMode] = useState(() => getInitialValue("view", "viewMode", "grid"));
   const [page, setPage] = useState(parseInt(searchParams.get("page") || "1", 10));
   const [advancedSearchOpen, setAdvancedSearchOpen] = useState(true);
-  const [minWinRate, setMinWinRate] = useState(searchParams.get("minWinRate") || "");
-  const [maxWinRate, setMaxWinRate] = useState(searchParams.get("maxWinRate") || "");
-  const [minPickRate, setMinPickRate] = useState(searchParams.get("minPickRate") || "");
+  const [minWinRate, setMinWinRate] = useState(() => getInitialValue("minWinRate", "minWinRate", ""));
+  const [maxWinRate, setMaxWinRate] = useState(() => getInitialValue("maxWinRate", "maxWinRate", ""));
+  const [minPickRate, setMinPickRate] = useState(() => getInitialValue("minPickRate", "minPickRate", ""));
   const [filterPresets, setFilterPresets] = useState(() => {
     try { return JSON.parse(localStorage.getItem("heroFilterPresets") || "[]"); }
     catch { return []; }
@@ -65,33 +86,13 @@ export default function Heroes() {
 
   const mobileFiltersTransition = useModalTransition(mobileFiltersOpen, 300);
 
-  // Load persisted filters on mount if no URL params
-  useEffect(() => {
-    const hasUrlParams = searchParams.toString().length > 0;
-    if (hasUrlParams) return;
-    try {
-      const savedFilters = localStorage.getItem("deadlockcoach_heroesFilters");
-      if (savedFilters) {
-        const filters = JSON.parse(savedFilters);
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setSearch(filters.search || "");
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setSortBy(filters.sortBy || "winrate");
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setRoleFilter(filters.roleFilter || "all");
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setFavFilter(filters.favFilter || false);
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setViewMode(filters.viewMode || "grid");
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setMinWinRate(filters.minWinRate || "");
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setMaxWinRate(filters.maxWinRate || "");
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setMinPickRate(filters.minPickRate || "");
-      }
-    } catch { /* ignore */ }
-  }, []);
+  const currentFiltersKey = `${debouncedSearch}_${sortBy}_${roleFilter}_${favFilter}_${minWinRate}_${maxWinRate}_${minPickRate}`;
+  const [prevFiltersKey, setPrevFiltersKey] = useState(currentFiltersKey);
+
+  if (currentFiltersKey !== prevFiltersKey) {
+    setPrevFiltersKey(currentFiltersKey);
+    setPage(1);
+  }
 
   const loading = heroesLoading || statsLoading;
   const error = heroesError || statsError;
@@ -193,16 +194,14 @@ export default function Heroes() {
     minWinRate,
     maxWinRate,
     minPickRate,
+    tagFilter,
+    getItemTags,
   ]);
 
   const totalPages = Math.ceil(heroList.length / PAGE_SIZE);
   const paginatedHeroes = heroList.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  // Reset page when filters change
-  useEffect(() => {
-    setPage(1);
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-  }, [debouncedSearch, sortBy, roleFilter, favFilter, minWinRate, maxWinRate, minPickRate]);
+  // Reset page when filters change (handled directly in render above)
 
   // Update URL when filters change
   useEffect(() => {

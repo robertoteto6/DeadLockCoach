@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import "./Confetti.css";
 
 const CONFETTI_COLORS = [
@@ -32,21 +32,26 @@ function createParticles() {
 }
 
 export default function Confetti({ trigger }) {
+  const [prevTrigger, setPrevTrigger] = useState(null);
   const [showConfetti, setShowConfetti] = useState(false);
   const [particles, setParticles] = useState([]);
-  const versionRef = useRef(0);
 
-  useEffect(() => {
+  if (trigger !== prevTrigger) {
+    setPrevTrigger(trigger);
     if (trigger) {
-      versionRef.current += 1;
       setParticles(createParticles());
       setShowConfetti(true);
+    }
+  }
+
+  useEffect(() => {
+    if (showConfetti) {
       const hideTimer = setTimeout(() => setShowConfetti(false), 4500);
       return () => {
         clearTimeout(hideTimer);
       };
     }
-  }, [trigger]);
+  }, [showConfetti]);
 
   if (!showConfetti) return null;
 

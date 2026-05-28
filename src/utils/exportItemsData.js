@@ -1,3 +1,5 @@
+import { downloadBlob, downloadJSON } from "./shared";
+
 export function exportItems(items, statsMap) {
   if (!items || !statsMap) return;
 
@@ -22,17 +24,7 @@ export function exportItems(items, statsMap) {
     .map(row => row.map(cell => `"${cell}"`).join(','))
     .join('\n');
 
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  const link = document.createElement('a');
-  const url = URL.createObjectURL(blob);
-  
-  link.setAttribute('href', url);
-  link.setAttribute('download', `deadlock-items-${new Date().toISOString().split('T')[0]}.csv`);
-  link.style.visibility = 'hidden';
-  
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
+  downloadBlob(csvContent, `deadlock-items-${new Date().toISOString().split('T')[0]}.csv`);
 }
 
 export function exportItemsJSON(items, statsMap) {
@@ -53,16 +45,5 @@ export function exportItemsJSON(items, statsMap) {
     };
   });
 
-  const jsonContent = JSON.stringify(data, null, 2);
-  const blob = new Blob([jsonContent], { type: 'application/json;charset=utf-8;' });
-  const link = document.createElement('a');
-  const url = URL.createObjectURL(blob);
-  
-  link.setAttribute('href', url);
-  link.setAttribute('download', `deadlock-items-${new Date().toISOString().split('T')[0]}.json`);
-  link.style.visibility = 'hidden';
-  
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
+  downloadJSON(data, `deadlock-items-${new Date().toISOString().split('T')[0]}.json`);
 }

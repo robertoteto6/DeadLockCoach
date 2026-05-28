@@ -20,33 +20,28 @@ export function fuzzyMatch(query, target) {
   return similarity > 0.5 ? similarity * 0.7 : 0;
 }
 
-/**
- * Calculate Levenshtein distance between two strings.
- */
 function levenshteinDistance(a, b) {
-  const rows = b.length + 1;
-  const cols = a.length + 1;
-  const matrix = Array.from({ length: rows }, (_, row) => [row]);
+  const aLen = a.length;
+  const bLen = b.length;
+  let prev = new Uint8Array(aLen + 1);
+  let curr = new Uint8Array(aLen + 1);
 
-  for (let col = 0; col < cols; col += 1) {
-    matrix[0][col] = col;
-  }
+  for (let col = 0; col <= aLen; col++) prev[col] = col;
 
-  for (let row = 1; row < rows; row += 1) {
-    for (let col = 1; col < cols; col += 1) {
-      if (b.charAt(row - 1) === a.charAt(col - 1)) {
-        matrix[row][col] = matrix[row - 1][col - 1];
-      } else {
-        matrix[row][col] = Math.min(
-          matrix[row - 1][col - 1] + 1,
-          matrix[row][col - 1] + 1,
-          matrix[row - 1][col] + 1,
-        );
-      }
+  for (let row = 1; row <= bLen; row++) {
+    curr[0] = row;
+    for (let col = 1; col <= aLen; col++) {
+      const cost = b[row - 1] === a[col - 1] ? 0 : 1;
+      curr[col] = Math.min(
+        prev[col - 1] + cost,
+        curr[col - 1] + 1,
+        prev[col] + 1,
+      );
     }
+    [prev, curr] = [curr, prev];
   }
 
-  return matrix[b.length][a.length];
+  return prev[aLen];
 }
 
 /**
@@ -67,10 +62,7 @@ export function fuzzySearch(query, items, getKey = (item) => item.name || item) 
     .map((result) => ({ ...result.item, _matchScore: result.score }));
 }
 
-/**
- * Escape HTML special characters to prevent XSS.
- */
-function escapeHtml(str) {
+export function escapeHtml(str) {
   const value = String(str ?? '');
   return value
     .replace(/&/g, '&amp;')

@@ -1,6 +1,9 @@
 export function asArray(value) {
   if (Array.isArray(value)) return value;
-  if (Array.isArray(value?.data)) return value.data;
+  if (!value || typeof value !== "object") return [];
+  for (const key of ["data", "items", "heroes", "stats", "patches", "matches", "results"]) {
+    if (Array.isArray(value[key])) return value[key];
+  }
   return [];
 }
 
@@ -70,4 +73,30 @@ export function writeStorageJSON(key, value) {
   } catch {
     // Ignore storage failures
   }
+}
+
+const URL_OBJECTS_TO_REVOKE = new Set();
+
+export function downloadBlob(content, filename, mimeType = "text/csv;charset=utf-8;") {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.setAttribute("href", url);
+  link.setAttribute("download", filename);
+  link.style.visibility = "hidden";
+
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+
+  URL_OBJECTS_TO_REVOKE.add(url);
+  setTimeout(() => {
+    URL_OBJECTS_TO_REVOKE.delete(url);
+    URL.revokeObjectURL(url);
+  }, 60000);
+}
+
+export function downloadJSON(data, filename) {
+  downloadBlob(JSON.stringify(data, null, 2), filename, "application/json;charset=utf-8;");
 }
