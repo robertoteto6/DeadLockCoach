@@ -1,14 +1,11 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useState, useEffect, useCallback } from 'react';
+import { readStorage, writeStorage } from '../utils/shared';
 
 const THEME_KEY = 'deadlockcoach_theme';
 
 function getSavedTheme() {
-  try {
-    return localStorage.getItem(THEME_KEY);
-  } catch {
-    return null;
-  }
+  return readStorage(THEME_KEY, null);
 }
 
 function getSystemTheme() {
@@ -30,11 +27,7 @@ export function useTheme() {
   });
 
   useEffect(() => {
-    try {
-      localStorage.setItem(THEME_KEY, theme);
-    } catch {
-      /* ignore */
-    }
+    writeStorage(THEME_KEY, theme);
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
 

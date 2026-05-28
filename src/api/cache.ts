@@ -62,7 +62,10 @@ function readRegistry(): Record<string, RegistryEntry> {
   if (!storage) return {};
 
   try {
-    return JSON.parse(storage.getItem(URL_REGISTRY_KEY) || "{}") as Record<string, RegistryEntry>;
+    const registry = JSON.parse(storage.getItem(URL_REGISTRY_KEY) || "{}");
+    return registry && typeof registry === "object" && !Array.isArray(registry)
+      ? (registry as Record<string, RegistryEntry>)
+      : {};
   } catch {
     return {};
   }
@@ -97,7 +100,13 @@ export function readCache<T>(
     if (!cached) return null;
 
     const entry = JSON.parse(cached) as CachedPayload<T>;
+    if (!entry || typeof entry !== "object" || !Number.isFinite(entry.timestamp)) {
+      throw new Error("Invalid cache entry");
+    }
     const ttlMs = entry.ttlMs ?? API_DEFAULTS.cacheTtlMs;
+    if (!Number.isFinite(ttlMs) || ttlMs <= 0) {
+      throw new Error("Invalid cache TTL");
+    }
     const age = Date.now() - entry.timestamp;
     const stale = age >= ttlMs;
 

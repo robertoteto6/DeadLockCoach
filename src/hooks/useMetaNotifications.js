@@ -1,6 +1,6 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { asArray } from "../utils/shared";
+import { asArray, readStorage, readStorageJSON, writeStorage, writeStorageJSON } from "../utils/shared";
 
 const LAST_SEEN_PATCH_KEY = "deadlockcoach_last_seen_patch";
 const HERO_WIN_RATES_KEY = "deadlockcoach_hero_win_rates";
@@ -21,7 +21,7 @@ export function useMetaNotifications(patches, heroStats) {
   useEffect(() => {
     if (!latestPatch) return;
 
-    const lastSeen = localStorage.getItem(LAST_SEEN_PATCH_KEY);
+    const lastSeen = readStorage(LAST_SEEN_PATCH_KEY, "");
     if (lastSeen !== latestPatch.title) {
       setHasNewPatch(true);
     }
@@ -35,12 +35,7 @@ export function useMetaNotifications(patches, heroStats) {
       currentWinRates[stat.hero_id] = stat.matches > 0 ? (stat.wins / stat.matches) * 100 : 0;
     });
 
-    let savedWinRates = {};
-    try {
-      savedWinRates = JSON.parse(localStorage.getItem(HERO_WIN_RATES_KEY) || "{}");
-    } catch {
-      savedWinRates = {};
-    }
+    const savedWinRates = readStorageJSON(HERO_WIN_RATES_KEY, {});
     const changes = [];
 
     Object.keys(currentWinRates).forEach((heroId) => {
@@ -60,21 +55,21 @@ export function useMetaNotifications(patches, heroStats) {
       }
     });
 
-    localStorage.setItem(HERO_WIN_RATES_KEY, JSON.stringify(currentWinRates));
+    writeStorageJSON(HERO_WIN_RATES_KEY, currentWinRates);
 
     if (changes.length > 0) {
-      const lastChangeCheck = localStorage.getItem(META_CHANGES_KEY);
+      const lastChangeCheck = readStorage(META_CHANGES_KEY, "");
       const now = Date.now();
       if (!lastChangeCheck || now - parseInt(lastChangeCheck) > 3600000) {
         setMetaChanges(changes.slice(0, 5));
-        localStorage.setItem(META_CHANGES_KEY, now.toString());
+        writeStorage(META_CHANGES_KEY, now.toString());
       }
     }
   }, [normalizedHeroStats]);
 
   const dismissPatch = useCallback(() => {
     if (latestPatch) {
-      localStorage.setItem(LAST_SEEN_PATCH_KEY, latestPatch.title);
+      writeStorage(LAST_SEEN_PATCH_KEY, latestPatch.title);
       setHasNewPatch(false);
     }
   }, [latestPatch]);

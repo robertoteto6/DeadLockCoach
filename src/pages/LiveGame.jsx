@@ -90,6 +90,7 @@ export default function LiveGame() {
     dismissNotification,
     audioEnabled,
     toggleAudio,
+    getRecentMatches,
   } = useLiveGame();
 
   const [inputSteamId, setInputSteamId] = useState(steamId);
@@ -101,32 +102,23 @@ export default function LiveGame() {
   // Autocomplete and selection states
   const [suggestedPlayers, setSuggestedPlayers] = useState([]);
   const [isSearchingAutocomplete, setIsSearchingAutocomplete] = useState(false);
-  const [purchasedItems, setPurchasedItems] = useState([]);
-  const [laneOpponents, setLaneOpponents] = useState([]);
+  const [purchasedItemsState, setPurchasedItemsState] = useState({
+    matchId: null,
+    itemIds: [],
+  });
+  const [laneOpponentsState, setLaneOpponentsState] = useState({
+    matchId: null,
+    heroNames: [],
+  });
 
-  const {
-    playerProfiles,
-    addPlayerProfile,
-    removePlayerProfile,
-    isPlayerFavorite,
-  } = useFavorites();
+  const { playerProfiles, addPlayerProfile, removePlayerProfile, isPlayerFavorite } =
+    useFavorites();
 
-  const { getRecentMatches } = useLiveGame();
-
-  const [prevMatchId, setPrevMatchId] = useState(matchData?.matchId);
-  if (matchData?.matchId !== prevMatchId) {
-    setPrevMatchId(matchData?.matchId);
-    setPurchasedItems([]);
-    setLaneOpponents([]);
-  }
-
-  const [prevInputSteamId, setPrevInputSteamId] = useState(inputSteamId);
-  if (inputSteamId !== prevInputSteamId) {
-    setPrevInputSteamId(inputSteamId);
-    if (!inputSteamId || inputSteamId.trim().length < 2 || /^\d+$/.test(inputSteamId.trim())) {
-      setSuggestedPlayers([]);
-    }
-  }
+  const currentMatchId = matchData?.matchId ?? null;
+  const purchasedItems =
+    purchasedItemsState.matchId === currentMatchId ? purchasedItemsState.itemIds : [];
+  const laneOpponents =
+    laneOpponentsState.matchId === currentMatchId ? laneOpponentsState.heroNames : [];
 
   // Autocomplete search effect
   useEffect(() => {
@@ -134,10 +126,14 @@ export default function LiveGame() {
       return;
     }
 
+    let active = true;
+    const query = inputSteamId.trim();
+
     const timer = setTimeout(async () => {
       setIsSearchingAutocomplete(true);
       try {
-        const results = await searchSteamPlayer(inputSteamId.trim());
+        const results = await searchSteamPlayer(query);
+        if (!active) return;
         if (Array.isArray(results)) {
           setSuggestedPlayers(results.slice(0, 5));
         } else if (results) {
@@ -148,26 +144,37 @@ export default function LiveGame() {
       } catch (err) {
         console.error("Autocomplete search failed:", err);
       } finally {
-        setIsSearchingAutocomplete(false);
+        if (active) {
+          setIsSearchingAutocomplete(false);
+        }
       }
     }, 400);
 
-    return () => clearTimeout(timer);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, [inputSteamId]);
 
   const handleSelectPlayer = async (accountId) => {
     setIsResolving(true);
     setSuggestedPlayers([]);
-    await saveSteamId(String(accountId));
-    setIsResolving(false);
-    setIsEditing(false);
+    try {
+      await saveSteamId(String(accountId));
+      setIsEditing(false);
+    } finally {
+      setIsResolving(false);
+    }
   };
 
   const handleShortcutClick = async (accountId) => {
     setIsResolving(true);
-    await saveSteamId(String(accountId));
-    setIsResolving(false);
-    setIsEditing(false);
+    try {
+      await saveSteamId(String(accountId));
+      setIsEditing(false);
+    } finally {
+      setIsResolving(false);
+    }
   };
 
   const handleToggleFavoriteProfile = (e, player) => {
@@ -185,28 +192,37 @@ export default function LiveGame() {
   };
 
   const handleToggleItemPurchased = (itemId) => {
-    setPurchasedItems((prev) =>
-      prev.includes(itemId)
-        ? prev.filter((id) => id !== itemId)
-        : [...prev, itemId]
-    );
+    setPurchasedItemsState((prev) => {
+      const itemIds = prev.matchId === currentMatchId ? prev.itemIds : [];
+      return {
+        matchId: currentMatchId,
+        itemIds: itemIds.includes(itemId)
+          ? itemIds.filter((id) => id !== itemId)
+          : [...itemIds, itemId],
+      };
+    });
   };
 
   const handleToggleLaneOpponent = (player) => {
     // Only allow selecting enemy team players as lane opponents
-    const isEnemy = (player.team === "amber" || player.team === 2 ? "amber" : "sapphire") !== matchData.playerTeam;
+    const isEnemy =
+      (player.team === "amber" || player.team === 2 ? "amber" : "sapphire") !==
+      matchData?.playerTeam;
     if (!isEnemy) return;
 
-    setLaneOpponents((prev) => {
+    setLaneOpponentsState((prev) => {
+      const heroNames = prev.matchId === currentMatchId ? prev.heroNames : [];
       const heroName = player.heroName;
-      if (prev.includes(heroName)) {
-        return prev.filter((name) => name !== heroName);
-      } else {
-        if (prev.length >= 2) {
-          return [prev[1], heroName];
-        }
-        return [...prev, heroName];
+      if (heroNames.includes(heroName)) {
+        return {
+          matchId: currentMatchId,
+          heroNames: heroNames.filter((name) => name !== heroName),
+        };
       }
+      return {
+        matchId: currentMatchId,
+        heroNames: heroNames.length >= 2 ? [heroNames[1], heroName] : [...heroNames, heroName],
+      };
     });
   };
 
@@ -343,9 +359,12 @@ export default function LiveGame() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setIsResolving(true);
-    await saveSteamId(inputSteamId);
-    setIsResolving(false);
-    setIsEditing(false);
+    try {
+      await saveSteamId(inputSteamId);
+      setIsEditing(false);
+    } finally {
+      setIsResolving(false);
+    }
   };
 
   // Render loading state
@@ -370,7 +389,17 @@ export default function LiveGame() {
                   <input
                     type="text"
                     value={inputSteamId}
-                    onChange={(e) => setInputSteamId(e.target.value)}
+                    onChange={(e) => {
+                      const nextValue = e.target.value;
+                      setInputSteamId(nextValue);
+                      if (
+                        !nextValue ||
+                        nextValue.trim().length < 2 ||
+                        /^\d+$/.test(nextValue.trim())
+                      ) {
+                        setSuggestedPlayers([]);
+                      }
+                    }}
                     placeholder="Steam ID o nombre de usuario"
                     className="steam-id-input"
                   />

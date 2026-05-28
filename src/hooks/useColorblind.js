@@ -1,22 +1,15 @@
 import { useState, useEffect, useCallback } from 'react';
+import { readStorage, writeStorage } from '../utils/shared';
 
 const COLORBLIND_KEY = 'deadlockcoach_colorblind';
 
 export function useColorblind() {
-  const [colorblindMode, setColorblindMode] = useState(() => {
-    try {
-      return localStorage.getItem(COLORBLIND_KEY) || 'none';
-    } catch {
-      return 'none';
-    }
-  });
+  const [colorblindMode, setColorblindMode] = useState(() =>
+    readStorage(COLORBLIND_KEY, 'none')
+  );
 
   useEffect(() => {
-    try {
-      localStorage.setItem(COLORBLIND_KEY, colorblindMode);
-    } catch {
-      /* ignore */
-    }
+    writeStorage(COLORBLIND_KEY, colorblindMode);
     if (colorblindMode === 'none') {
       document.documentElement.removeAttribute('data-colorblind');
     } else {

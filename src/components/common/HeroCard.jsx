@@ -1,22 +1,34 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getHeroImageUrl, getHeroStats } from "../../api/deadlockApi";
 import { useFavorites } from "../../hooks/useFavorites";
 import { useToast } from "./Toast";
 import ImageWithFallback from "./ImageWithFallback";
-import { getHeroRole } from "../../utils/coachingEngine";
+import { getHeroRole, analyzeWinRate } from "../../utils/coachingEngine";
 import "./HeroCard.css";
 
 export default function HeroCard({ hero, stats, onClick, showFavorite = false, compact = false }) {
   const { isHeroFavorite, toggleHero } = useFavorites();
   const { success, info } = useToast();
-  const winRate = stats ? ((stats.wins / stats.matches) * 100).toFixed(1) : null;
-  const pickRate = stats ? stats.matches : null;
-  const avgKills = stats ? (stats.total_kills / stats.matches).toFixed(1) : null;
-  const avgDeaths = stats ? (stats.total_deaths / stats.matches).toFixed(1) : null;
-  const avgAssists = stats ? (stats.total_assists / stats.matches).toFixed(1) : null;
+  const matches = Number(stats?.matches) || 0;
+  const hasMatches = matches > 0;
+  const winRate = hasMatches ? (((Number(stats.wins) || 0) / matches) * 100).toFixed(1) : null;
+  const pickRate = stats ? matches : null;
+  const avgKills = hasMatches ? ((Number(stats.total_kills) || 0) / matches).toFixed(1) : null;
+  const avgDeaths = hasMatches ? ((Number(stats.total_deaths) || 0) / matches).toFixed(1) : null;
+  const avgAssists = hasMatches ? ((Number(stats.total_assists) || 0) / matches).toFixed(1) : null;
   const isFav = isHeroFavorite(hero.id);
   const heroRole = getHeroRole(hero.name);
+  const tier = winRate ? analyzeWinRate(parseFloat(winRate)) : null;
   const [animating, setAnimating] = useState(false);
+  const animationTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (animationTimerRef.current) {
+        clearTimeout(animationTimerRef.current);
+      }
+    };
+  }, []);
 
   const getRoleIcon = (role) => {
     switch (role) {
@@ -37,7 +49,13 @@ export default function HeroCard({ hero, stats, onClick, showFavorite = false, c
     toggleHero(hero.id);
     if (willBeFav) {
       setAnimating(true);
-      setTimeout(() => setAnimating(false), 600);
+      if (animationTimerRef.current) {
+        clearTimeout(animationTimerRef.current);
+      }
+      animationTimerRef.current = setTimeout(() => {
+        setAnimating(false);
+        animationTimerRef.current = null;
+      }, 600);
       success(`${hero.name} añadido a favoritos`);
     } else {
       info(`${hero.name} eliminado de favoritos`);
@@ -45,12 +63,7 @@ export default function HeroCard({ hero, stats, onClick, showFavorite = false, c
   };
 
   const handlePrefetch = () => {
-    // Prefetch hero stats on hover
-    try {
-      getHeroStats({ hero_ids: hero.id, min_matches: 50 });
-    } catch {
-      // Silent fail for prefetch
-    }
+    void getHeroStats({ hero_ids: hero.id, min_matches: 50 }).catch(() => {});
   };
 
   if (compact) {
@@ -83,6 +96,15 @@ export default function HeroCard({ hero, stats, onClick, showFavorite = false, c
             >
               {winRate}%
             </span>
+          )}
+          {tier && (
+            <div
+              className="hero-tier-badge-compact"
+              style={{ background: tier.color, color: "#0a0a0f" }}
+              title={`Tier Meta: ${tier.tier}`}
+            >
+              {tier.tier}
+            </div>
           )}
           {showFavorite && (
             <button
@@ -127,6 +149,15 @@ export default function HeroCard({ hero, stats, onClick, showFavorite = false, c
           loading="lazy"
         />
         <span className="hero-role-badge">{getRoleIcon(heroRole)}</span>
+        {tier && (
+          <div
+            className="hero-tier-badge"
+            style={{ background: tier.color, color: "#0a0a0f" }}
+            title={`Tier Meta: ${tier.tier}`}
+          >
+            {tier.tier}
+          </div>
+        )}
         <div className="hero-card-overlay">
           {winRate && (
             <span className={`hero-winrate ${parseFloat(winRate) >= 50 ? "positive" : "negative"}`}>

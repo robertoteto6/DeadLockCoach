@@ -5,11 +5,20 @@ import { useAchievements } from "./useAchievements";
 const STORAGE_KEY = "deadlockcoach_filter_presets";
 const TAGS_STORAGE_KEY = "deadlockcoach_custom_tags";
 
+const asArray = (value) => (Array.isArray(value) ? value : []);
+
+function normalizeTags(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value).map(([itemId, tags]) => [itemId, asArray(tags).filter(Boolean)])
+  );
+}
+
 /**
  * Hook for managing filter presets
  */
 export function useFilterPresets() {
-  const [presets, setPresets] = useState(() => readStorageJSON(STORAGE_KEY, []));
+  const [presets, setPresets] = useState(() => asArray(readStorageJSON(STORAGE_KEY, [])));
 
   const addPreset = useCallback(
     (name, filters) => {
@@ -74,7 +83,7 @@ export function useFilterPresets() {
  * Hook for managing custom tags on heroes/items
  */
 export function useCustomTags() {
-  const [tags, setTags] = useState(() => readStorageJSON(TAGS_STORAGE_KEY, {}));
+  const [tags, setTags] = useState(() => normalizeTags(readStorageJSON(TAGS_STORAGE_KEY, {})));
   const { trackTagCreation } = useAchievements();
 
   const updateTags = useCallback((updater) => {

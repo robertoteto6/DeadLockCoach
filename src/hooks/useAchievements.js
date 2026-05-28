@@ -1,5 +1,6 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { readStorageJSON, writeStorageJSON } from "../utils/shared";
 
 const ACHIEVEMENTS_KEY = "deadlockcoach_achievements";
 const STATS_KEY = "deadlockcoach_stats";
@@ -44,6 +45,57 @@ const ACHIEVEMENT_DEFS = [
   { id: "build_explorer", target: 50, getCurrent: (s) => s.buildsViewed },
 ];
 
+const DEFAULT_STATS = {
+  totalSearches: 0,
+  totalFavorites: 0,
+  uniqueHeroesViewed: 0,
+  viewedHeroes: [],
+  tourCompleted: false,
+  presetsCreated: 0,
+  comparisonsMade: 0,
+  tagsCreated: 0,
+  nightUsage: false,
+  sessionsStarted: 0,
+  lastSession: null,
+  sessionStreak: 0,
+  counterPickUses: 0,
+  profilesViewed: 0,
+  buildsViewed: 0,
+};
+
+const normalizeNumber = (value) => (Number.isFinite(value) && value >= 0 ? value : 0);
+
+const normalizeAchievements = (value) => (
+  Array.isArray(value) ? value.filter((id) => typeof id === "string") : []
+);
+
+const normalizeStats = (value) => {
+  const raw = value && typeof value === "object" ? value : {};
+  const viewedHeroes = Array.isArray(raw.viewedHeroes)
+    ? raw.viewedHeroes.filter((id) => Number.isFinite(id) || typeof id === "string")
+    : [];
+
+  return {
+    ...DEFAULT_STATS,
+    ...raw,
+    totalSearches: normalizeNumber(raw.totalSearches),
+    totalFavorites: normalizeNumber(raw.totalFavorites),
+    viewedHeroes,
+    uniqueHeroesViewed: viewedHeroes.length,
+    tourCompleted: Boolean(raw.tourCompleted),
+    presetsCreated: normalizeNumber(raw.presetsCreated),
+    comparisonsMade: normalizeNumber(raw.comparisonsMade),
+    tagsCreated: normalizeNumber(raw.tagsCreated),
+    nightUsage: Boolean(raw.nightUsage),
+    sessionsStarted: normalizeNumber(raw.sessionsStarted),
+    lastSession: typeof raw.lastSession === "string" ? raw.lastSession : null,
+    sessionStreak: normalizeNumber(raw.sessionStreak),
+    counterPickUses: normalizeNumber(raw.counterPickUses),
+    profilesViewed: normalizeNumber(raw.profilesViewed),
+    buildsViewed: normalizeNumber(raw.buildsViewed),
+  };
+};
+
 export const ACHIEVEMENTS = ACHIEVEMENT_DEFS.map((def) => {
   const meta = ACHIEVEMENT_META[def.id] || { name: def.id, description: "", icon: "🔧" };
   return {
@@ -58,57 +110,20 @@ export const ACHIEVEMENTS = ACHIEVEMENT_DEFS.map((def) => {
 });
 
 export function useAchievements() {
-  const [achievements, setAchievements] = useState(() => {
-    try {
-      const saved = localStorage.getItem(ACHIEVEMENTS_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [achievements, setAchievements] = useState(() => normalizeAchievements(readStorageJSON(ACHIEVEMENTS_KEY, [])));
 
-  const [stats, setStats] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STATS_KEY);
-      if (saved) return JSON.parse(saved);
-    } catch {
-      /* ignore */
-    }
-    return {
-      totalSearches: 0,
-      totalFavorites: 0,
-      uniqueHeroesViewed: 0,
-      viewedHeroes: [],
-      tourCompleted: false,
-      presetsCreated: 0,
-      comparisonsMade: 0,
-      tagsCreated: 0,
-      nightUsage: false,
-      sessionsStarted: 0,
-      lastSession: null,
-      sessionStreak: 0,
-      counterPickUses: 0,
-      profilesViewed: 0,
-      buildsViewed: 0,
-    };
-  });
+  const [stats, setStats] = useState(() =>
+    normalizeStats(readStorageJSON(STATS_KEY, DEFAULT_STATS))
+  );
 
   const [newAchievement, setNewAchievement] = useState(null);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(ACHIEVEMENTS_KEY, JSON.stringify(achievements));
-    } catch (e) {
-      console.error("Failed to save achievements:", e);
-    }
+    writeStorageJSON(ACHIEVEMENTS_KEY, achievements);
   }, [achievements]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STATS_KEY, JSON.stringify(stats));
-    } catch (e) {
-      console.error("Failed to save stats:", e);
-    }
+    writeStorageJSON(STATS_KEY, stats);
   }, [stats]);
 
   // Track session start (computed at initialization)
@@ -123,7 +138,7 @@ export function useAchievements() {
 
     setStats((prev) => ({
       ...prev,
-      sessionsStarted: prev.sessionsStarted + 1,
+      sessionsStarted: normalizeNumber(prev.sessionsStarted) + 1,
       nightUsage: prev.nightUsage || isNight,
       lastSession: now.toISOString(),
     }));
@@ -143,17 +158,17 @@ export function useAchievements() {
   useEffect(() => {
     if (pendingAchievements.length > 0) {
       const newIds = pendingAchievements.map((a) => a.id);
-      setAchievements((prev) => [...prev, ...newIds]);
+      setAchievements((prev) => [...normalizeAchievements(prev), ...newIds]);
       setNewAchievement(pendingAchievements[0]);
     }
   }, [pendingAchievements]);
 
   const trackIncrement = useCallback((field) => {
-    setStats((prev) => ({ ...prev, [field]: (prev[field] || 0) + 1 }));
+    setStats((prev) => ({ ...normalizeStats(prev), [field]: normalizeNumber(prev[field]) + 1 }));
   }, []);
 
   const trackBoolean = useCallback((field) => {
-    setStats((prev) => ({ ...prev, [field]: true }));
+    setStats((prev) => ({ ...normalizeStats(prev), [field]: true }));
   }, []);
 
   const trackSearch = useCallback(() => trackIncrement("totalSearches"), [trackIncrement]);
@@ -169,9 +184,10 @@ export function useAchievements() {
 
   const trackHeroView = useCallback((heroId) => {
     setStats((prev) => {
-      if (prev.viewedHeroes.includes(heroId)) return prev;
-      const viewedHeroes = [...prev.viewedHeroes, heroId];
-      return { ...prev, viewedHeroes, uniqueHeroesViewed: viewedHeroes.length };
+      const normalized = normalizeStats(prev);
+      if (normalized.viewedHeroes.includes(heroId)) return normalized;
+      const viewedHeroes = [...normalized.viewedHeroes, heroId];
+      return { ...normalized, viewedHeroes, uniqueHeroesViewed: viewedHeroes.length };
     });
   }, []);
 

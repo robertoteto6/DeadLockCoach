@@ -147,17 +147,19 @@ export default function Compare() {
     const hero = heroMap[heroId];
     const stats = statsMap[heroId];
     if (!hero || !stats) return null;
+    const matches = Number(stats.matches) || 0;
+    if (matches <= 0) return null;
 
     return {
       hero,
-      winRate: ((stats.wins / stats.matches) * 100).toFixed(1),
-      kda: ((stats.total_kills + stats.total_assists) / Math.max(stats.total_deaths, 1)).toFixed(2),
-      avgKills: (stats.total_kills / stats.matches).toFixed(1),
-      avgDeaths: (stats.total_deaths / stats.matches).toFixed(1),
-      avgAssists: (stats.total_assists / stats.matches).toFixed(1),
-      avgDamage: Math.round(stats.total_player_damage / stats.matches),
-      avgLastHits: Math.round(stats.total_last_hits / stats.matches),
-      matches: stats.matches,
+      winRate: (((Number(stats.wins) || 0) / matches) * 100).toFixed(1),
+      kda: (((Number(stats.total_kills) || 0) + (Number(stats.total_assists) || 0)) / Math.max(Number(stats.total_deaths) || 0, 1)).toFixed(2),
+      avgKills: ((Number(stats.total_kills) || 0) / matches).toFixed(1),
+      avgDeaths: ((Number(stats.total_deaths) || 0) / matches).toFixed(1),
+      avgAssists: ((Number(stats.total_assists) || 0) / matches).toFixed(1),
+      avgDamage: Math.round((Number(stats.total_player_damage) || 0) / matches),
+      avgLastHits: Math.round((Number(stats.total_last_hits) || 0) / matches),
+      matches,
     };
   };
 
@@ -177,6 +179,7 @@ export default function Compare() {
   const bestKDA = getBestValue(kdas);
   const worstKDA = getWorstValue(kdas);
   const bestKills = getBestValue(kills);
+  const bestDeaths = getBestValue(deaths, false);
   const worstDeaths = getWorstValue(deaths, false);
   const bestAssists = getBestValue(assists);
   const bestDamage = getBestValue(damage);
@@ -320,7 +323,7 @@ export default function Compare() {
               {comparisonData.map((data, i) => (
                 <div
                   key={i}
-                  className={`compare-cell ${parseFloat(data.avgDeaths) === worstDeaths ? "compare-worst" : ""}`}
+                  className={`compare-cell ${parseFloat(data.avgDeaths) === bestDeaths ? "compare-best" : ""} ${parseFloat(data.avgDeaths) === worstDeaths ? "compare-worst" : ""}`}
                 >
                   {data.avgDeaths}
                 </div>

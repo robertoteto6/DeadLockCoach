@@ -13,6 +13,21 @@ const LAST_MATCH_KEY = 'deadlockcoach_last_match';
 
 const isAbortError = (err) => err?.name === 'AbortError';
 
+const normalizeMatchHistory = (value) => (
+  Array.isArray(value)
+    ? value
+      .filter((entry) => entry && entry.matchId !== undefined)
+      .map((entry) => ({
+        matchId: entry.matchId,
+        startTime: entry.startTime || null,
+        duration: Number(entry.duration) || 0,
+        heroId: entry.heroId,
+        timestamp: Number.isFinite(entry.timestamp) ? entry.timestamp : Date.now(),
+      }))
+      .slice(0, 10)
+    : []
+);
+
 const normalizeMatchId = (match) => match?.match_id ?? match?.matchId ?? null;
 const normalizeStartTime = (match) => match?.start_time ?? match?.startTime ?? null;
 const normalizeDuration = (match) => match?.duration_seconds ?? match?.duration ?? 0;
@@ -202,7 +217,7 @@ export function useLiveGame() {
           });
 
           try {
-            const history = readStorageJSON(LAST_MATCH_KEY, []);
+            const history = normalizeMatchHistory(readStorageJSON(LAST_MATCH_KEY, []));
             history.unshift({
               matchId: currentMatch.matchId,
               startTime: currentMatch.startTime,
@@ -412,7 +427,7 @@ export function useLiveGame() {
   }, []);
 
   const getRecentMatches = useCallback(() => {
-    return readStorageJSON(LAST_MATCH_KEY, []);
+    return normalizeMatchHistory(readStorageJSON(LAST_MATCH_KEY, []));
   }, []);
 
   return {

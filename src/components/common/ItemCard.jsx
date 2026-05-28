@@ -9,7 +9,8 @@ const CATEGORY_MAP = {
 };
 
 export default function ItemCard({ item, stats, onClick, showFavorite, isFavorite, onToggleFavorite, compact = false }) {
-  const wr = stats ? ((stats.wins / stats.matches) * 100) : null;
+  const matches = Number(stats?.matches) || 0;
+  const wr = matches > 0 ? (((Number(stats.wins) || 0) / matches) * 100) : null;
   const cat = CATEGORY_MAP[item.item_slot_type];
 
   const getTier = (winRate) => {

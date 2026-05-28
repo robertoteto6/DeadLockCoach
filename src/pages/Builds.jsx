@@ -8,6 +8,7 @@ import { PageLoader } from "../components/common/LoadingSkeleton";
 import ErrorMessage from "../components/common/ErrorMessage";
 import Breadcrumb from "../components/common/Breadcrumb";
 import useKeyboardShortcuts from "../hooks/useKeyboardShortcuts";
+import { asArray } from "../utils/shared";
 import "./Builds.css";
 
 const ROLE_MAP = {
@@ -133,6 +134,7 @@ export default function Builds() {
   );
 
   const { data: builds, loading: buildsLoading } = useApi(fetchBuilds, [fetchBuilds]);
+  const buildList = asArray(builds);
 
   const heroList = useMemo(() => {
     if (!heroes) return [];
@@ -299,8 +301,8 @@ export default function Builds() {
         <div
           className={`builds-container ${viewMode === "grid" ? "builds-grid" : "builds-list"} stagger-children`}
         >
-          {builds && builds.length > 0 ? (
-            builds.map((build, i) => {
+          {buildList.length > 0 ? (
+            buildList.map((build, i) => {
               const hero = heroMap[build.hero_build?.hero_id];
               const isSelected = selectedBuilds.includes(i);
               const heroRole = hero ? getHeroRole(hero.name) : null;

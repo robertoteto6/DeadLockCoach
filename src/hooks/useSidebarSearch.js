@@ -1,5 +1,4 @@
-/* eslint-disable react-hooks/set-state-in-effect */
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState } from 'react';
 import useDebounce from './useDebounce';
 import { fuzzySearch } from '../utils/fuzzySearch';
 import { asArray } from '../utils/shared';
@@ -12,6 +11,11 @@ const buildStatsMap = (heroStats) => {
     map[s.hero_id] = s;
   });
   return map;
+};
+
+const getHeroWinRate = (stats) => {
+  const matches = Number(stats?.matches) || 0;
+  return matches > 0 ? ((Number(stats.wins) || 0) / matches) * 100 : 0;
 };
 
 export default function useSidebarSearch({
@@ -86,7 +90,7 @@ export default function useSidebarSearch({
     });
 
     heroList
-      .map(hero => ({ ...hero, winRate: statsMap[hero.id] ? (statsMap[hero.id].wins / statsMap[hero.id].matches) * 100 : 0 }))
+      .map(hero => ({ ...hero, winRate: getHeroWinRate(statsMap[hero.id]) }))
       .sort((a, b) => b.winRate - a.winRate)
       .forEach(hero => {
         if (hero.name.toLowerCase().startsWith(q) && !suggestions.some(s => s.text === hero.name) && suggestions.length < 8) {
@@ -103,11 +107,17 @@ export default function useSidebarSearch({
     return suggestions.slice(0, 10);
   }, [debouncedSearchQuery, heroList, itemList, searchHistory, recentHeroes, recentItems, statsMap]);
 
-  useEffect(() => {
+  const updateSearchQuery = (value) => {
+    setSearchQuery(value);
     setSelectedIndex(-1);
     setHoveredResult(null);
+  };
 
-  }, [searchQuery, searchResults.length]);
+  const updateSearchFilterType = (value) => {
+    setSearchFilterType(value);
+    setSelectedIndex(-1);
+    setHoveredResult(null);
+  };
 
   const resetSearch = () => {
     setSearchOpen(false);
@@ -121,9 +131,9 @@ export default function useSidebarSearch({
     searchOpen,
     setSearchOpen,
     searchQuery,
-    setSearchQuery,
+    setSearchQuery: updateSearchQuery,
     searchFilterType,
-    setSearchFilterType,
+    setSearchFilterType: updateSearchFilterType,
     selectedIndex,
     setSelectedIndex,
     hoveredResult,

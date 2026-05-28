@@ -4,8 +4,21 @@ import { readStorageJSON, writeStorageJSON } from '../utils/shared';
 const SEARCH_HISTORY_KEY = 'deadlock_search_history';
 const MAX_HISTORY = 10;
 
+const normalizeHistory = (value) => (
+  Array.isArray(value)
+    ? value
+      .filter((item) => item && typeof item.query === 'string')
+      .map((item) => ({
+        query: item.query,
+        result: item.result && typeof item.result === 'object' ? item.result : null,
+        timestamp: Number.isFinite(item.timestamp) ? item.timestamp : Date.now(),
+      }))
+      .slice(0, MAX_HISTORY)
+    : []
+);
+
 export function useSearchHistory() {
-  const [history, setHistory] = useState(() => readStorageJSON(SEARCH_HISTORY_KEY, []));
+  const [history, setHistory] = useState(() => normalizeHistory(readStorageJSON(SEARCH_HISTORY_KEY, [])));
 
   useEffect(() => {
     writeStorageJSON(SEARCH_HISTORY_KEY, history);
@@ -16,7 +29,7 @@ export function useSearchHistory() {
 
     setHistory((prev) => [
       { query, result, timestamp: Date.now() },
-      ...prev.filter((item) => item.query.toLowerCase() !== query.toLowerCase()),
+      ...normalizeHistory(prev).filter((item) => item.query.toLowerCase() !== query.toLowerCase()),
     ].slice(0, MAX_HISTORY));
   }, []);
 
@@ -25,7 +38,7 @@ export function useSearchHistory() {
   }, []);
 
   const removeFromHistory = useCallback((query) => {
-    setHistory((prev) => prev.filter((item) => item.query.toLowerCase() !== query.toLowerCase()));
+    setHistory((prev) => normalizeHistory(prev).filter((item) => item.query.toLowerCase() !== query.toLowerCase()));
   }, []);
 
   return { history, addToHistory, clearHistory, removeFromHistory };

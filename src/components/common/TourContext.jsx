@@ -1,15 +1,17 @@
 import { createContext, useContext, useState, useCallback } from 'react';
+import { readStorage, writeStorage } from '../../utils/shared';
 
 const TourContext = createContext(null);
+const TOUR_ENABLED_KEY = 'deadlockcoach_tourEnabled';
 
 export function TourProvider({ children }) {
-  const [tourEnabled, setTourEnabled] = useState(() => localStorage.getItem('deadlockcoach_tourEnabled') !== 'false');
+  const [tourEnabled, setTourEnabled] = useState(() => readStorage(TOUR_ENABLED_KEY, 'true') !== 'false');
   const [tourActive, setTourActive] = useState(false);
 
   const toggleTourEnabled = useCallback(() => {
     setTourEnabled(prev => {
       const next = !prev;
-      localStorage.setItem('deadlockcoach_tourEnabled', next);
+      writeStorage(TOUR_ENABLED_KEY, String(next));
       return next;
     });
   }, []);

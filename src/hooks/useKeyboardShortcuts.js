@@ -150,9 +150,13 @@ export default function useKeyboardShortcuts({
       }
 
       if (e.key.toLowerCase() === 'g') {
+        if (gKeyTimeoutRef.current) {
+          clearTimeout(gKeyTimeoutRef.current);
+        }
         gKeyPressedRef.current = true;
         gKeyTimeoutRef.current = setTimeout(() => {
           gKeyPressedRef.current = false;
+          gKeyTimeoutRef.current = null;
         }, 500);
         return;
       }

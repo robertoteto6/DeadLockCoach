@@ -1,10 +1,11 @@
-import { useState, useEffect } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { useApi } from "../hooks/useApi";
 import { getActiveMatches, getHeroes, getHeroImageUrl, getMatchLiveUrl } from "../api/deadlockApi";
 import { PageLoader } from "../components/common/LoadingSkeleton";
 import ErrorMessage from "../components/common/ErrorMessage";
 import Breadcrumb from "../components/common/Breadcrumb";
 import { useToast } from "../components/common/Toast";
+import { asArray } from "../utils/shared";
 import "./ActiveMatches.css";
 
 export default function ActiveMatches() {
@@ -20,22 +21,29 @@ export default function ActiveMatches() {
   } = useApi(getActiveMatches);
 
   const { data: heroes, loading: heroesLoading } = useApi(getHeroes);
+  const matchList = asArray(matches);
 
   const loading = matchesLoading || heroesLoading;
 
   // Build hero map
-  const heroMap = {};
-  if (heroes) {
-    Object.values(heroes).forEach((h) => {
-      heroMap[h.id] = h;
-    });
-  }
+  const heroMap = useMemo(() => {
+    const map = {};
+    if (heroes) {
+      Object.values(heroes).forEach((h) => {
+        map[h.id] = h;
+      });
+    }
+    return map;
+  }, [heroes]);
 
   const handleWatchMatch = async (matchId) => {
     try {
       const liveUrl = await getMatchLiveUrl(matchId);
       if (liveUrl?.url) {
-        window.open(liveUrl.url, "_blank");
+        const opened = window.open(liveUrl.url, "_blank", "noopener,noreferrer");
+        if (!opened) {
+          showError("El navegador bloqueó la ventana de espectador");
+        }
       } else {
         showError("URL de espectador no disponible para esta partida");
       }
@@ -64,8 +72,9 @@ export default function ActiveMatches() {
 
   const formatDuration = (seconds) => {
     if (!seconds && seconds !== 0) return "—";
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
+    const totalSeconds = Math.max(0, Math.floor(Number(seconds) || 0));
+    const mins = Math.floor(totalSeconds / 60);
+    const secs = totalSeconds % 60;
     return `${mins}:${secs.toString().padStart(2, "0")}`;
   };
 
@@ -99,28 +108,28 @@ export default function ActiveMatches() {
       {matchesError && <ErrorMessage error={matchesError} onRetry={refetchMatches} />}
 
       {/* Stats Summary */}
-      {matches && matches.length > 0 && (
+      {matchList.length > 0 && (
         <div className="glass-card matches-summary">
           <div className="summary-grid">
             <div className="summary-stat">
-              <span className="summary-value">{matches.length}</span>
+              <span className="summary-value">{matchList.length}</span>
               <span className="summary-label">Partidas Activas</span>
             </div>
             <div className="summary-stat">
               <span className="summary-value">
-                {matches.filter((m) => getGamePhase(m.duration_seconds) === "early").length}
+                {matchList.filter((m) => getGamePhase(m.duration_seconds) === "early").length}
               </span>
               <span className="summary-label">Early Game</span>
             </div>
             <div className="summary-stat">
               <span className="summary-value">
-                {matches.filter((m) => getGamePhase(m.duration_seconds) === "mid").length}
+                {matchList.filter((m) => getGamePhase(m.duration_seconds) === "mid").length}
               </span>
               <span className="summary-label">Mid Game</span>
             </div>
             <div className="summary-stat">
               <span className="summary-value">
-                {matches.filter((m) => getGamePhase(m.duration_seconds) === "late").length}
+                {matchList.filter((m) => getGamePhase(m.duration_seconds) === "late").length}
               </span>
               <span className="summary-label">Late Game</span>
             </div>
@@ -130,8 +139,8 @@ export default function ActiveMatches() {
 
       {/* Matches List */}
       <div className="matches-list">
-        {matches && matches.length > 0 ? (
-          matches.map((match) => {
+        {matchList.length > 0 ? (
+          matchList.map((match) => {
             const phase = getGamePhase(match.duration_seconds);
             const isExpanded = expandedMatch === match.match_id;
 
@@ -277,7 +286,7 @@ export default function ActiveMatches() {
       </div>
 
       {/* Auto-refresh hint */}
-      {matches && matches.length > 0 && (
+      {matchList.length > 0 && (
         <div className="refresh-hint">
           <span>🔄 Próxima actualización en {refreshCountdown}s</span>
         </div>

@@ -5,7 +5,10 @@ const RECENT_ITEMS_KEY = 'recentItems';
 const MAX_RECENT_ITEMS = 5;
 
 export function useRecentItems() {
-  const [recentItems, setRecentItems] = useState(() => readStorageJSON(RECENT_ITEMS_KEY, []));
+  const [recentItems, setRecentItems] = useState(() => {
+    const saved = readStorageJSON(RECENT_ITEMS_KEY, []);
+    return Array.isArray(saved) ? saved : [];
+  });
 
   useEffect(() => {
     writeStorageJSON(RECENT_ITEMS_KEY, recentItems);

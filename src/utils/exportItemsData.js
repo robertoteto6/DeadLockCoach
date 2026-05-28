@@ -1,12 +1,16 @@
 import { downloadBlob, downloadJSON } from "./shared";
 
+const quoteCsv = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
+const getWinRate = (stats) =>
+  stats && Number(stats.matches) > 0 ? ((Number(stats.wins || 0) / Number(stats.matches)) * 100).toFixed(2) : null;
+
 export function exportItems(items, statsMap) {
   if (!items || !statsMap) return;
 
   const headers = ['ID', 'Nombre', 'Categoría', 'Coste', 'Win Rate', 'Partidas', 'Wins'];
   const rows = Object.values(items).map(item => {
     const stats = statsMap[item.id];
-    const wr = stats ? ((stats.wins / stats.matches) * 100).toFixed(2) : 'N/A';
+    const wr = getWinRate(stats) ?? 'N/A';
     const category = item.item_slot_type === 0 ? 'Weapon' : item.item_slot_type === 1 ? 'Vitality' : 'Spirit';
     
     return [
@@ -21,7 +25,7 @@ export function exportItems(items, statsMap) {
   });
 
   const csvContent = [headers, ...rows]
-    .map(row => row.map(cell => `"${cell}"`).join(','))
+    .map(row => row.map(quoteCsv).join(','))
     .join('\n');
 
   downloadBlob(csvContent, `deadlock-items-${new Date().toISOString().split('T')[0]}.csv`);
@@ -38,7 +42,7 @@ export function exportItemsJSON(items, statsMap) {
       category: item.item_slot_type === 0 ? 'Weapon' : item.item_slot_type === 1 ? 'Vitality' : 'Spirit',
       cost: item.cost || null,
       stats: stats ? {
-        winRate: ((stats.wins / stats.matches) * 100).toFixed(2),
+        winRate: getWinRate(stats),
         matches: stats.matches,
         wins: stats.wins
       } : null

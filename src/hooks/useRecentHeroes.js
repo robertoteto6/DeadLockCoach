@@ -5,7 +5,10 @@ const RECENT_HEROES_KEY = 'deadlockcoach_recent_heroes';
 const MAX_RECENT = 5;
 
 export function useRecentHeroes() {
-  const [recentHeroes, setRecentHeroes] = useState(() => readStorageJSON(RECENT_HEROES_KEY, []));
+  const [recentHeroes, setRecentHeroes] = useState(() => {
+    const saved = readStorageJSON(RECENT_HEROES_KEY, []);
+    return Array.isArray(saved) ? saved : [];
+  });
 
   useEffect(() => {
     writeStorageJSON(RECENT_HEROES_KEY, recentHeroes);

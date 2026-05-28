@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { writeStorage } from "../../utils/shared";
 import "./Tour.css";
 
 export default function Tour({ steps, onComplete, onSkip, isActive: externalActive }) {
@@ -22,13 +23,13 @@ export default function Tour({ steps, onComplete, onSkip, isActive: externalActi
 
   const handleComplete = () => {
     setInternalActive(false);
-    localStorage.setItem("deadlock_tour_seen", "true");
+    writeStorage("deadlock_tour_seen", "true");
     onComplete?.();
   };
 
   const handleSkip = () => {
     setInternalActive(false);
-    localStorage.setItem("deadlock_tour_seen", "true");
+    writeStorage("deadlock_tour_seen", "true");
     onSkip?.();
   };
 

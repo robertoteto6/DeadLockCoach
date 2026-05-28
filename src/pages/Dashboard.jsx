@@ -11,40 +11,26 @@ import { useNavigate } from "react-router-dom";
 import { useState, useMemo, useCallback } from "react";
 import { useTourContext } from "../components/common/TourContext";
 import { useAchievements } from "../hooks/useAchievements";
+import { readStorage, readStorageJSON, writeStorage, writeStorageJSON } from "../utils/shared";
 import "./Dashboard.css";
 
 const DASHBOARD_WIDGET_ORDER_KEY = "deadlockcoach_dashboardWidgetOrder";
 const DEFAULT_WIDGET_ORDER = ["tierList", "tips", "gameStats", "badgeDist", "patches"];
 
 const readStoredValue = (key, fallback) => {
-  if (typeof window === "undefined") return fallback;
-
-  try {
-    const value = window.localStorage.getItem(key);
-    return value ?? fallback;
-  } catch {
-    return fallback;
-  }
+  return readStorage(key, fallback);
 };
 
 const readStoredJson = (key, fallback) => {
-  if (typeof window === "undefined") return fallback;
-
-  try {
-    const value = window.localStorage.getItem(key);
-    if (!value) return fallback;
-    const parsed = JSON.parse(value);
-    // Merge fallback widgets if not present in custom saved order
-    const merged = [...parsed];
-    fallback.forEach((widget) => {
-      if (!merged.includes(widget)) {
-        merged.push(widget);
-      }
-    });
-    return merged;
-  } catch {
-    return fallback;
-  }
+  const parsed = readStorageJSON(key, fallback);
+  if (!Array.isArray(parsed)) return fallback;
+  const merged = [...parsed];
+  fallback.forEach((widget) => {
+    if (!merged.includes(widget)) {
+      merged.push(widget);
+    }
+  });
+  return merged;
 };
 
 const formatPatchDate = (value) => {
@@ -197,26 +183,20 @@ export default function Dashboard() {
 
   const startSimpleTour = useCallback(() => {
     setTourActive(true);
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem("deadlockcoach_tourMode", "simple");
-    }
+    writeStorage("deadlockcoach_tourMode", "simple");
   }, [setTourActive]);
 
   const completeTour = useCallback(() => {
     setTourActive(false);
     setTourCompleted(true);
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem("deadlockcoach_tourCompleted", "true");
-    }
+    writeStorage("deadlockcoach_tourCompleted", "true");
     trackTourComplete();
   }, [setTourActive, trackTourComplete]);
 
   const skipTour = useCallback(() => {
     setTourActive(false);
     setTourCompleted(true);
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem("deadlockcoach_tourCompleted", "true");
-    }
+    writeStorage("deadlockcoach_tourCompleted", "true");
     trackTourComplete();
   }, [setTourActive, trackTourComplete]);
 
@@ -226,9 +206,7 @@ export default function Dashboard() {
       const newOrder = [...prev];
       const [removed] = newOrder.splice(fromIndex, 1);
       newOrder.splice(toIndex, 0, removed);
-      if (typeof window !== "undefined") {
-        window.localStorage.setItem(DASHBOARD_WIDGET_ORDER_KEY, JSON.stringify(newOrder));
-      }
+      writeStorageJSON(DASHBOARD_WIDGET_ORDER_KEY, newOrder);
       return newOrder;
     });
   }, []);
@@ -253,9 +231,7 @@ export default function Dashboard() {
 
   const resetWidgetOrder = useCallback(() => {
     setWidgetOrder(DEFAULT_WIDGET_ORDER);
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem(DASHBOARD_WIDGET_ORDER_KEY, JSON.stringify(DEFAULT_WIDGET_ORDER));
-    }
+    writeStorageJSON(DASHBOARD_WIDGET_ORDER_KEY, DEFAULT_WIDGET_ORDER);
   }, []);
 
   const tierData = useMemo(() => {

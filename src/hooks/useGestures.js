@@ -106,7 +106,7 @@ export function usePinchZoom(onZoom) {
   }, [getDistance]);
 
   const handleTouchMove = useCallback((e) => {
-    if (e.touches.length === 2) {
+    if (e.touches.length === 2 && initialDistanceRef.current > 0) {
       const currentDistance = getDistance(e.touches[0], e.touches[1]);
       const zoomFactor = currentDistance / initialDistanceRef.current;
       onZoom?.(zoomFactor);

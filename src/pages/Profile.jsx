@@ -234,8 +234,8 @@ export default function Profile() {
       return;
     }
     const results = await Promise.allSettled([
-      fetchProfile(compareAccountId),
-      fetchStats(compareAccountId),
+      getSteamProfiles(compareAccountId),
+      getPlayerHeroStats(compareAccountId),
     ]);
     const compProfile = results[0].status === "fulfilled" ? results[0].value : null;
     const compStats = results[1].status === "fulfilled" ? results[1].value : null;

@@ -67,10 +67,10 @@ export function generateCounterTips(heroName, counterData, heroMap = {}) {
   if (!counterData || counterData.length === 0) return tips;
 
   const resolveName = (id) => heroMap[id]?.name || `Héroe #${id}`;
-  const getMatches = (entry) => entry.matches ?? entry.matches_played ?? 0;
+  const getMatches = (entry) => Number(entry.matches ?? entry.matches_played) || 0;
   const getWinRate = (entry) => {
     const matches = getMatches(entry);
-    return matches > 0 ? entry.wins / matches : 0;
+    return matches > 0 ? (Number(entry.wins) || 0) / matches : 0;
   };
 
   // Sort by win rate against (ascending = hardest counters)

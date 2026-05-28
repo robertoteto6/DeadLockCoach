@@ -10,6 +10,26 @@ const PLAYER_PROFILES_KEY = 'deadlockcoach_player_profiles';
 const defaultFavorites = { heroes: [], builds: [], items: [] };
 const defaultCategories = { heroes: {}, builds: {}, items: {} };
 
+function normalizeFavorites(value) {
+  const source = value && typeof value === "object" ? value : {};
+  return {
+    heroes: Array.isArray(source.heroes) ? source.heroes : [],
+    builds: Array.isArray(source.builds) ? source.builds : [],
+    items: Array.isArray(source.items) ? source.items : [],
+  };
+}
+
+function normalizeObjectMap(value, fallback) {
+  const source = value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  return { ...fallback, ...source };
+}
+
+function normalizePlayerProfiles(value) {
+  return Array.isArray(value)
+    ? value.filter((profile) => profile && typeof profile === "object" && profile.accountId)
+    : [];
+}
+
 function useSyncStorage(key, state) {
   const isFirstRender = useRef(true);
   useEffect(() => {
@@ -22,10 +42,16 @@ function useSyncStorage(key, state) {
 }
 
 export function useFavorites() {
-  const [favorites, setFavorites] = useState(() => readStorageJSON(FAVORITES_KEY, defaultFavorites));
-  const [notes, setNotes] = useState(() => readStorageJSON(NOTES_KEY, {}));
-  const [categories, setCategories] = useState(() => readStorageJSON(CATEGORIES_KEY, defaultCategories));
-  const [playerProfiles, setPlayerProfiles] = useState(() => readStorageJSON(PLAYER_PROFILES_KEY, []));
+  const [favorites, setFavorites] = useState(() =>
+    normalizeFavorites(readStorageJSON(FAVORITES_KEY, defaultFavorites))
+  );
+  const [notes, setNotes] = useState(() => normalizeObjectMap(readStorageJSON(NOTES_KEY, {}), {}));
+  const [categories, setCategories] = useState(() =>
+    normalizeObjectMap(readStorageJSON(CATEGORIES_KEY, defaultCategories), defaultCategories)
+  );
+  const [playerProfiles, setPlayerProfiles] = useState(() =>
+    normalizePlayerProfiles(readStorageJSON(PLAYER_PROFILES_KEY, []))
+  );
   const { trackFavorite } = useAchievements();
 
   useSyncStorage(FAVORITES_KEY, favorites);

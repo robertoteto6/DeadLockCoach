@@ -65,17 +65,23 @@ export default function WinPrediction({ matchData, heroMap, counterStats, heroSt
 
       {/* Progress Bar */}
       <div className="prediction-bar">
-        <div className="bar-container">
+        <div className="winrate-bar-container live-prediction-bar">
           <div
-            className={`bar-fill ${getTrendColor()} ${prediction.confidence === 'high' ? 'high-confidence' : ''}`}
+            className={`winrate-bar team-mine ${getTrendColor()} ${prediction.confidence === 'high' ? 'high-confidence' : ''}`}
             style={{
               width: `${prediction.winChance}%`,
             }}
-          />
-        </div>
-        <div className="bar-labels">
-          <span>Tu equipo</span>
-          <span>Enemigo ({prediction.enemyWinChance}%)</span>
+          >
+            Tu equipo: {prediction.winChance}%
+          </div>
+          <div
+            className="winrate-bar team-enemy"
+            style={{
+              width: `${prediction.enemyWinChance}%`,
+            }}
+          >
+            Enemigo: {prediction.enemyWinChance}%
+          </div>
         </div>
       </div>
 

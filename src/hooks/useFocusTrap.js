@@ -42,7 +42,9 @@ export default function useFocusTrap(isActive = true) {
 
     return () => {
       container.removeEventListener('keydown', handleTab);
-      previousFocusRef.current?.focus();
+      if (previousFocusRef.current && document.contains(previousFocusRef.current)) {
+        previousFocusRef.current.focus();
+      }
     };
   }, []);
 

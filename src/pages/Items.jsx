@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useApi } from "../hooks/useApi";
 import { useData } from "../context/DataContext";
@@ -14,6 +14,7 @@ import Breadcrumb from "../components/common/Breadcrumb";
 import Pagination from "../components/common/Pagination";
 import ItemCard from "../components/common/ItemCard";
 import { exportItems, exportItemsJSON } from "../utils/exportItemsData";
+import { asArray, readStorageJSON, writeStorageJSON } from "../utils/shared";
 import useKeyboardShortcuts from "../hooks/useKeyboardShortcuts";
 import "./Items.css";
 
@@ -47,15 +48,8 @@ export default function Items() {
     }
     const hasUrlParams = searchParams.toString().length > 0;
     if (!hasUrlParams) {
-      try {
-        const savedFilters = localStorage.getItem("itemsFilters");
-        if (savedFilters) {
-          const filters = JSON.parse(savedFilters);
-          if (filters[filterKey] !== undefined) return filters[filterKey];
-        }
-      } catch {
-        // ignore
-      }
+      const filters = readStorageJSON("itemsFilters", {});
+      if (filters[filterKey] !== undefined) return filters[filterKey];
     }
     return defaultValue;
   };
@@ -73,20 +67,21 @@ export default function Items() {
   const [minCost, setMinCost] = useState(() => getInitialValue("minCost", "minCost", ""));
   const [maxCost, setMaxCost] = useState(() => getInitialValue("maxCost", "maxCost", ""));
   const [minMatches, setMinMatches] = useState(() => getInitialValue("minMatches", "minMatches", ""));
-  const [filterPresets, setFilterPresets] = useState(() => {
-    try { return JSON.parse(localStorage.getItem("itemFilterPresets") || "[]"); }
-    catch { return []; }
-  });
+  const [filterPresets, setFilterPresets] = useState(() =>
+    asArray(readStorageJSON("itemFilterPresets", []))
+  );
   const [selectedPreset, setSelectedPreset] = useState(null);
   const PAGE_SIZE = viewMode === "grid" ? 24 : 50;
 
   const currentFiltersKey = `${debouncedSearch}_${categoryFilter}_${sortBy}_${favFilter}_${minWinRate}_${maxWinRate}_${minCost}_${maxCost}_${minMatches}`;
-  const [prevFiltersKey, setPrevFiltersKey] = useState(currentFiltersKey);
+  const prevFiltersKeyRef = useRef(currentFiltersKey);
 
-  if (currentFiltersKey !== prevFiltersKey) {
-    setPrevFiltersKey(currentFiltersKey);
-    setPage(1);
-  }
+  useEffect(() => {
+    if (currentFiltersKey !== prevFiltersKeyRef.current) {
+      prevFiltersKeyRef.current = currentFiltersKey;
+      setPage(1);
+    }
+  }, [currentFiltersKey]);
 
   const loading = itemsLoading || statsLoading;
   const error = itemsError || statsError;
@@ -128,7 +123,9 @@ export default function Items() {
       list = list.filter((i) => {
         const stats = statsMap[i.id];
         if (!stats) return false;
-        const wr = (stats.wins / stats.matches) * 100;
+        const matches = Number(stats.matches) || 0;
+        if (matches <= 0) return false;
+        const wr = ((Number(stats.wins) || 0) / matches) * 100;
         if (minWinRate && wr < parseFloat(minWinRate)) return false;
         if (maxWinRate && wr > parseFloat(maxWinRate)) return false;
         return true;
@@ -224,7 +221,7 @@ export default function Items() {
       maxCost,
       minMatches,
     };
-    localStorage.setItem("itemsFilters", JSON.stringify(filters));
+    writeStorageJSON("itemsFilters", filters);
   }, [
     search,
     categoryFilter,
@@ -280,9 +277,9 @@ export default function Items() {
       minMatches,
     };
 
-    const savedPresets = JSON.parse(localStorage.getItem("itemFilterPresets") || "[]");
+    const savedPresets = asArray(readStorageJSON("itemFilterPresets", []));
     savedPresets.push(preset);
-    localStorage.setItem("itemFilterPresets", JSON.stringify(savedPresets));
+    writeStorageJSON("itemFilterPresets", savedPresets);
     setFilterPresets(savedPresets);
     success(`Preset "${presetName}" guardado`);
   }, [
@@ -318,9 +315,9 @@ export default function Items() {
   const deleteFilterPreset = useCallback(
     (presetId) => {
       if (window.confirm("¿Estás seguro de que deseas eliminar este preset de filtros?")) {
-        const savedPresets = JSON.parse(localStorage.getItem("itemFilterPresets") || "[]");
+        const savedPresets = asArray(readStorageJSON("itemFilterPresets", []));
         const filtered = savedPresets.filter((p) => p.id !== presetId);
-        localStorage.setItem("itemFilterPresets", JSON.stringify(filtered));
+        writeStorageJSON("itemFilterPresets", filtered);
         setFilterPresets(filtered);
         if (selectedPreset === presetId) setSelectedPreset(null);
         info("Preset eliminado");

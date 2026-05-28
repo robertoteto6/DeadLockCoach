@@ -34,6 +34,13 @@ export default function SearchModal({
     else onPageSelect(result.item.path);
   };
 
+  const handleHistoryAction = (entry) => {
+    setSearchQuery(entry.query);
+    if (entry.result?.type === "hero") onHeroSelect(entry.result.id);
+    else if (entry.result?.type === "item") onItemSelect(entry.result.id);
+    else if (entry.result?.type === "page") onPageSelect(entry.result.path);
+  };
+
   const renderResult = (result, i) => (
     <div
       key={`${result.type}-${i}`}
@@ -167,18 +174,13 @@ export default function SearchModal({
                     <div
                       key={`history-${i}`}
                       className={`search-result-item search-result-history ${selectedIndex === i ? "search-result-selected" : ""}`}
-                      onClick={() => {
-                        setSearchQuery(h.query);
-                        if (h.result?.type === "hero") onHeroSelect(h.result.id);
-                        else if (h.result?.type === "item") onItemSelect(h.result.id);
-                        else if (h.result?.type === "page") onPageSelect(h.result.path);
-                      }}
+                      onClick={() => handleHistoryAction(h)}
                       role="button"
                       tabIndex={0}
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") {
                           e.preventDefault();
-                          setSearchQuery(h.query);
+                          handleHistoryAction(h);
                         }
                       }}
                     >
@@ -291,10 +293,11 @@ function SearchResultPreview({ result, statsMap }) {
         {statsMap[result.hero.id] &&
           (() => {
             const stats = statsMap[result.hero.id];
-            const winRate = ((stats.wins / stats.matches) * 100).toFixed(1);
+            const matches = Number(stats.matches) || 0;
+            const winRate = matches > 0 ? (((Number(stats.wins) || 0) / matches) * 100).toFixed(1) : "0.0";
             const kda = (
-              (stats.total_kills + stats.total_assists) /
-              Math.max(stats.total_deaths, 1)
+              ((Number(stats.total_kills) || 0) + (Number(stats.total_assists) || 0)) /
+              Math.max(Number(stats.total_deaths) || 0, 1)
             ).toFixed(2);
             return (
               <>

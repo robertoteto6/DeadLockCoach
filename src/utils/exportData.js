@@ -1,5 +1,15 @@
 import { downloadBlob, downloadJSON } from "./shared";
 
+const safeRate = (wins, matches) => {
+  const matchCount = Number(matches || 0);
+  return matchCount > 0 ? (Number(wins || 0) / matchCount) * 100 : null;
+};
+
+const safeAverage = (value, matches) => {
+  const matchCount = Number(matches || 0);
+  return matchCount > 0 ? Number(value || 0) / matchCount : null;
+};
+
 export function exportToCSV(data, filename, headers) {
   if (!data || data.length === 0) {
     console.warn('No data to export');
@@ -27,11 +37,11 @@ export function exportHeroes(heroes, statsMap) {
     return {
       name: hero.name,
       id: hero.id,
-      win_rate: stats ? ((stats.wins / stats.matches) * 100).toFixed(2) : 'N/A',
+      win_rate: safeRate(stats?.wins, stats?.matches)?.toFixed(2) ?? 'N/A',
       matches: stats ? stats.matches : 'N/A',
-      avg_kills: stats ? (stats.total_kills / stats.matches).toFixed(2) : 'N/A',
-      avg_deaths: stats ? (stats.total_deaths / stats.matches).toFixed(2) : 'N/A',
-      avg_assists: stats ? (stats.total_assists / stats.matches).toFixed(2) : 'N/A',
+      avg_kills: safeAverage(stats?.total_kills, stats?.matches)?.toFixed(2) ?? 'N/A',
+      avg_deaths: safeAverage(stats?.total_deaths, stats?.matches)?.toFixed(2) ?? 'N/A',
+      avg_assists: safeAverage(stats?.total_assists, stats?.matches)?.toFixed(2) ?? 'N/A',
       kda: stats ? ((stats.total_kills + stats.total_assists) / Math.max(stats.total_deaths, 1)).toFixed(2) : 'N/A',
     };
   });
@@ -46,11 +56,11 @@ export function exportHeroesJSON(heroes, statsMap) {
     return {
       name: hero.name,
       id: hero.id,
-      win_rate: stats ? parseFloat(((stats.wins / stats.matches) * 100).toFixed(2)) : null,
+      win_rate: safeRate(stats?.wins, stats?.matches) !== null ? parseFloat(safeRate(stats?.wins, stats?.matches).toFixed(2)) : null,
       matches: stats ? stats.matches : null,
-      avg_kills: stats ? parseFloat((stats.total_kills / stats.matches).toFixed(2)) : null,
-      avg_deaths: stats ? parseFloat((stats.total_deaths / stats.matches).toFixed(2)) : null,
-      avg_assists: stats ? parseFloat((stats.total_assists / stats.matches).toFixed(2)) : null,
+      avg_kills: safeAverage(stats?.total_kills, stats?.matches) !== null ? parseFloat(safeAverage(stats?.total_kills, stats?.matches).toFixed(2)) : null,
+      avg_deaths: safeAverage(stats?.total_deaths, stats?.matches) !== null ? parseFloat(safeAverage(stats?.total_deaths, stats?.matches).toFixed(2)) : null,
+      avg_assists: safeAverage(stats?.total_assists, stats?.matches) !== null ? parseFloat(safeAverage(stats?.total_assists, stats?.matches).toFixed(2)) : null,
       kda: stats ? parseFloat(((stats.total_kills + stats.total_assists) / Math.max(stats.total_deaths, 1)).toFixed(2)) : null,
       total_damage: stats ? stats.total_player_damage : null,
       total_last_hits: stats ? stats.total_last_hits : null,
@@ -83,14 +93,14 @@ export function exportPlayerStats(playerStats, playerName) {
     hero_id: stat.hero_id,
     matches: stat.matches,
     wins: stat.wins,
-    win_rate: ((stat.wins / stat.matches) * 100).toFixed(2),
-    avg_kills: (stat.total_kills / stat.matches).toFixed(2),
-    avg_deaths: (stat.total_deaths / stat.matches).toFixed(2),
-    avg_assists: (stat.total_assists / stat.matches).toFixed(2),
+    win_rate: safeRate(stat.wins, stat.matches)?.toFixed(2) ?? 'N/A',
+    avg_kills: safeAverage(stat.total_kills, stat.matches)?.toFixed(2) ?? 'N/A',
+    avg_deaths: safeAverage(stat.total_deaths, stat.matches)?.toFixed(2) ?? 'N/A',
+    avg_assists: safeAverage(stat.total_assists, stat.matches)?.toFixed(2) ?? 'N/A',
     kda: ((stat.total_kills + stat.total_assists) / Math.max(stat.total_deaths, 1)).toFixed(2),
   }));
 
   const headers = ['hero_id', 'matches', 'wins', 'win_rate', 'avg_kills', 'avg_deaths', 'avg_assists', 'kda'];
-  const sanitizedName = playerName.replace(/[^a-z0-9]/gi, '_').toLowerCase();
+  const sanitizedName = String(playerName || "unknown").replace(/[^a-z0-9]/gi, '_').toLowerCase();
   exportToCSV(data, `deadlock_player_${sanitizedName}`, headers);
 }

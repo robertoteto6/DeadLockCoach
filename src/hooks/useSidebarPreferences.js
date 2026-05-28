@@ -1,32 +1,13 @@
 import { useEffect, useState } from 'react';
+import { readStorage, writeStorage } from '../utils/shared';
 
 const FONT_SIZE_KEY = 'deadlockcoach_fontSize';
 const HIGH_CONTRAST_KEY = 'deadlockcoach_highContrast';
 const REDUCE_MOTION_KEY = 'deadlockcoach_reduceMotion';
 
-const getInitialFontSize = () => {
-  try {
-    return localStorage.getItem(FONT_SIZE_KEY) || 'normal';
-  } catch {
-    return 'normal';
-  }
-};
-
-const getInitialHighContrast = () => {
-  try {
-    return localStorage.getItem(HIGH_CONTRAST_KEY) === 'true';
-  } catch {
-    return false;
-  }
-};
-
-const getInitialReduceMotion = () => {
-  try {
-    return localStorage.getItem(REDUCE_MOTION_KEY) === 'true';
-  } catch {
-    return false;
-  }
-};
+const getInitialFontSize = () => readStorage(FONT_SIZE_KEY, 'normal');
+const getInitialHighContrast = () => readStorage(HIGH_CONTRAST_KEY, 'false') === 'true';
+const getInitialReduceMotion = () => readStorage(REDUCE_MOTION_KEY, 'false') === 'true';
 
 export default function useSidebarPreferences() {
   const [fontSize, setFontSize] = useState(getInitialFontSize);
@@ -35,11 +16,7 @@ export default function useSidebarPreferences() {
 
   useEffect(() => {
     document.documentElement.style.fontSize = fontSize === 'small' ? '14px' : fontSize === 'large' ? '18px' : '16px';
-    try {
-      localStorage.setItem(FONT_SIZE_KEY, fontSize);
-    } catch {
-      // ignore storage errors
-    }
+    writeStorage(FONT_SIZE_KEY, fontSize);
   }, [fontSize]);
 
   useEffect(() => {
@@ -48,11 +25,7 @@ export default function useSidebarPreferences() {
     } else {
       document.documentElement.removeAttribute('data-high-contrast');
     }
-    try {
-      localStorage.setItem(HIGH_CONTRAST_KEY, String(highContrast));
-    } catch {
-      // ignore storage errors
-    }
+    writeStorage(HIGH_CONTRAST_KEY, String(highContrast));
   }, [highContrast]);
 
   useEffect(() => {
@@ -61,11 +34,7 @@ export default function useSidebarPreferences() {
     } else {
       document.documentElement.classList.remove('reduce-motion');
     }
-    try {
-      localStorage.setItem(REDUCE_MOTION_KEY, String(reduceMotion));
-    } catch {
-      // ignore storage errors
-    }
+    writeStorage(REDUCE_MOTION_KEY, String(reduceMotion));
   }, [reduceMotion]);
 
   return {

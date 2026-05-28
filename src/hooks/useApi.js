@@ -139,22 +139,22 @@ export function useApi(fetchFn, deps = [], optionsOrLoadingContext = "Cargando d
     prevDepsRef.current = deps;
   });
 
-  const abortRef = useRef(null);
   const [depsVersion, setDepsVersion] = useState(0);
-  const [prevDeps, setPrevDeps] = useState(deps);
+  const depsRef = useRef(deps);
+  const abortRef = useRef(null);
 
-  if (!areDepsEqual(prevDeps, deps)) {
-    setPrevDeps(deps);
-    setDepsVersion((v) => v + 1);
-  }
+  useEffect(() => {
+    if (!areDepsEqual(depsRef.current, deps)) {
+      depsRef.current = deps;
+      setDepsVersion((v) => v + 1);
+    }
+  }, [deps]);
 
-  const [prevEnabled, setPrevEnabled] = useState(enabled);
-  if (enabled !== prevEnabled) {
-    setPrevEnabled(enabled);
+  useEffect(() => {
     if (!enabled) {
       setLoading(false);
     }
-  }
+  }, [enabled]);
 
   const runFetch = useCallback(() => {
     if (abortRef.current) {
@@ -212,17 +212,28 @@ export function useLazyApi(fetchFn, loadingContext = "Cargando...") {
   const [loadingStage, setLoadingStage] = useState("");
   const [loadingProgress, setLoadingProgress] = useState(0);
   const mountedRef = useRef(true);
+  const requestIdRef = useRef(0);
+  const progressTimerRef = useRef(null);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      if (progressTimerRef.current) {
+        clearTimeout(progressTimerRef.current);
+      }
     };
   }, []);
 
   const execute = useCallback(
     async (...args) => {
       if (!mountedRef.current) return;
+      const requestId = requestIdRef.current + 1;
+      requestIdRef.current = requestId;
+      if (progressTimerRef.current) {
+        clearTimeout(progressTimerRef.current);
+        progressTimerRef.current = null;
+      }
       setLoading(true);
       setError(null);
       setLoadingStage(loadingContext);
@@ -231,13 +242,13 @@ export function useLazyApi(fetchFn, loadingContext = "Cargando...") {
       try {
         setLoadingProgress(30);
         const result = await fetchFn(...args);
-        if (mountedRef.current) {
+        if (mountedRef.current && requestIdRef.current === requestId) {
           setData(result);
           setLoadingProgress(100);
         }
         return result;
       } catch (err) {
-        if (mountedRef.current) {
+        if (mountedRef.current && requestIdRef.current === requestId) {
           setError(
             err instanceof ApiError ? err.toUserMessage() : err.message || "Failed to fetch data"
           );
@@ -245,10 +256,11 @@ export function useLazyApi(fetchFn, loadingContext = "Cargando...") {
         }
         throw err;
       } finally {
-        if (mountedRef.current) {
+        if (mountedRef.current && requestIdRef.current === requestId) {
           setLoading(false);
-          setTimeout(() => {
+          progressTimerRef.current = setTimeout(() => {
             if (mountedRef.current) setLoadingProgress(0);
+            progressTimerRef.current = null;
           }, 500);
         }
       }

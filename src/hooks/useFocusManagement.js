@@ -25,9 +25,9 @@ export function useReturnFocus(returnFocusRef) {
     const returnFocusElement = returnFocusRef?.current;
 
     return () => {
-      if (returnFocusElement) {
+      if (returnFocusElement && document.contains(returnFocusElement)) {
         returnFocusElement.focus();
-      } else if (previousFocusRef.current) {
+      } else if (previousFocusRef.current && document.contains(previousFocusRef.current)) {
         previousFocusRef.current.focus();
       }
     };

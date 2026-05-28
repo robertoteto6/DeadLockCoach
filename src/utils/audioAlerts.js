@@ -12,7 +12,8 @@ const SOUNDS = {
 };
 
 // Simple beep sounds using Web Audio API
-const AUDIO_CONTEXT = window.AudioContext || window.webkitAudioContext;
+const getAudioContext = () =>
+  typeof window !== "undefined" ? window.AudioContext || window.webkitAudioContext : null;
 
 class AudioAlertSystem {
   constructor() {
@@ -39,13 +40,14 @@ class AudioAlertSystem {
   }
 
   init() {
-    if (!AUDIO_CONTEXT) {
+    const AudioContextConstructor = getAudioContext();
+    if (!AudioContextConstructor) {
       console.warn("Web Audio API not supported");
       return false;
     }
 
     if (!this.context) {
-      this.context = new AUDIO_CONTEXT();
+      this.context = new AudioContextConstructor();
     }
     return true;
   }

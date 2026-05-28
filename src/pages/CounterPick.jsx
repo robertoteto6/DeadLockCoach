@@ -11,7 +11,7 @@ import Breadcrumb from "../components/common/Breadcrumb";
 import { useToast } from "../components/common/Toast";
 import ImageWithFallback from "../components/common/ImageWithFallback";
 import { useAchievements } from "../hooks/useAchievements";
-import { asArray, getMatchCount, clamp } from "../utils/shared";
+import { asArray, getMatchCount, clamp, readStorageJSON, writeStorageJSON } from "../utils/shared";
 import "./CounterPick.css";
 
 const MAX_SELECTED_ENEMIES = 6;
@@ -21,7 +21,24 @@ const MAX_RECOMMENDATIONS = 12;
 function getCounterWinRate(entry) {
   const matches = getMatchCount(entry);
   if (!matches) return 50;
-  return (entry.wins / matches) * 100;
+  return ((Number(entry.wins) || 0) / matches) * 100;
+}
+
+function normalizeHistory(value) {
+  return Array.isArray(value)
+    ? value
+      .filter((entry) => entry && Array.isArray(entry.enemies))
+      .map((entry) => ({
+        ...entry,
+        id: entry.id || Date.now(),
+        enemies: entry.enemies
+          .filter((enemy) => enemy && enemy.id !== undefined)
+          .map((enemy) => ({ id: enemy.id, name: enemy.name || `Hero #${enemy.id}` })),
+        recommendations: Array.isArray(entry.recommendations) ? entry.recommendations : [],
+        savedAt: typeof entry.savedAt === "string" ? entry.savedAt : new Date().toISOString(),
+      }))
+      .slice(0, 20)
+    : [];
 }
 
 function getConfidence(totalMatches, coverage) {
@@ -92,23 +109,12 @@ export default function CounterPick() {
 
   const [selectedEnemies, setSelectedEnemies] = useState([]);
   const [search, setSearch] = useState("");
-  const [history, setHistory] = useState(() => {
-    try {
-      const saved = localStorage.getItem("counterPickHistory");
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [history, setHistory] = useState(() => normalizeHistory(readStorageJSON("counterPickHistory", [])));
   const [showHistory, setShowHistory] = useState(false);
 
   // Save history to localStorage
   useEffect(() => {
-    try {
-      localStorage.setItem("counterPickHistory", JSON.stringify(history));
-    } catch (e) {
-      console.error("Failed to save counter-pick history:", e);
-    }
+    writeStorageJSON("counterPickHistory", history);
   }, [history]);
 
   const heroList = useMemo(() => {
@@ -259,7 +265,7 @@ export default function CounterPick() {
         avgWinRate: r.avgWinRate,
       })),
     };
-    setHistory((prev) => [entry, ...prev].slice(0, 20)); // Keep last 20 entries
+    setHistory((prev) => [entry, ...normalizeHistory(prev)].slice(0, 20)); // Keep last 20 entries
     success("Composición guardada en historial");
   }, [selectedEnemies, heroMap, recommendations, success]);
 
@@ -273,7 +279,7 @@ export default function CounterPick() {
 
   const loadFromHistory = useCallback(
     (entry) => {
-      setSelectedEnemies(entry.enemies.map((e) => e.id));
+      setSelectedEnemies(normalizeHistory([entry])[0]?.enemies.map((e) => e.id) || []);
       setShowHistory(false);
       success("Composición cargada del historial");
     },
@@ -281,7 +287,7 @@ export default function CounterPick() {
   );
 
   const deleteFromHistory = useCallback((entryId) => {
-    setHistory((prev) => prev.filter((h) => h.id !== entryId));
+    setHistory((prev) => normalizeHistory(prev).filter((h) => h.id !== entryId));
   }, []);
 
   const filteredHeroes = useMemo(() => {

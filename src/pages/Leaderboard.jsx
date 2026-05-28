@@ -11,6 +11,7 @@ import ErrorMessage from "../components/common/ErrorMessage";
 import Breadcrumb from "../components/common/Breadcrumb";
 import Pagination from "../components/common/Pagination";
 import { exportLeaderboard } from "../utils/exportData";
+import { asArray } from "../utils/shared";
 import "./Leaderboard.css";
 
 const REGIONS = [
@@ -62,7 +63,7 @@ export default function Leaderboard() {
   }, [heroes]);
 
   const currentLeaderboard = viewMode === "hero" ? heroLeaderboard : leaderboard;
-  const currentLeaderboardData = Array.isArray(currentLeaderboard) ? currentLeaderboard : [];
+  const currentLeaderboardData = asArray(currentLeaderboard);
   const loading = viewMode === "hero" ? heroLoading || heroesLoading : globalLoading;
   const error = viewMode === "hero" ? heroError : globalError;
   const refetch = viewMode === "hero" ? refetchHero : refetchGlobal;

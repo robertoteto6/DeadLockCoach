@@ -83,7 +83,7 @@ function WinRateChart({ data, patchesBigDays }) {
 
   const points = data
     .map((d, i) => {
-      const x = (i / (data.length - 1)) * 100;
+      const x = data.length === 1 ? 50 : (i / (data.length - 1)) * 100;
       const y = 100 - ((d.winRate - minWinRate) / range) * 100;
       return `${x},${y}`;
     })
@@ -110,7 +110,7 @@ function WinRateChart({ data, patchesBigDays }) {
             return dDate === patch.dateStr;
           });
           if (idx === -1) return null;
-          const x = (idx / (data.length - 1)) * 100;
+          const x = data.length === 1 ? 50 : (idx / (data.length - 1)) * 100;
           return (
             <g key={patch.dateStr}>
               <line
@@ -137,7 +137,7 @@ function WinRateChart({ data, patchesBigDays }) {
         })}
 
         {data.map((d, i) => {
-          const x = (i / (data.length - 1)) * 100;
+          const x = data.length === 1 ? 50 : (i / (data.length - 1)) * 100;
           const y = 100 - ((d.winRate - minWinRate) / range) * 100;
           return (
             <circle
@@ -369,16 +369,18 @@ export default function HeroDetail() {
   if (!hero) return <PageLoader />;
 
   const heroImageUrl = getHeroImageUrl(hero);
-  const winRate = stats ? (stats.wins / stats.matches) * 100 : 0;
+  const matches = Number(stats?.matches) || 0;
+  const hasMatches = matches > 0;
+  const winRate = hasMatches ? ((Number(stats.wins) || 0) / matches) * 100 : 0;
   const tier = analyzeWinRate(winRate);
-  const avgKills = stats ? (stats.total_kills / stats.matches).toFixed(1) : "—";
-  const avgDeaths = stats ? (stats.total_deaths / stats.matches).toFixed(1) : "—";
-  const avgAssists = stats ? (stats.total_assists / stats.matches).toFixed(1) : "—";
-  const avgNetWorth = stats
-    ? Math.round(stats.total_net_worth / stats.matches).toLocaleString()
+  const avgKills = hasMatches ? ((Number(stats.total_kills) || 0) / matches).toFixed(1) : "—";
+  const avgDeaths = hasMatches ? ((Number(stats.total_deaths) || 0) / matches).toFixed(1) : "—";
+  const avgAssists = hasMatches ? ((Number(stats.total_assists) || 0) / matches).toFixed(1) : "—";
+  const avgNetWorth = hasMatches
+    ? Math.round((Number(stats.total_net_worth) || 0) / matches).toLocaleString()
     : "—";
-  const avgDamage = stats ? Math.round(stats.total_player_damage / stats.matches) : 0;
-  const avgLastHits = stats ? Math.round(stats.total_last_hits / stats.matches) : 0;
+  const avgDamage = hasMatches ? Math.round((Number(stats.total_player_damage) || 0) / matches) : 0;
+  const avgLastHits = hasMatches ? Math.round((Number(stats.total_last_hits) || 0) / matches) : 0;
   const totalShots = stats ? stats.total_shots_hit + stats.total_shots_missed : 0;
   const accuracy = totalShots > 0 ? Math.round((stats.total_shots_hit / totalShots) * 100) : 0;
   const totalHeroMatches = heroStats?.reduce((sum, entry) => sum + (entry.matches || 0), 0) || 0;
