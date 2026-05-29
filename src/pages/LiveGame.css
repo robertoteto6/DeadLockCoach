@@ -1607,3 +1607,714 @@
   0%, 100% { box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3); }
   50% { box-shadow: 0 4px 25px rgba(245, 158, 11, 0.25); }
 }
+
+/* Coach V2 */
+.live-game-v2 {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.live-game-v2-header {
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) auto;
+  gap: 20px;
+  align-items: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.74);
+  border: 1px solid var(--border-default, rgba(148, 163, 184, 0.18));
+  border-radius: 12px;
+}
+
+.live-game-v2-title,
+.live-game-v2-statusbar,
+.player-setup-copy,
+.section-heading-row,
+.team-board-column-title,
+.coach-card-heading,
+.coach-now-label {
+  display: flex;
+  align-items: center;
+}
+
+.live-game-v2-title {
+  gap: 14px;
+}
+
+.live-game-v2-title h1,
+.player-setup-copy h2,
+.section-heading-row h2,
+.live-idle-primary h2,
+.live-hero-summary h2 {
+  margin: 0;
+  color: var(--text-primary);
+  letter-spacing: 0;
+}
+
+.live-game-v2-title p,
+.player-setup-copy p,
+.live-idle-primary p,
+.live-hero-summary p {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+}
+
+.live-game-v2-title-icon {
+  width: 34px;
+  height: 34px;
+  color: var(--accent-cyan, #00d4ff);
+}
+
+.live-game-v2-statusbar {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.live-status-pill,
+.live-meta-pill,
+.live-text-button,
+.live-icon-button,
+.live-primary-button,
+.live-secondary-button {
+  min-height: 36px;
+  border-radius: 8px;
+  border: 1px solid var(--border-default, rgba(148, 163, 184, 0.22));
+  background: rgba(15, 23, 42, 0.72);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  font: inherit;
+}
+
+.live-status-pill {
+  font-weight: 700;
+}
+
+.live-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--accent-green, #22c55e);
+}
+
+.live-status-pill.searching .live-status-dot {
+  background: var(--accent-amber, #f59e0b);
+}
+
+.live-status-pill.error .live-status-dot {
+  background: var(--accent-red, #ef4444);
+}
+
+.live-meta-pill svg,
+.live-icon-button svg,
+.live-text-button svg,
+.player-setup-copy svg,
+.section-heading-row svg,
+.team-board-column-title svg,
+.coach-card-heading svg,
+.coach-now-label svg {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+}
+
+.live-meta-pill.subtle {
+  color: var(--text-secondary);
+}
+
+.live-meta-pill.phase-early {
+  border-color: rgba(34, 197, 94, 0.35);
+}
+
+.live-meta-pill.phase-mid {
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+.live-meta-pill.phase-late {
+  border-color: rgba(239, 68, 68, 0.35);
+}
+
+.live-icon-button {
+  width: 38px;
+  justify-content: center;
+  padding: 0;
+}
+
+.live-primary-button {
+  justify-content: center;
+  background: linear-gradient(135deg, var(--accent-cyan, #06b6d4), var(--accent-purple, #7c3aed));
+  border-color: transparent;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.live-secondary-button,
+.live-text-button,
+.live-icon-button {
+  cursor: pointer;
+}
+
+.live-primary-button:disabled,
+.live-secondary-button:disabled,
+.live-icon-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+
+.live-text-button.compact {
+  font-weight: 700;
+}
+
+.live-error-banner {
+  padding: 12px 16px;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  border-radius: 10px;
+  background: rgba(127, 29, 29, 0.22);
+  color: #fecaca;
+}
+
+.live-idle-hub,
+.live-match-coach {
+  display: grid;
+  gap: 20px;
+}
+
+.player-setup-panel,
+.live-idle-primary,
+.spectator-secondary-panel,
+.live-hero-summary,
+.team-board-panel,
+.item-checklist-panel,
+.coach-action-panel > section,
+.coach-action-panel .win-prediction {
+  background: rgba(15, 23, 42, 0.66);
+  border: 1px solid var(--border-default, rgba(148, 163, 184, 0.18));
+  border-radius: 12px;
+  padding: 18px;
+}
+
+.player-setup-panel {
+  display: grid;
+  gap: 16px;
+}
+
+.player-setup-copy {
+  gap: 12px;
+}
+
+.player-setup-copy svg {
+  color: var(--accent-cyan, #06b6d4);
+}
+
+.player-setup-form {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) auto auto;
+  gap: 10px;
+}
+
+.live-input-shell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--border-default, rgba(148, 163, 184, 0.24));
+  border-radius: 8px;
+  background: rgba(2, 6, 23, 0.5);
+}
+
+.live-input-shell svg {
+  width: 18px;
+  height: 18px;
+  color: var(--text-secondary);
+}
+
+.live-input-shell input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.player-setup-current,
+.favorite-profiles,
+.player-suggestion,
+.spectator-match-meta,
+.spectator-teams,
+.team-board-hero-button,
+.item-checklist-image {
+  display: flex;
+  align-items: center;
+}
+
+.player-setup-current {
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--text-primary);
+}
+
+.favorite-profiles {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.favorite-profile-chip {
+  border: 1px solid var(--border-default, rgba(148, 163, 184, 0.2));
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.72);
+  color: var(--text-primary);
+  padding: 6px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.favorite-profile-chip img,
+.player-suggestion img {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+}
+
+.player-suggestions {
+  margin-top: 10px;
+  display: grid;
+  gap: 8px;
+}
+
+.player-suggestion {
+  width: 100%;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--border-default, rgba(148, 163, 184, 0.18));
+  border-radius: 8px;
+  background: rgba(2, 6, 23, 0.44);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.player-suggestion small,
+.favorite-toggle {
+  margin-left: auto;
+  color: var(--text-secondary);
+}
+
+.player-suggestion.muted,
+.live-empty-state {
+  color: var(--text-secondary);
+}
+
+.live-idle-primary {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 14px;
+}
+
+.live-idle-primary svg {
+  width: 34px;
+  height: 34px;
+  color: var(--accent-green, #22c55e);
+}
+
+.section-heading-row {
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.section-heading-row > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.section-heading-row h2,
+.section-heading-row h3 {
+  margin: 0;
+}
+
+.section-heading-row span {
+  color: var(--text-secondary);
+}
+
+.spectator-match-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 14px;
+}
+
+.spectator-match-card {
+  display: grid;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--border-default, rgba(148, 163, 184, 0.18));
+  border-radius: 10px;
+  background: rgba(2, 6, 23, 0.42);
+}
+
+.spectator-match-meta {
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.spectator-match-meta span {
+  color: var(--text-secondary);
+}
+
+.spectator-teams {
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.spectator-hero-strip {
+  display: flex;
+}
+
+.spectator-hero-strip img,
+.spectator-hero-placeholder {
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  object-fit: cover;
+  margin-right: -5px;
+  background: rgba(30, 41, 59, 0.9);
+}
+
+.spectator-vs {
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.spectator-warning-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.live-hero-summary {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 16px;
+  align-items: center;
+}
+
+.live-hero-summary img {
+  width: 78px;
+  height: 78px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+.live-eyebrow {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--accent-cyan, #06b6d4);
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.live-coach-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+  gap: 20px;
+  align-items: start;
+}
+
+.live-coach-main-column,
+.coach-action-panel {
+  display: grid;
+  gap: 20px;
+}
+
+.team-board-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.team-board-column {
+  border-radius: 10px;
+  border: 1px solid var(--border-default, rgba(148, 163, 184, 0.18));
+  overflow: hidden;
+}
+
+.team-board-column-title {
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+  background: rgba(2, 6, 23, 0.42);
+}
+
+.team-board-column-title h3 {
+  margin: 0 auto 0 0;
+}
+
+.team-board-column-title span {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.team-board-players {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+}
+
+.team-board-player {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: rgba(15, 23, 42, 0.5);
+}
+
+.team-board-player.is-local {
+  border-color: rgba(34, 197, 94, 0.45);
+}
+
+.team-board-player.is-lane-opponent {
+  border-color: rgba(239, 68, 68, 0.5);
+}
+
+.team-board-player.is-lane-partner {
+  border-color: rgba(59, 130, 246, 0.55);
+}
+
+.team-board-hero-button {
+  min-width: 0;
+  gap: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.team-board-hero-button img,
+.hero-avatar-placeholder {
+  width: 42px;
+  height: 42px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: rgba(30, 41, 59, 0.9);
+}
+
+.team-board-hero-button span {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.team-board-hero-button strong,
+.item-checklist-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.team-board-hero-button small {
+  color: var(--text-secondary);
+}
+
+.coach-target-button {
+  min-height: 30px;
+  border: 1px solid var(--border-default, rgba(148, 163, 184, 0.22));
+  border-radius: 6px;
+  background: rgba(30, 41, 59, 0.8);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.live-segmented-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.live-segmented-tabs button {
+  min-height: 36px;
+  border: 1px solid var(--border-default, rgba(148, 163, 184, 0.18));
+  border-radius: 8px;
+  background: rgba(2, 6, 23, 0.36);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.live-segmented-tabs button.active {
+  border-color: rgba(6, 182, 212, 0.55);
+  color: var(--text-primary);
+  background: rgba(8, 145, 178, 0.22);
+}
+
+.item-checklist-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.item-checklist-card {
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border-default, rgba(148, 163, 184, 0.18));
+  border-radius: 10px;
+  background: rgba(2, 6, 23, 0.42);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.item-checklist-card.is-purchased {
+  opacity: 0.62;
+  border-color: rgba(34, 197, 94, 0.4);
+}
+
+.item-checklist-card.phase-match {
+  box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.25);
+}
+
+.item-checklist-image {
+  justify-content: space-between;
+}
+
+.item-checklist-image img {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.item-checklist-meta,
+.item-checklist-tag {
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+}
+
+.item-checklist-tag {
+  display: inline-flex;
+  width: fit-content;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(239, 68, 68, 0.16);
+  color: #fecaca;
+}
+
+.item-checklist-tag.phase {
+  background: rgba(245, 158, 11, 0.15);
+  color: #fde68a;
+}
+
+.coach-action-panel {
+  position: sticky;
+  top: 16px;
+}
+
+.coach-now-card {
+  display: grid;
+  gap: 8px;
+}
+
+.coach-now-card h2,
+.coach-signal-card h3,
+.coach-phase-card h3 {
+  margin: 0;
+}
+
+.coach-now-card p,
+.coach-signal-card p {
+  margin: 0;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.coach-now-label,
+.coach-card-heading {
+  gap: 8px;
+  color: var(--accent-cyan, #06b6d4);
+  font-weight: 800;
+}
+
+.coach-now-card.danger {
+  border-color: rgba(239, 68, 68, 0.45);
+}
+
+.coach-now-card.warning,
+.coach-signal-card.warning {
+  border-color: rgba(245, 158, 11, 0.42);
+}
+
+.coach-now-card.advantage,
+.coach-signal-card.advantage {
+  border-color: rgba(34, 197, 94, 0.42);
+}
+
+.coach-phase-card ul {
+  margin: 12px 0 0;
+  padding-left: 18px;
+  color: var(--text-secondary);
+}
+
+.coach-signal-card {
+  display: grid;
+  gap: 10px;
+}
+
+.coach-action-panel .win-prediction {
+  margin: 0;
+}
+
+@media (max-width: 1100px) {
+  .live-coach-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .coach-action-panel {
+    position: static;
+  }
+}
+
+@media (max-width: 760px) {
+  .live-game-v2-header,
+  .player-setup-form,
+  .team-board-grid,
+  .live-hero-summary,
+  .live-idle-primary {
+    grid-template-columns: 1fr;
+  }
+
+  .live-game-v2-statusbar {
+    justify-content: flex-start;
+  }
+
+  .live-segmented-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .spectator-warning-banner,
+  .section-heading-row,
+  .player-setup-current {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .team-board-player {
+    grid-template-columns: 1fr;
+  }
+}

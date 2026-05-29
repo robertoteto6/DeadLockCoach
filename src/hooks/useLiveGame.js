@@ -527,6 +527,7 @@ export function useLiveGame() {
     refresh,
     getElapsedTime,
     getGamePhase,
+    mode: spectatingMatchId ? 'spectator' : resolvedSteamId ? 'player' : 'setup',
     isInGame: gameState === 'in_game',
     isSearching: gameState === 'searching',
     isGameEnded: gameState === 'game_ended',

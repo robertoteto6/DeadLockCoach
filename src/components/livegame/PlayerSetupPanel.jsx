@@ -1,0 +1,158 @@
+import { useEffect, useState } from "react";
+import { searchSteamPlayer } from "../../api/deadlockApi";
+import { TargetIcon, UserIcon } from "../common/Icon";
+
+export default function PlayerSetupPanel({
+  steamId,
+  playerProfiles = [],
+  isEditing,
+  isResolving,
+  onEdit,
+  onCancel,
+  onSubmit,
+  onSelectFavorite,
+  onToggleFavoriteProfile,
+  isPlayerFavorite,
+}) {
+  const [inputValue, setInputValue] = useState(steamId || "");
+  const [suggestedPlayers, setSuggestedPlayers] = useState([]);
+  const [isSearching, setIsSearching] = useState(false);
+
+  useEffect(() => {
+    const query = inputValue.trim();
+    if (!query || query.length < 2 || /^\d+$/.test(query)) {
+      return undefined;
+    }
+
+    let active = true;
+    const timer = setTimeout(async () => {
+      setIsSearching(true);
+      try {
+        const result = await searchSteamPlayer(query);
+        if (!active) return;
+        setSuggestedPlayers(Array.isArray(result) ? result.slice(0, 5) : result ? [result] : []);
+      } catch {
+        if (active) setSuggestedPlayers([]);
+      } finally {
+        if (active) setIsSearching(false);
+      }
+    }, 400);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [inputValue]);
+
+  const submit = (event) => {
+    event.preventDefault();
+    onSubmit(inputValue);
+    setSuggestedPlayers([]);
+  };
+
+  return (
+    <section className="player-setup-panel">
+      <div className="player-setup-copy">
+        <UserIcon />
+        <div>
+          <h2>Tu cuenta de Steam</h2>
+          <p>La deteccion automatica se centra en tu partida activa. Puedes usar Steam ID o nombre.</p>
+        </div>
+      </div>
+
+      {isEditing ? (
+        <div className="player-setup-form-wrap">
+          <form className="player-setup-form" onSubmit={submit}>
+            <div className="live-input-shell">
+              <TargetIcon />
+              <input
+                value={inputValue}
+                onChange={(event) => {
+                  const nextValue = event.target.value;
+                  setInputValue(nextValue);
+                  if (!nextValue.trim() || nextValue.trim().length < 2 || /^\d+$/.test(nextValue.trim())) {
+                    setSuggestedPlayers([]);
+                  }
+                }}
+                placeholder="Steam ID o nombre de usuario"
+                aria-label="Steam ID o nombre de usuario"
+              />
+            </div>
+            <button className="live-primary-button" type="submit" disabled={isResolving || !inputValue.trim()}>
+              {isResolving ? "Buscando..." : "Guardar"}
+            </button>
+            {steamId && (
+              <button className="live-secondary-button" type="button" onClick={onCancel}>
+                Cancelar
+              </button>
+            )}
+          </form>
+
+          {(isSearching || suggestedPlayers.length > 0) && (
+            <div className="player-suggestions">
+              {isSearching && <div className="player-suggestion muted">Buscando jugadores...</div>}
+              {suggestedPlayers.map((player) => {
+                const accountId = String(player.account_id || player.steam_account_id);
+                const name = player.personaname || player.name || player.persona_name || `Jugador #${accountId}`;
+                return (
+                  <button
+                    key={accountId}
+                    className="player-suggestion"
+                    type="button"
+                    onClick={() => {
+                      setInputValue(accountId);
+                      onSubmit(accountId);
+                      setSuggestedPlayers([]);
+                    }}
+                  >
+                    {player.avatar || player.avatarfull || player.avatar_url ? (
+                      <img src={player.avatar || player.avatarfull || player.avatar_url} alt="" />
+                    ) : (
+                      <span className="player-suggestion-avatar" />
+                    )}
+                    <span>{name}</span>
+                    <small>#{accountId}</small>
+                    <span
+                      className="favorite-toggle"
+                      role="button"
+                      tabIndex={0}
+                      onClick={(event) => onToggleFavoriteProfile(event, player)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" || event.key === " ") onToggleFavoriteProfile(event, player);
+                      }}
+                    >
+                      {isPlayerFavorite(accountId) ? "Guardado" : "Guardar"}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="player-setup-current">
+          <span>{steamId ? `Steam ID ${steamId}` : "Sin cuenta configurada"}</span>
+          <button className="live-secondary-button" onClick={onEdit}>
+            {steamId ? "Cambiar" : "Configurar"}
+          </button>
+        </div>
+      )}
+
+      {playerProfiles.length > 0 && (
+        <div className="favorite-profiles">
+          {playerProfiles.slice(0, 5).map((profile) => (
+            <button
+              key={profile.accountId}
+              className="favorite-profile-chip"
+              type="button"
+              onClick={() => onSelectFavorite(profile.accountId)}
+            >
+              {profile.avatarUrl && <img src={profile.avatarUrl} alt="" />}
+              <span>{profile.playerName}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
