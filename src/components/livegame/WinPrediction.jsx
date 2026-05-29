@@ -1,9 +1,9 @@
-import { predictWinChance } from "../../utils/predictWinChance";
 import { TrendingUpIcon, TrendingDownIcon, MinusIcon, TargetIcon } from "../common/Icon";
 import "./WinPrediction.css";
 
-export default function WinPrediction({ matchData, heroMap, counterStats, heroStats = null }) {
-  const prediction = predictWinChance(matchData, heroMap, counterStats, heroStats);
+export default function WinPrediction({ prediction }) {
+  if (!prediction) return null;
+  const teamScaling = prediction.teamScaling || null;
 
   const getConfidenceColor = (confidence) => {
     switch (confidence) {
@@ -156,6 +156,52 @@ export default function WinPrediction({ matchData, heroMap, counterStats, heroSt
                 }} 
               />
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Scaling Timeline Curve */}
+      {teamScaling && (
+        <div className="scaling-timeline-section">
+          <h4>📊 Curva de Escalado & Poder de Equipos</h4>
+          <div className="scaling-timeline-grid">
+            {['early', 'mid', 'late'].map((phase) => {
+              const myVal = teamScaling.myScores[phase];
+              const enemyVal = teamScaling.enemyScores[phase];
+              const isFavored = myVal >= enemyVal;
+              const phaseLabel = phase === 'early' 
+                ? 'Early Game (0-10m)' 
+                : phase === 'mid' 
+                  ? 'Mid Game (10-25m)' 
+                  : 'Late Game (25m+)';
+              return (
+                <div key={phase} className={`scaling-phase-card ${phase} ${isFavored ? 'favored' : 'unfavored'}`}>
+                  <span className="phase-card-title">{phaseLabel}</span>
+                  <div className="phase-bars-comparison">
+                    <div className="phase-bar-item mine">
+                      <span className="team-indicator">Tus Héroes</span>
+                      <div className="bar-outer">
+                        <div className="bar-inner my-team" style={{ width: `${myVal}%` }} />
+                      </div>
+                      <span className="score-val">{myVal}%</span>
+                    </div>
+                    <div className="phase-bar-item enemy">
+                      <span className="team-indicator">Enemigos</span>
+                      <div className="bar-outer">
+                        <div className="bar-inner enemy-team" style={{ width: `${enemyVal}%` }} />
+                      </div>
+                      <span className="score-val">{enemyVal}%</span>
+                    </div>
+                  </div>
+                  <div className="phase-outcome-tip">
+                    {isFavored 
+                      ? '🟢 Composición con ventaja en esta fase' 
+                      : '🔴 Desventaja en esta fase. ¡Jugad con cautela!'
+                    }
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

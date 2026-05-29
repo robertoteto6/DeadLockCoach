@@ -1,6 +1,14 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { getHeroCounterStats, getAbilityOrderStats, getItemStats, getPlayerMatchHistory, getMatchMetadata, searchSteamPlayer } from '../api/deadlockApi';
+import {
+  getHeroCounterStats,
+  getAbilityOrderStats,
+  getItemStats,
+  getPlayerMatchHistory,
+  getMatchMetadata,
+  searchSteamPlayer,
+  getActiveMatches,
+} from '../api/deadlockApi';
 import { useAudioAlerts } from '../utils/audioAlerts';
 import { readStorage, readStorageJSON, writeStorage, writeStorageJSON } from '../utils/shared';
 
@@ -33,6 +41,7 @@ const normalizeStartTime = (match) => match?.start_time ?? match?.startTime ?? n
 const normalizeDuration = (match) => match?.duration_seconds ?? match?.duration ?? 0;
 const normalizeEndTime = (match) => match?.end_time ?? match?.endTime ?? null;
 const normalizeOutcome = (match) => match?.match_outcome ?? match?.outcome ?? null;
+const normalizeTeam = (team) => (team === 'amber' || team === 2 || team === '2' ? 'amber' : 'sapphire');
 const isNumericId = (value) => /^\d+$/.test(String(value || '').trim());
 const getLocalPlayer = (players, resolvedId) => players?.find((player) => String(player.account_id) === String(resolvedId) || String(player.steam_id) === String(resolvedId)) || null;
 const isLiveMatch = (match) => {
@@ -50,7 +59,7 @@ const isLiveMatch = (match) => {
 
 /**
  * Hook para detectar y monitorear partidas en vivo de Deadlock
- * Usa Steam ID para consultar partidas activas periódicamente
+ * Usa Steam ID para consultar partidas activas periódicamente o permite espectar partidas pro activas
  */
 export function useLiveGame() {
   const [steamId, setSteamId] = useState(() => readStorage(STEAM_ID_KEY));
@@ -63,6 +72,13 @@ export function useLiveGame() {
   const [abilityOrderStats, setAbilityOrderStats] = useState(null);
   const [heroItemStats, setHeroItemStats] = useState(null);
   const [notifications, setNotifications] = useState([]);
+
+  // Nuevos estados para modo espectador e interactividad pro
+  const [spectatingMatchId, setSpectatingMatchId] = useState(null);
+  const [coachedHeroId, setCoachedHeroId] = useState(null);
+  const [activeMatches, setActiveMatches] = useState([]);
+  const [loadingActiveMatches, setLoadingActiveMatches] = useState(false);
+
   const abortRef = useRef(null);
   const notificationTimersRef = useRef([]);
   const previousPhaseRef = useRef(null);
@@ -85,6 +101,36 @@ export function useLiveGame() {
     setHeroItemStats(null);
     lastAnalyzedHeroRef.current = null;
   }, []);
+
+  // Carga de partidas activas del servidor (High-MMR)
+  const fetchActiveMatches = useCallback(async () => {
+    setLoadingActiveMatches(true);
+    try {
+      const data = await getActiveMatches();
+      if (Array.isArray(data)) {
+        setActiveMatches(data);
+      } else {
+        setActiveMatches([]);
+      }
+    } catch (err) {
+      console.error("Error al cargar partidas activas:", err);
+      setActiveMatches([]);
+    } finally {
+      setLoadingActiveMatches(false);
+    }
+  }, []);
+
+  // Cargar partidas activas al montar e intervalo
+  useEffect(() => {
+    fetchActiveMatches();
+    const timer = setInterval(fetchActiveMatches, 30000);
+    return () => clearInterval(timer);
+  }, [fetchActiveMatches]);
+
+  // Limpiar analíticas cuando cambia el héroe entrenado o la partida espectada
+  useEffect(() => {
+    clearMatchAnalytics();
+  }, [spectatingMatchId, coachedHeroId, clearMatchAnalytics]);
 
   // Resolve Steam username to numeric account ID via API
   const resolveSteamId = useCallback(async (input) => {
@@ -139,6 +185,7 @@ export function useLiveGame() {
           setResolvedSteamId(resolved);
           setError(null);
           setGameState('idle');
+          setSpectatingMatchId(null); // Quitar modo espectador si introduce su Steam ID
         }
       } catch (err) {
         setError(err.message);
@@ -155,6 +202,8 @@ export function useLiveGame() {
       setError(null);
       setGameState('idle');
       setMatchData(null);
+      setSpectatingMatchId(null);
+      setCoachedHeroId(null);
       clearMatchAnalytics();
       setNotifications([]);
     }
@@ -181,7 +230,9 @@ export function useLiveGame() {
   // Check for active match
   const checkActiveMatch = useCallback(async () => {
     const currentResolvedId = resolvedSteamIdRef.current;
-    if (!currentResolvedId) {
+    
+    // Si no hay cuenta vinculada ni se está espectando, no buscar
+    if (!currentResolvedId && !spectatingMatchId) {
       setGameState('idle');
       setMatchData(null);
       clearMatchAnalytics();
@@ -199,63 +250,75 @@ export function useLiveGame() {
     setError(null);
 
     try {
-      const matches = await getPlayerMatchHistory(currentResolvedId, {
-        signal: abortRef.current.signal,
-        skipCache: true,
-        params: { limit: 3 },
-      });
+      let latestMatchId = null;
+      let latestStartTime = null;
+      let latestDuration = 0;
+      let isLive = false;
+      let latestMatch = null;
 
-      if (!Array.isArray(matches) || matches.length === 0) {
-        const currentMatch = matchDataRef.current;
-        const currentState = gameStateRef.current;
-        if (currentMatch && currentState === 'in_game') {
-          setGameState('game_ended');
-          addNotification({
-            type: 'info',
-            title: 'Partida finalizada',
-            message: `Partida #${currentMatch.matchId} ha terminado`,
-          });
+      if (spectatingMatchId) {
+        latestMatchId = spectatingMatchId;
+        isLive = true;
+      } else {
+        const matches = await getPlayerMatchHistory(currentResolvedId, {
+          signal: abortRef.current.signal,
+          skipCache: true,
+          params: { limit: 3 },
+        });
 
-          try {
-            const history = normalizeMatchHistory(readStorageJSON(LAST_MATCH_KEY, []));
-            history.unshift({
-              matchId: currentMatch.matchId,
-              startTime: currentMatch.startTime,
-              duration: currentMatch.duration,
-              heroId: currentMatch.playerHeroId,
-              timestamp: Date.now(),
+        if (!Array.isArray(matches) || matches.length === 0) {
+          const currentMatch = matchDataRef.current;
+          const currentState = gameStateRef.current;
+          if (currentMatch && currentState === 'in_game') {
+            setGameState('game_ended');
+            addNotification({
+              type: 'info',
+              title: 'Partida finalizada',
+              message: `Partida #${currentMatch.matchId} ha terminado`,
             });
-            writeStorageJSON(LAST_MATCH_KEY, history.slice(0, 10));
-          } catch {
-            // Ignore history persistence issues.
+
+            try {
+              const history = normalizeMatchHistory(readStorageJSON(LAST_MATCH_KEY, []));
+              history.unshift({
+                matchId: currentMatch.matchId,
+                startTime: currentMatch.startTime,
+                duration: currentMatch.duration,
+                heroId: currentMatch.playerHeroId,
+                timestamp: Date.now(),
+              });
+              writeStorageJSON(LAST_MATCH_KEY, history.slice(0, 10));
+            } catch {
+              // Ignore history persistence issues.
+            }
+
+            clearMatchAnalytics();
+            if (gameEndTimeoutRef.current) clearTimeout(gameEndTimeoutRef.current);
+            gameEndTimeoutRef.current = setTimeout(() => {
+              setGameState('idle');
+              setMatchData(null);
+            }, 3000);
+            return;
           }
 
+          setGameState('idle');
+          setMatchData(null);
           clearMatchAnalytics();
-          if (gameEndTimeoutRef.current) clearTimeout(gameEndTimeoutRef.current);
-          gameEndTimeoutRef.current = setTimeout(() => {
-            setGameState('idle');
-            setMatchData(null);
-          }, 3000);
           return;
         }
 
-        setGameState('idle');
-        setMatchData(null);
-        clearMatchAnalytics();
-        return;
-      }
+        latestMatch = matches.find((match) => normalizeMatchId(match)) || null;
+        latestMatchId = normalizeMatchId(latestMatch);
+        latestStartTime = normalizeStartTime(latestMatch);
+        if (!latestMatchId || !latestStartTime) {
+          setGameState('idle');
+          setMatchData(null);
+          clearMatchAnalytics();
+          return;
+        }
 
-      const latestMatch = matches.find((match) => normalizeMatchId(match)) || null;
-      const latestMatchId = normalizeMatchId(latestMatch);
-      const latestStartTime = normalizeStartTime(latestMatch);
-      if (!latestMatchId || !latestStartTime) {
-        setGameState('idle');
-        setMatchData(null);
-        clearMatchAnalytics();
-        return;
+        isLive = isLiveMatch(latestMatch);
+        latestDuration = normalizeDuration(latestMatch);
       }
-
-      const isLive = isLiveMatch(latestMatch);
 
       const isNewMatch = matchDataRef.current?.matchId !== latestMatchId;
 
@@ -271,42 +334,65 @@ export function useLiveGame() {
         });
 
         const players = Array.isArray(matchDetails?.players) ? matchDetails.players : [];
-        const localPlayer = getLocalPlayer(players, currentResolvedId);
+        
+        let localPlayer = null;
+        if (spectatingMatchId) {
+          // Si espectamos y hay un coachedHeroId, enfocar ahí. Si no, elegir al primer jugador.
+          if (coachedHeroId) {
+            localPlayer = players.find(p => p.hero_id === coachedHeroId) || null;
+          }
+          if (!localPlayer) {
+            localPlayer = players[0] || null;
+          }
+        } else {
+          localPlayer = getLocalPlayer(players, currentResolvedId);
+        }
+
         const playerHeroId = localPlayer?.hero_id ?? null;
+        const playerSlot = localPlayer?.player_slot;
+        const playerTeam = normalizeTeam(localPlayer?.team);
+
+        // Si se está espectando, el coachedHeroId por defecto es el del héroe analizado si no se ha configurado uno manual
+        const resolvedCoachedHeroId = coachedHeroId || playerHeroId;
+
         const playersWithLocal = players.map((player) => ({
           ...player,
-          is_local: String(player.account_id) === String(currentResolvedId) || String(player.steam_id) === String(currentResolvedId),
+          is_local: spectatingMatchId
+            ? player.hero_id === resolvedCoachedHeroId
+            : String(player.account_id) === String(currentResolvedId) || String(player.steam_id) === String(currentResolvedId),
         }));
 
         setMatchData({
           matchId: latestMatchId,
-          startTime: latestStartTime,
-          duration: normalizeDuration(latestMatch),
+          startTime: latestStartTime || matchDetails?.start_time || Math.floor(Date.now() / 1000) - (matchDetails?.duration_seconds || 0),
+          duration: latestDuration || matchDetails?.duration_seconds || 0,
           teams: Array.isArray(matchDetails?.teams) ? matchDetails.teams : [],
           players: playersWithLocal,
-          playerTeam: localPlayer?.team || 'amber',
-          playerHeroId,
-          playerSlot: localPlayer?.player_slot,
+          playerTeam,
+          playerHeroId: resolvedCoachedHeroId,
+          playerSlot,
           isLive: true,
+          isSpectating: !!spectatingMatchId,
         });
         setGameState('in_game');
 
         if (isNewMatch && gameStateRef.current !== 'in_game') {
           addNotification({
             type: 'success',
-            title: '¡Partida detectada!',
-            message: `Partida #${latestMatchId} iniciada`,
+            title: spectatingMatchId ? '¡Espectando Partida!' : '¡Partida detectada!',
+            message: `Analizando partida #${latestMatchId}`,
           });
         }
 
-        if (playerHeroId && playerHeroId !== lastAnalyzedHeroRef.current) {
-          lastAnalyzedHeroRef.current = playerHeroId;
+        const targetHeroId = resolvedCoachedHeroId;
+        if (targetHeroId && targetHeroId !== lastAnalyzedHeroRef.current) {
+          lastAnalyzedHeroRef.current = targetHeroId;
           try {
             const analyticsSignal = abortRef.current?.signal;
             const [counters, abilities, items] = await Promise.allSettled([
-              getHeroCounterStats({ hero_id: playerHeroId }, { signal: analyticsSignal }),
-              getAbilityOrderStats(playerHeroId, {}, { signal: analyticsSignal }),
-              getItemStats({ hero_id: playerHeroId }, { signal: analyticsSignal }),
+              getHeroCounterStats({ hero_id: targetHeroId }, { signal: analyticsSignal }),
+              getAbilityOrderStats(targetHeroId, {}, { signal: analyticsSignal }),
+              getItemStats({ hero_id: targetHeroId }, { signal: analyticsSignal }),
             ]);
             if (counters.status === 'fulfilled') setCounterStats(counters.value);
             if (abilities.status === 'fulfilled') setAbilityOrderStats(abilities.value);
@@ -327,11 +413,11 @@ export function useLiveGame() {
       setError(err?.message || 'Error desconocido');
       setGameState('error');
     }
-  }, [clearMatchAnalytics, addNotification]);
+  }, [clearMatchAnalytics, addNotification, spectatingMatchId, coachedHeroId]);
 
   // Start/stop polling with dynamic interval (recursive setTimeout)
   useEffect(() => {
-    if (resolvedSteamId) {
+    if (resolvedSteamId || spectatingMatchId) {
       let timeoutId = null;
       let cancelled = false;
 
@@ -360,7 +446,7 @@ export function useLiveGame() {
     setLastUpdated(null);
     if (gameEndTimeoutRef.current) clearTimeout(gameEndTimeoutRef.current);
 
-  }, [resolvedSteamId, checkActiveMatch, clearMatchAnalytics]);
+  }, [resolvedSteamId, spectatingMatchId, checkActiveMatch, clearMatchAnalytics]);
 
   // Manual refresh
   const refresh = useCallback(() => {
@@ -453,5 +539,13 @@ export function useLiveGame() {
     audioEnabled: audio.enabled,
     toggleAudio: audio.toggle,
     clearMatchAnalytics,
+    // Nuevas variables expuestas
+    spectatingMatchId,
+    setSpectatingMatchId,
+    coachedHeroId,
+    setCoachedHeroId,
+    activeMatches,
+    loadingActiveMatches,
+    fetchActiveMatches
   };
 }

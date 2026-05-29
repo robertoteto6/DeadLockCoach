@@ -8,6 +8,7 @@ import {
   analyzeBestAbilityOrder,
   getPhaseCounterTips,
   getLaneMatchupTips,
+  getDuoSynergyTips,
 } from "../utils/coachingEngine";
 import { useFavorites } from "../hooks/useFavorites";
 import { PageLoader } from "../components/common/LoadingSkeleton";
@@ -27,6 +28,7 @@ import {
 import LiveGameOverlay from "../components/livegame/LiveGameOverlay";
 import ToastNotifications from "../components/livegame/ToastNotifications";
 import WinPrediction from "../components/livegame/WinPrediction";
+import { predictWinChance } from "../utils/predictWinChance";
 import "./LiveGame.css";
 
 // Icons
@@ -91,6 +93,13 @@ export default function LiveGame() {
     audioEnabled,
     toggleAudio,
     getRecentMatches,
+    // Spectator properties
+    spectatingMatchId,
+    setSpectatingMatchId,
+    setCoachedHeroId,
+    activeMatches,
+    loadingActiveMatches,
+    fetchActiveMatches,
   } = useLiveGame();
 
   const [inputSteamId, setInputSteamId] = useState(steamId);
@@ -99,9 +108,15 @@ export default function LiveGame() {
   const [overlayMode, setOverlayMode] = useState(false);
   const { heroMap, heroStats, items, itemMap, heroesLoading, itemsLoading } = useData();
 
+  const prediction = useMemo(() => {
+    if (!matchData?.players || !heroMap) return null;
+    return predictWinChance(matchData, heroMap, counterStats, heroStats);
+  }, [matchData, heroMap, counterStats, heroStats]);
+
   // Autocomplete and selection states
   const [suggestedPlayers, setSuggestedPlayers] = useState([]);
   const [isSearchingAutocomplete, setIsSearchingAutocomplete] = useState(false);
+  
   const [purchasedItemsState, setPurchasedItemsState] = useState({
     matchId: null,
     itemIds: [],
@@ -110,15 +125,55 @@ export default function LiveGame() {
     matchId: null,
     heroNames: [],
   });
+  const [lanePartnerState, setLanePartnerState] = useState({
+    matchId: null,
+    heroName: null,
+  });
+  const [itemCategory, setItemCategory] = useState("all"); // "all", "weapon", "vitality", "spirit"
 
   const { playerProfiles, addPlayerProfile, removePlayerProfile, isPlayerFavorite } =
     useFavorites();
 
   const currentMatchId = matchData?.matchId ?? null;
-  const purchasedItems =
-    purchasedItemsState.matchId === currentMatchId ? purchasedItemsState.itemIds : [];
-  const laneOpponents =
-    laneOpponentsState.matchId === currentMatchId ? laneOpponentsState.heroNames : [];
+  
+  const purchasedItems = useMemo(() => (
+    purchasedItemsState.matchId === currentMatchId ? purchasedItemsState.itemIds : []
+  ), [purchasedItemsState, currentMatchId]);
+
+  const laneOpponents = useMemo(() => (
+    laneOpponentsState.matchId === currentMatchId ? laneOpponentsState.heroNames : []
+  ), [laneOpponentsState, currentMatchId]);
+
+  const lanePartner = useMemo(() => (
+    lanePartnerState.matchId === currentMatchId ? lanePartnerState.heroName : null
+  ), [lanePartnerState, currentMatchId]);
+
+  // Keyboard Shortcuts integration
+  useEffect(() => {
+    const handleKeys = (e) => {
+      const isTyping = ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName);
+      if (isTyping) return;
+
+      if (e.key.toLowerCase() === "r") {
+        e.preventDefault();
+        refresh();
+        if (!isInGame) {
+          fetchActiveMatches();
+        }
+      }
+      if (e.key.toLowerCase() === "m" && isInGame) {
+        e.preventDefault();
+        setOverlayMode((prev) => !prev);
+      }
+      if (e.key === "Escape" && spectatingMatchId) {
+        e.preventDefault();
+        setSpectatingMatchId(null);
+        setCoachedHeroId(null);
+      }
+    };
+    window.addEventListener("keydown", handleKeys);
+    return () => window.removeEventListener("keydown", handleKeys);
+  }, [isInGame, refresh, fetchActiveMatches, spectatingMatchId, setSpectatingMatchId, setCoachedHeroId]);
 
   // Autocomplete search effect
   useEffect(() => {
@@ -226,6 +281,35 @@ export default function LiveGame() {
     });
   };
 
+  const handleToggleLanePartner = (player) => {
+    // Cannot make the coached hero their own lane partner
+    if (player.hero_id === matchData?.playerHeroId) return;
+
+    setLanePartnerState((prev) => {
+      const partnerHero = prev.matchId === currentMatchId ? prev.heroName : null;
+      const nextHero = player.heroName;
+      if (partnerHero === nextHero) {
+        return {
+          matchId: currentMatchId,
+          heroName: null,
+        };
+      }
+      return {
+        matchId: currentMatchId,
+        heroName: nextHero,
+      };
+    });
+  };
+
+  const handleSelectCoachedHero = (player) => {
+    setCoachedHeroId(player.hero_id);
+    // Clear lane partner when changing target focus
+    setLanePartnerState({
+      matchId: currentMatchId,
+      heroName: null,
+    });
+  };
+
   // Get player's hero
   const playerHero = useMemo(() => {
     if (!matchData?.playerHeroId || !heroMap) return null;
@@ -309,7 +393,7 @@ export default function LiveGame() {
     return analyzeBestAbilityOrder(abilityOrderStats);
   }, [abilityOrderStats]);
 
-  // Phase-based item recommendations using heroItemStats from hook
+  // Phase-based item recommendations with categorized tabs and reactive counter tags
   const itemRecommendations = useMemo(() => {
     if (!playerHero || !heroItemStats || !items) return [];
 
@@ -323,14 +407,14 @@ export default function LiveGame() {
       });
 
     const phaseKeywords = {
-      early: ["sprint", "charge", "regen", "boots"],
-      mid: ["damage", "power", "armor", "points"],
-      late: ["upgrade", "ultimate", "health", "resist"],
+      early: ["sprint", "charge", "regen", "boots", "heal", "health", "extra"],
+      mid: ["damage", "power", "armor", "points", "bullet", "spirit", "shield"],
+      late: ["upgrade", "ultimate", "health", "resist", "leech", "unbreakable"],
     };
     const keywords = phaseKeywords[gamePhase] || [];
 
     const recommendations = sortedItems
-      .slice(0, 12)
+      .slice(0, 24) // Search through more items to find reactive counters
       .map((itemStat) => {
         const item = itemMap[itemStat.item_id];
         if (!item) return null;
@@ -342,18 +426,108 @@ export default function LiveGame() {
             item.name?.toLowerCase().includes(kw) || item.description?.toLowerCase().includes(kw)
         );
 
+        // Reactive tags and boost logic
+        let reactiveTag = null;
+        let priorityBoost = 0;
+
+        const opponentNames = laneOpponents.map((name) => name.toLowerCase());
+        const hasHealThreat = opponentNames.some(
+          (name) =>
+            name.includes("abrams") ||
+            name.includes("kelvin") ||
+            name.includes("ivy") ||
+            name.includes("geist")
+        );
+        const hasSpiritThreat = opponentNames.some(
+          (name) =>
+            name.includes("seven") ||
+            name.includes("bebop") ||
+            name.includes("geist") ||
+            name.includes("infernus")
+        );
+        const hasMobilityThreat = opponentNames.some(
+          (name) =>
+            name.includes("haze") ||
+            name.includes("wraith") ||
+            name.includes("pocket") ||
+            name.includes("lash")
+        );
+
+        const itemNameLower = item.name?.toLowerCase() || "";
+        const itemDescLower = item.description?.toLowerCase() || "";
+
+        if (
+          hasHealThreat &&
+          (itemNameLower.includes("healbane") ||
+            itemDescLower.includes("healing reduction") ||
+            itemDescLower.includes("anti-heal"))
+        ) {
+          reactiveTag = "⚠️ Anti-Curación (vs Abrams/Kelvin)";
+          priorityBoost = 15;
+        } else if (
+          hasSpiritThreat &&
+          (itemNameLower.includes("spirit armor") ||
+            itemNameLower.includes("spirit resist") ||
+            itemNameLower.includes("silencer"))
+        ) {
+          reactiveTag = "⚠️ Resistencia Espíritu (vs Seven/Bebop)";
+          priorityBoost = 12;
+        } else if (
+          hasMobilityThreat &&
+          (itemNameLower.includes("slowing hex") ||
+            itemNameLower.includes("knockdown") ||
+            itemDescLower.includes("slow"))
+        ) {
+          reactiveTag = "⚠️ Control de Movilidad (vs Haze/Wraith)";
+          priorityBoost = 10;
+        }
+
         return {
           item,
           winRate,
-          priority: parseFloat(winRate) + (matchesPhase ? 5 : 0),
+          priority: parseFloat(winRate) + (matchesPhase ? 5 : 0) + priorityBoost,
           matchesPhase,
+          reactiveTag,
+          category:
+            item.class ||
+            (itemNameLower.includes("armor") || itemNameLower.includes("health")
+              ? "vitality"
+              : itemNameLower.includes("spirit") || itemNameLower.includes("magic")
+                ? "spirit"
+                : "weapon"),
         };
       })
       .filter(Boolean);
 
     recommendations.sort((a, b) => b.priority - a.priority);
-    return recommendations.slice(0, 6);
-  }, [playerHero, heroItemStats, items, itemMap, getGamePhase]);
+
+    // Apply category filtering
+    let filteredRecs = recommendations;
+    if (itemCategory !== "all") {
+      filteredRecs = recommendations.filter((rec) => {
+        const cl = String(rec.item.class || rec.category).toLowerCase();
+        if (itemCategory === "weapon")
+          return cl.includes("weapon") || cl.includes("orange") || cl.includes("damage");
+        if (itemCategory === "vitality")
+          return (
+            cl.includes("vitality") ||
+            cl.includes("green") ||
+            cl.includes("armor") ||
+            cl.includes("health")
+          );
+        if (itemCategory === "spirit")
+          return (
+            cl.includes("spirit") ||
+            cl.includes("purple") ||
+            cl.includes("magic") ||
+            cl.includes("ability")
+          );
+        return true;
+      });
+    }
+
+    return filteredRecs.slice(0, 6);
+  }, [playerHero, heroItemStats, items, itemMap, getGamePhase, laneOpponents, itemCategory]);
 
   // Handle Steam ID submission
   const handleSubmit = async (e) => {
@@ -418,7 +592,11 @@ export default function LiveGame() {
                   )}
                   {suggestedPlayers.map((player, idx) => {
                     const accountId = String(player.account_id || player.steam_account_id);
-                    const playerName = player.personaname || player.name || player.persona_name || `Jugador #${accountId}`;
+                    const playerName =
+                      player.personaname ||
+                      player.name ||
+                      player.persona_name ||
+                      `Jugador #${accountId}`;
                     const avatarUrl = player.avatarfull || player.avatar || player.avatar_url;
                     const isFav = isPlayerFavorite(accountId);
 
@@ -429,11 +607,7 @@ export default function LiveGame() {
                         onClick={() => handleSelectPlayer(accountId)}
                       >
                         {avatarUrl && (
-                          <img
-                            src={avatarUrl}
-                            alt=""
-                            className="autocomplete-avatar"
-                          />
+                          <img src={avatarUrl} alt="" className="autocomplete-avatar" />
                         )}
                         <span className="autocomplete-name">{playerName}</span>
                         <span className="autocomplete-id">ID: {accountId}</span>
@@ -454,7 +628,7 @@ export default function LiveGame() {
           ) : (
             <div className="steam-id-display">
               <SteamIcon />
-              <span className="steam-id-text">{steamId}</span>
+              <span className="steam-id-text">{steamId || "Espectando Partida Pro"}</span>
               <button onClick={() => setIsEditing(true)} className="btn-edit">
                 Cambiar
               </button>
@@ -510,7 +684,6 @@ export default function LiveGame() {
       )}
 
       {/* Status Messages */}
-
       {gameState === "searching" && (
         <div className="status-card searching">
           <div className="spinner" />
@@ -534,6 +707,22 @@ export default function LiveGame() {
       {/* Live Game Content */}
       {isInGame && matchData && (
         <div className="live-game-content">
+          {/* Spectator Warning Banner */}
+          {matchData.isSpectating && (
+            <div className="spectator-warning-banner">
+              <span>👁️ Estás analizando la partida pro en vivo #{matchData.matchId}.</span>
+              <button
+                onClick={() => {
+                  setSpectatingMatchId(null);
+                  setCoachedHeroId(null);
+                }}
+                className="btn-stop-spectating"
+              >
+                Salir de Partida Pro
+              </button>
+            </div>
+          )}
+
           {/* Match Header */}
           <div className="match-header">
             <div className="match-timer">
@@ -554,17 +743,17 @@ export default function LiveGame() {
           </div>
 
           <div className="game-layout">
-            {/* Left Column - Your Hero */}
+            {/* Left Column - Your Hero / Coached Hero */}
             <div className="hero-section">
               <h2>
-                <SwordIcon /> Tu Héroe
+                <SwordIcon /> Héroe Entrenado
               </h2>
               {playerHero ? (
                 <div className="hero-card-large">
                   <img
                     src={getHeroImageUrl(playerHero)}
                     alt={playerHero.name}
-                    className="hero-image-large"
+                    className="hero-image-large animate-glow"
                     onError={(e) => {
                       e.target.style.display = "none";
                     }}
@@ -598,12 +787,23 @@ export default function LiveGame() {
                     {teamCompositions.amber.map((player, idx) => {
                       const isEnemy = matchData.playerTeam !== "amber";
                       const isSelectedOpponent = laneOpponents.includes(player.heroName);
+                      const isCurrentCoached = player.hero_id === matchData.playerHeroId;
+                      const isLanePartner = lanePartner === player.heroName;
+
                       return (
                         <div
                           key={idx}
-                          className={`team-player ${isEnemy ? "enemy-lane-target" : ""} ${isSelectedOpponent ? "is-lane-opponent" : ""}`}
-                          onClick={isEnemy ? () => handleToggleLaneOpponent(player) : undefined}
-                          title={isEnemy ? "Haz clic para marcar como rival de línea" : undefined}
+                          className={`team-player ${isCurrentCoached ? "is-coached-active" : ""} ${isEnemy ? "enemy-lane-target" : "ally-lane-partner"} ${isSelectedOpponent ? "is-lane-opponent" : ""} ${isLanePartner ? "is-lane-partner" : ""}`}
+                          onClick={
+                            isEnemy
+                              ? () => handleToggleLaneOpponent(player)
+                              : () => handleToggleLanePartner(player)
+                          }
+                          title={
+                            isEnemy
+                              ? "Haz clic para marcar como rival de línea"
+                              : "Haz clic para marcar/desmarcar como compañero de línea"
+                          }
                         >
                           <img
                             src={getHeroImageUrl(heroMap[player.hero_id])}
@@ -615,8 +815,33 @@ export default function LiveGame() {
                           />
                           <span className="player-hero-name">{player.heroName}</span>
                           <span className={`role-tag ${player.heroRole}`}>{player.heroRole}</span>
-                          {player.is_local && <span className="you-badge">Tú</span>}
-                          {isSelectedOpponent && <span className="rival-badge">⚔️ Rival</span>}
+
+                          {isCurrentCoached && (
+                            <span className="coached-crown-badge" title="Héroe Entrenado Activo">
+                              👑 Entrenando
+                            </span>
+                          )}
+                          {isLanePartner && (
+                            <span className="partner-badge-handshake" title="Compañero de Línea 🤝">
+                              🤝 Dúo
+                            </span>
+                          )}
+
+                          {/* Coach this player trigger */}
+                          {!isCurrentCoached && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleSelectCoachedHero(player);
+                              }}
+                              className="btn-coach-this-hero"
+                              title="Hacer clic para entrenar a este héroe"
+                            >
+                              👑
+                            </button>
+                          )}
+
+                          {isEnemy && isSelectedOpponent && <span className="rival-badge">⚔️ Rival</span>}
                         </div>
                       );
                     })}
@@ -635,12 +860,23 @@ export default function LiveGame() {
                     {teamCompositions.sapphire.map((player, idx) => {
                       const isEnemy = matchData.playerTeam !== "sapphire";
                       const isSelectedOpponent = laneOpponents.includes(player.heroName);
+                      const isCurrentCoached = player.hero_id === matchData.playerHeroId;
+                      const isLanePartner = lanePartner === player.heroName;
+
                       return (
                         <div
                           key={idx}
-                          className={`team-player ${isEnemy ? "enemy-lane-target" : ""} ${isSelectedOpponent ? "is-lane-opponent" : ""}`}
-                          onClick={isEnemy ? () => handleToggleLaneOpponent(player) : undefined}
-                          title={isEnemy ? "Haz clic para marcar como rival de línea" : undefined}
+                          className={`team-player ${isCurrentCoached ? "is-coached-active" : ""} ${isEnemy ? "enemy-lane-target" : "ally-lane-partner"} ${isSelectedOpponent ? "is-lane-opponent" : ""} ${isLanePartner ? "is-lane-partner" : ""}`}
+                          onClick={
+                            isEnemy
+                              ? () => handleToggleLaneOpponent(player)
+                              : () => handleToggleLanePartner(player)
+                          }
+                          title={
+                            isEnemy
+                              ? "Haz clic para marcar como rival de línea"
+                              : "Haz clic para marcar/desmarcar como compañero de línea"
+                          }
                         >
                           <img
                             src={getHeroImageUrl(heroMap[player.hero_id])}
@@ -652,8 +888,33 @@ export default function LiveGame() {
                           />
                           <span className="player-hero-name">{player.heroName}</span>
                           <span className={`role-tag ${player.heroRole}`}>{player.heroRole}</span>
-                          {player.is_local && <span className="you-badge">Tú</span>}
-                          {isSelectedOpponent && <span className="rival-badge">⚔️ Rival</span>}
+
+                          {isCurrentCoached && (
+                            <span className="coached-crown-badge" title="Héroe Entrenado Activo">
+                              👑 Entrenando
+                            </span>
+                          )}
+                          {isLanePartner && (
+                            <span className="partner-badge-handshake" title="Compañero de Línea 🤝">
+                              🤝 Dúo
+                            </span>
+                          )}
+
+                          {/* Coach this player trigger */}
+                          {!isCurrentCoached && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleSelectCoachedHero(player);
+                              }}
+                              className="btn-coach-this-hero"
+                              title="Hacer clic para entrenar a este héroe"
+                            >
+                              👑
+                            </button>
+                          )}
+
+                          {isEnemy && isSelectedOpponent && <span className="rival-badge">⚔️ Rival</span>}
                         </div>
                       );
                     })}
@@ -685,6 +946,19 @@ export default function LiveGame() {
                 <h3>
                   <SwordIcon /> Entrenador de Línea
                 </h3>
+
+                {/* Duo partner synergy advice */}
+                {lanePartner && (
+                  <div className="lane-partner-duo-tip-card">
+                    <div className="lane-tip-header">
+                      <span className="lane-tip-vs">
+                        🤝 Sinergia Dúo: {playerHero?.name} + {lanePartner}
+                      </span>
+                    </div>
+                    <p className="lane-tip-text">{getDuoSynergyTips(playerHero?.name, lanePartner)}</p>
+                  </div>
+                )}
+
                 {laneOpponents.length > 0 ? (
                   <div className="lane-opponents-tips">
                     {laneOpponents.map((opponentName) => {
@@ -692,7 +966,12 @@ export default function LiveGame() {
                       return (
                         <div key={opponentName} className="lane-tip-card">
                           <div className="lane-tip-header">
-                            <span className="lane-tip-vs">Tú ({playerHero?.name}) vs {opponentName}</span>
+                            <span className="lane-tip-vs">
+                              {lanePartner
+                                ? `${playerHero?.name} & ${lanePartner}`
+                                : `Tú (${playerHero?.name})`}{" "}
+                              vs {opponentName}
+                            </span>
                           </div>
                           <p className="lane-tip-text">{tip}</p>
                         </div>
@@ -700,9 +979,18 @@ export default function LiveGame() {
                     })}
                   </div>
                 ) : (
-                  <div className="lane-coach-placeholder">
-                    <p>💡 ¿Quién es tu rival en línea? Haz clic en los retratos de los héroes enemigos arriba para seleccionarlos y recibir consejos tácticos específicos en español.</p>
-                  </div>
+                  !lanePartner && (
+                    <div className="lane-coach-placeholder">
+                      <p>
+                        💡 ¿Quién es tu rival en línea? Haz clic en los retratos de los héroes enemigos
+                        arriba para seleccionarlos y recibir consejos tácticos en español.
+                      </p>
+                      <p className="sub-placeholder-tip">
+                        🤝 ¿Haces línea con un compañero? Haz clic en su retrato aliado arriba para
+                        analizar vuestra sinergia dúo.
+                      </p>
+                    </div>
+                  )
                 )}
               </div>
             </div>
@@ -710,13 +998,9 @@ export default function LiveGame() {
             {/* Right Column - Analysis & Recommendations */}
             <div className="recommendations-section">
               {/* Win Prediction */}
-              {matchData?.players && heroMap && (
+              {matchData?.players && heroMap && prediction && (
                 <WinPrediction
-                  matchData={matchData}
-                  heroMap={heroMap}
-                  heroStats={heroStats}
-                  counterStats={counterStats}
-                  playerTeam={matchData.playerTeam}
+                  prediction={prediction}
                 />
               )}
 
@@ -780,6 +1064,24 @@ export default function LiveGame() {
                 <ZapIcon /> Recomendaciones de Items
               </h2>
 
+              {/* Item category filter tabs */}
+              <div className="item-recommendations-filter-tabs">
+                {[
+                  { id: "all", label: "Todos" },
+                  { id: "weapon", label: "Arma ⚔️" },
+                  { id: "vitality", label: "Vitalidad 🛡️" },
+                  { id: "spirit", label: "Espíritu ⚡" },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    onClick={() => setItemCategory(tab.id)}
+                    className={`item-filter-tab ${itemCategory === tab.id ? "active" : ""}`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
               {itemRecommendations.length > 0 ? (
                 <div className="items-recommendations">
                   {itemRecommendations.map((rec, idx) => {
@@ -804,13 +1106,16 @@ export default function LiveGame() {
                           {isPurchased && <div className="purchased-check-overlay">✓</div>}
                         </div>
                         <div className="item-details">
-                          <span className={`item-name ${isPurchased ? "line-through" : ""}`}>{rec.item.name}</span>
-                          {rec.matchesPhase && !isPurchased && (
+                          <span className={`item-name ${isPurchased ? "line-through" : ""}`}>
+                            {rec.item.name}
+                          </span>
+                          {rec.reactiveTag && !isPurchased && (
+                            <span className="reactive-counter-tag">{rec.reactiveTag}</span>
+                          )}
+                          {rec.matchesPhase && !rec.reactiveTag && !isPurchased && (
                             <span className="phase-tag">Recomendado para esta fase</span>
                           )}
-                          {isPurchased && (
-                            <span className="purchased-tag">Comprado</span>
-                          )}
+                          {isPurchased && <span className="purchased-tag">Comprado</span>}
                         </div>
                       </div>
                     );
@@ -818,7 +1123,7 @@ export default function LiveGame() {
                 </div>
               ) : (
                 <div className="no-recommendations">
-                  <p>No hay datos suficientes para recomendaciones específicas.</p>
+                  <p>No hay datos suficientes para recomendaciones específicas en esta categoría.</p>
                 </div>
               )}
 
@@ -839,7 +1144,7 @@ export default function LiveGame() {
                   )}
                   {getGamePhase() === "mid" && (
                     <>
-                      <li>Comienza a agruparte con tu equipo</li>
+                      <li>Comienza a agruparse con tu equipo</li>
                       <li>Controla objetivos importantes</li>
                       <li>Adapta tus ítems al equipo enemigo</li>
                     </>
@@ -889,12 +1194,110 @@ export default function LiveGame() {
               <div className="status-card idle">
                 <ClockIcon />
                 <div>
-                  <h3>No se detectó partida activa</h3>
-                  <p>Inicia una partida de Deadlock para ver información en tiempo real</p>
+                  <h3>No se detectó tu partida activa</h3>
+                  <p>Inicia una partida de Deadlock o selecciona una partida activa de pro a continuación para analizarla en vivo.</p>
                 </div>
               </div>
             )
           )}
+
+          {/* Active Pro Matches Section */}
+          <div className="active-pro-matches-section glass-card">
+            <div className="section-header-row">
+              <h3>🏆 Partidas Pro en Vivo Activas en Servidor</h3>
+              <button
+                onClick={fetchActiveMatches}
+                className="btn-refresh-active"
+                disabled={loadingActiveMatches}
+              >
+                {loadingActiveMatches ? "Cargando..." : "🔄 Actualizar Lista"}
+              </button>
+            </div>
+            
+            {loadingActiveMatches && activeMatches.length === 0 ? (
+              <div className="loading-active-matches">
+                <div className="spinner" />
+                <p>Cargando partidas activas de alto nivel...</p>
+              </div>
+            ) : activeMatches.length > 0 ? (
+              <div className="active-matches-list">
+                {activeMatches.slice(0, 4).map((match, idx) => {
+                  const players = Array.isArray(match.players) ? match.players : [];
+                  const avgMmr = match.average_mmr || match.mmr || "Pro";
+                  
+                  const teamAmber = players.filter((p) => p.team === 2 || p.team === "amber" || p.team_id === 2);
+                  const teamSapphire = players.filter((p) => p.team === 3 || p.team === "sapphire" || p.team_id === 3);
+
+                  return (
+                    <div key={idx} className="active-match-card-modern">
+                      <div className="card-header">
+                        <span className="match-id-badge">ID: #{match.match_id}</span>
+                        <span className="mmr-badge">🏆 MMR Promedio: {avgMmr}</span>
+                      </div>
+                      
+                      <div className="card-teams-grid">
+                        <div className="team-preview-col amber">
+                          <span className="team-label">Ámbar</span>
+                          <div className="avatars-row">
+                            {teamAmber.slice(0, 6).map((p, pIdx) => {
+                              const hero = heroMap?.[p.hero_id];
+                              return hero ? (
+                                <img 
+                                  key={pIdx} 
+                                  src={getHeroImageUrl(hero)} 
+                                  alt={hero.name} 
+                                  title={`${p.player_name || 'Jugador'} (${hero.name})`}
+                                  className="mini-hero-avatar"
+                                  onError={(e) => { e.target.style.display = 'none'; }}
+                                />
+                              ) : null;
+                            })}
+                          </div>
+                        </div>
+                        
+                        <div className="vs-label">VS</div>
+                        
+                        <div className="team-preview-col sapphire">
+                          <span className="team-label">Zafiro</span>
+                          <div className="avatars-row">
+                            {teamSapphire.slice(0, 6).map((p, pIdx) => {
+                              const hero = heroMap?.[p.hero_id];
+                              return hero ? (
+                                <img 
+                                  key={pIdx} 
+                                  src={getHeroImageUrl(hero)} 
+                                  alt={hero.name} 
+                                  title={`${p.player_name || 'Jugador'} (${hero.name})`}
+                                  className="mini-hero-avatar"
+                                  onError={(e) => { e.target.style.display = 'none'; }}
+                                />
+                              ) : null;
+                            })}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="card-actions">
+                        <button 
+                          onClick={() => {
+                            setSpectatingMatchId(match.match_id);
+                            if (players[0]) {
+                              setCoachedHeroId(players[0].hero_id);
+                            }
+                          }}
+                          className="btn-spectate-action animate-pulse"
+                        >
+                          👁️ Espectar & Analizar en Vivo
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="no-active">No se encontraron partidas pro en vivo actualmente. ¡Actualiza para buscar de nuevo!</p>
+            )}
+          </div>
 
           {/* Onboarding Guide */}
           <div className="onboarding-guide-card">
@@ -906,29 +1309,29 @@ export default function LiveGame() {
               <div className="onboarding-step">
                 <div className="step-number">1</div>
                 <div className="step-content">
-                  <h4>Configura tu cuenta de Steam</h4>
-                  <p>Introduce tu nombre de usuario o Steam ID arriba. El coach buscará tu perfil en tiempo real.</p>
+                  <h4>Configura tu cuenta o Especta</h4>
+                  <p>Introduce tu Steam ID para tu partida propia, o simplemente haz clic en "Espectar" en cualquier partida pro activa arriba para analizarla.</p>
                 </div>
               </div>
               <div className="onboarding-step">
                 <div className="step-number">2</div>
                 <div className="step-content">
-                  <h4>Añade perfiles favoritos</h4>
-                  <p>Pulsa la estrella ⭐️ en el buscador para guardar accesos directos y cambiar de cuenta al instante.</p>
+                  <h4>Entrena a cualquier Héroe</h4>
+                  <p>Haz clic en el botón de la corona 👑 en el retrato de cualquier jugador para redirigir los consejos y la tienda a ese héroe.</p>
                 </div>
               </div>
               <div className="onboarding-step">
                 <div className="step-number">3</div>
                 <div className="step-content">
-                  <h4>Entrenador de Línea Inteligente</h4>
-                  <p>Durante la partida, haz clic en los oponentes de tu línea en la tabla para recibir consejos tácticos específicos en español.</p>
+                  <h4>Compañeros de Línea y Counters</h4>
+                  <p>Marca un compañero de equipo como dúo para sinergias 🤝, o un rival de línea para recibir etiquetas reactivas de counter en la tienda de ítems.</p>
                 </div>
               </div>
               <div className="onboarding-step">
                 <div className="step-number">4</div>
                 <div className="step-content">
-                  <h4>Checklist de Compra Interactivo</h4>
-                  <p>Haz clic sobre las recomendaciones de ítems cuando los compres para tacharlos y actualizar el overlay compacto.</p>
+                  <h4>Checklist e items categorizados</h4>
+                  <p>Filtra por categorías ⚔️ 🛡️ ⚡ e interactúa con los ítems comprados. Usa `R` para actualizar y `M` para el overlay compacto.</p>
                 </div>
               </div>
             </div>
@@ -949,11 +1352,15 @@ export default function LiveGame() {
                             src={getHeroImageUrl(hero)}
                             alt={hero.name}
                             className="recent-match-hero-avatar"
-                            onError={(e) => { e.target.style.display = 'none'; }}
+                            onError={(e) => {
+                              e.target.style.display = "none";
+                            }}
                           />
                         )}
                         <div>
-                          <span className="recent-match-hero">{hero ? hero.name : "Héroe Desconocido"}</span>
+                          <span className="recent-match-hero">
+                            {hero ? hero.name : "Héroe Desconocido"}
+                          </span>
                           <span className="recent-match-id">Partida #{match.matchId}</span>
                         </div>
                       </div>
@@ -989,6 +1396,7 @@ export default function LiveGame() {
           getElapsedTime={getElapsedTime}
           getGamePhase={getGamePhase}
           purchasedItems={purchasedItems}
+          prediction={prediction}
           onExpand={() => setOverlayMode(false)}
           onClose={() => setOverlayMode(false)}
         />

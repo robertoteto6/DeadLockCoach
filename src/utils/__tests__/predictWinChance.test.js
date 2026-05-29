@@ -134,4 +134,36 @@ describe('predictWinChance', () => {
     expect(resultReversed.details.counterFactor).toBeLessThan(50);
     expect(resultDirect.details.counterFactor).toBe(resultReversed.details.counterFactor);
   });
+
+  it('should shift win rates dynamically based on match clock duration', () => {
+    const testHeroMap = {
+      1: { id: 1, name: 'Haze', win_rate: 50, role: 'carries' }, // Haze is carry -> scales very well late (+25 late, -10 early)
+      2: { id: 2, name: 'Ivy', win_rate: 50, role: 'supports' }, // Ivy is support -> strong early (+20 early, -5 late)
+    };
+
+    const earlyMatchData = {
+      playerTeam: 'amber',
+      duration: 120, // 2 minutes (Early Game)
+      players: [
+        { hero_id: 1, team: 'amber' }, // Haze (carry)
+        { hero_id: 2, team: 'sapphire' }, // Ivy (support)
+      ],
+    };
+
+    const lateMatchData = {
+      playerTeam: 'amber',
+      duration: 1200, // 20 minutes (Late Game)
+      players: [
+        { hero_id: 1, team: 'amber' }, // Haze (carry)
+        { hero_id: 2, team: 'sapphire' }, // Ivy (support)
+      ],
+    };
+
+    const earlyResult = predictWinChance(earlyMatchData, testHeroMap, []);
+    const lateResult = predictWinChance(lateMatchData, testHeroMap, []);
+
+    // Haze (carry) has dynamic power disadvantage in early game, but huge dynamic scaling advantage in late game!
+    expect(earlyResult.details.scalingFactor).toBeLessThan(50); // support (Ivy) dominates early game
+    expect(lateResult.details.scalingFactor).toBeGreaterThan(50); // carry (Haze) dominates late game
+  });
 });

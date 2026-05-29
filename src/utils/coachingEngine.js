@@ -332,9 +332,9 @@ const SPECIFIC_MATCHUPS = {
   "Haze_Abrams": "Como Haze, mantén la distancia. Usa tu movilidad para hostigarlo desde lejos. Guarda tu Daga Dormilona para cuando Abrams intente iniciar con su carga pesada.",
   "Seven_Kelvin": "Kelvin puede ralentizarte y atraparte en su domo. Evita activar tu Ultimate si Kelvin tiene listo su Domo Glacial, ya que bloqueará tus disparos. Compra resistencia Spirit.",
   "Infernus_Kelvin": "Infernus destaca por su daño sostenido por quemaduras. Kelvin puede mitigar parte del daño con su curación. Cómprale Healbane temprano para reducir su sustain.",
-  "Bebop_Ivy": "Cuidado con el gancho de Bebop cerca de su guardián. Usa el escudo de Ivy o tu movilidad en el aire para esquivar su agarre. Ivy puede limpiar la bomba de Bebop si usa su forma de gárgola.",
+  "Bebop_Ivy": "Como Bebop, intenta enganchar a Ivy cuando no tenga su forma de piedra o esté volando baja. Ten cuidado si usa su escudo de gárgola, ya que puede mitigar tus bombas.",
   "Ivy_Bebop": "Ivy puede evitar ser hostigada volando y curándose. Mantente atenta para esquivar su gancho y aprovecha para lanzarle gárgolas si Bebop se expone demasiado.",
-  "Wraith_GreyTalon": "Wraith puede teletransportarse para acortar distancia y usar cartas para desgastar. Grey Talon debe abusar de su rango y mantenerse en el aire. Compra ítems de movilidad.",
+  "Wraith_GreyTalon": "Como Wraith, usa tu teletransporte para acortar la distancia contra Grey Talon y evitar sus flechas de largo alcance. Activa tu fuego rápido cuando esté acorralada.",
   "GreyTalon_Wraith": "Como Grey Talon, tu rango es superior. Desgástala con flechas cargadas desde lejos. Si intenta acercarse con su TP, usa tu trampa aérea para inmovilizarla.",
   "Lash_Bebop": "Lash destaca por su movilidad vertical. Bebop es un blanco fácil para tus agarres, pero ten cuidado de no comer un gancho bajo su guardián. Mantén presión constante.",
   "Bebop_Lash": "Como Bebop, tu gancho puede interrumpir las subidas y saltos de Lash. Intenta engancharlo cuando esté en el aire o use su carga terrestre.",
@@ -355,7 +355,7 @@ const SPECIFIC_MATCHUPS = {
   "Dynamo_Bebop": "Si Bebop intenta engancharte a ti o a un aliado, usa tu TP de grupo inmediatamente para reposicionarte. Puedes usar tu Singularidad para atrapar a Bebop y evitar que use su gancho u Ultimate devastador.",
   "Pocket_Abrams": "Abrams es extremadamente duro cuerpo a cuerpo. Usa tu maletín para volverte invulnerable y esquivar su carga sísmica. Mantén la distancia teletransportándote con tu capa y desgástalo con daño constante.",
   "Abrams_Pocket": "Pocket se teletransporta constantemente y se vuelve invulnerable. No desperdicies tu carga sísmica; espera a que Pocket use su maletín de invulnerabilidad, y embístelo inmediatamente cuando este termine.",
-  "Yamato_Lash": "Lash tiene gran movilidad vertical. Usa tu Espada de Spirit para golpearlo cuando intente descender sobre ti. Si Yamato activa su Transformación de Sombra para volverte inmune al control y curarte.",
+  "Yamato_Lash": "Lash tiene gran movilidad vertical. Usa tu Espada de Spirit para golpearlo cuando intente descender sobre ti. Activa tu Transformación de Sombra para volverte inmune al control y curarte.",
   "Lash_Yamato": "Yamato es muy peligrosa en combate cercano debido a su curación y robo de vida. Intenta hostigarla desde el aire. Si Yamato activa su Ultimate de inmortalidad, retírate temporalmente usando tu movilidad vertical hasta que expire.",
   "Shiv_Haze": "Shiv tiene gran aguante pasivo gracias a su daño diferido. Aplica presión constante sobre Haze. Usa tu dash para cerrar la distancia rápido cuando Haze intente huir en sigilo, y ejecuta con tu Ultimate cuando esté baja.",
   "Haze_Shiv": "Shiv mitiga el daño instantáneo convirtiéndolo en diferido, lo que reduce el impacto de tu burst inicial. Evita duelos largos cara a cara. Compra Healbane para reducir su curación y desgástalo poco a poco antes de ir por el kill.",
@@ -402,3 +402,55 @@ export function getLaneMatchupTips(myHero, enemyHero) {
 
   return `Enfrentas a ${enemyName}. Recuerda comprar ítems reactivos: si tiene mucho daño mágico compra Spirit Armor, si tiene curación compra Healbane, y si tiene movilidad compra Slowing Hex.`;
 }
+
+// ── Duo Synergy Coach ──
+const DUO_COMBOS = {
+  "Seven_Dynamo": "Dúo devastador. La Singularidad de Dynamo agrupa a los enemigos, permitiendo que la Tormenta Eléctrica de Seven golpee a todo el equipo contrario. Comunicaos para lanzar las dos ultimates a la vez.",
+  "Dynamo_Seven": "Dúo devastador. Tu Singularidad agrupa a los enemigos perfectamente para la Tormenta Eléctrica de Seven. Asegúrate de iniciar la pelea cuando Seven tenga su ultimate lista.",
+  "Kelvin_Warden": "Excelente control y asfixia. Kelvin ralentiza y encierra con su Domo Glacial, atrapando a los enemigos para que Warden cargue su Prisión fácilmente. Nadie escapará de vosotros.",
+  "Warden_Kelvin": "Excelente control y asfixia. Kelvin puede encerrar a los rivales con su domo, lo que te garantiza encarcelarlos al instante con tu Frasco de Prisión. Coordinad vuestro control de masas.",
+  "Ivy_Seven": "Sinergia de bombardeo aéreo. Ivy puede usar su ultimate para volar llevando a Seven mientras este activa su Tormenta Eléctrica. Esto permite mover la tormenta libremente sobre los enemigos desde el aire.",
+  "Seven_Ivy": "Sinergia de bombardeo aéreo. Ivy puede levantarte en vuelo mientras usas tu Tormenta Eléctrica, convirtiéndote en una fortaleza móvil y aérea muy difícil de esquivar.",
+  "Bebop_Ivy": "Bebop puede adherir bombas de tiempo a Ivy, y esta puede volar rápidamente hacia los enemigos para hacerlas explotar de forma segura o usar su forma de piedra para mitigar el contraataque.",
+  "Ivy_Bebop": "Bebop puede pegarte sus bombas adherentes. Vuela sobre los enemigos o tírate en forma de piedra (Gárgola) para detonar las bombas en mitad del equipo contrario de forma espectacular.",
+  "Abrams_Kelvin": "Kelvin proporciona la ralentización y curación constante en área que Abrams necesita para entrar a golpear cuerpo a cuerpo sin miedo. Un dúo de asedio imparable.",
+  "Haze_Dynamo": "La Singularidad de Dynamo inmoviliza y expone a los enemigos, permitiendo que Haze los destruya en segundos con su Danza de Balas a corta distancia.",
+};
+
+export function getDuoSynergyTips(myHero, partnerHero) {
+  if (!myHero || !partnerHero) return "Marca a un compañero de equipo como tu compañero de línea haciendo clic en su retrato para recibir consejos específicos de sinergia 2v2.";
+
+  const myName = sanitizeHeroName(myHero);
+  const partnerName = sanitizeHeroName(partnerHero);
+
+  const key = `${myName}_${partnerName}`;
+  if (DUO_COMBOS[key]) {
+    return DUO_COMBOS[key];
+  }
+
+  // Fallback to role-based duo synergies
+  const myRole = getHeroRole(myName);
+  const partnerRole = getHeroRole(partnerName);
+
+  if (myRole === "carries" && partnerRole === "supports") {
+    return `Sinergia de Carry y Soporte clásica. ${partnerName} debe concentrarse en protegerte con curación o control, mientras tú (${myName}) te enfocas en asegurar las almas de troopers y escalar para ganar el late game.`;
+  }
+  if (myRole === "supports" && partnerRole === "carries") {
+    return `Sinergia de Soporte y Carry clásica. Prioriza curar, escudar o desgastar a los rivales para facilitarle el farm y los kills a ${partnerName}. No le robes las almas y asegura su línea.`;
+  }
+  if (myRole === "tanks" && partnerRole === "carries") {
+    return `Sinergia de Vanguardia y Daño. Tú (${myName}) debes iniciar los intercambios y absorber el focus enemigo en la línea, creando espacio seguro para que ${partnerName} aplique su DPS libremente.`;
+  }
+  if (myRole === "carries" && partnerRole === "tanks") {
+    return `Sinergia de Daño y Vanguardia. Deja que ${partnerName} inicie las hostilidades y absorba las habilidades enemigas. Espera el momento idóneo para entrar y liquidar a los objetivos vulnerables.`;
+  }
+  if (myRole === "tanks" && partnerRole === "supports") {
+    return `Dúo de alta resistencia y sustain. Tenéis un aguante formidable. Podéis forzar intercambios de daño prolongados en la línea, ya que desgastaréis a los rivales gracias a la curación y vuestro escudo pasivo.`;
+  }
+  if (myRole === "assassins" && partnerRole === "assassins") {
+    return `Dúo de doble asesino. Mucha movilidad y daño explosivo. Evitad peleas largas. Coordinad vuestras habilidades para burstear a un solo rival rápidamente y forzar ventajas numéricas.`;
+  }
+
+  return `Haces línea con ${partnerName}. Coordinad vuestros aturdimientos y habilidades de control para encadenarlos sobre el mismo objetivo, lo que asegura intercambios de almas siempre favorables.`;
+}
+

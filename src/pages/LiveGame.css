@@ -1174,3 +1174,436 @@
   font-size: 0.75rem;
   color: var(--text-secondary);
 }
+
+/* ──────────────────────────────────────────────────────────
+   Nuevos Estilos Premium - LiveGame Hub & Spectator Mode
+   ────────────────────────────────────────────────────────── */
+
+/* Spectator Mode Banner */
+.spectator-warning-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 20px;
+  background: linear-gradient(90deg, rgba(234, 179, 8, 0.2) 0%, rgba(234, 179, 8, 0.05) 100%);
+  border: 1px solid rgba(234, 179, 8, 0.4);
+  border-radius: 8px;
+  margin-bottom: 20px;
+  color: #fbd38d;
+  font-weight: 500;
+  font-size: 0.9rem;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+  animation: fadeIn 0.4s ease-out;
+}
+
+.btn-stop-spectating {
+  background: #ea580c;
+  color: white;
+  border: none;
+  padding: 6px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 600;
+  transition: all 0.2s;
+}
+
+.btn-stop-spectating:hover {
+  background: #f97316;
+  transform: translateY(-1px);
+}
+
+/* Active Pro Matches List (Idle View) */
+.active-pro-matches-section {
+  margin: 32px 0;
+  padding: 24px;
+  background: rgba(26, 26, 46, 0.6);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--border-default, #2a2a4e);
+  border-radius: 16px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+}
+
+.section-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.05));
+  padding-bottom: 12px;
+}
+
+.section-header-row h3 {
+  margin: 0;
+  font-size: 1.2rem;
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.btn-refresh-active {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
+  padding: 6px 14px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-refresh-active:hover {
+  background: var(--bg-hover, rgba(255,255,255,0.04));
+  border-color: var(--border-strong, #3b82f6);
+}
+
+.active-matches-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px;
+}
+
+.active-match-card-modern {
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.05));
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+}
+
+.active-match-card-modern:hover {
+  transform: translateY(-4px);
+  border-color: rgba(99, 102, 241, 0.4);
+  box-shadow: 0 12px 28px rgba(99, 102, 241, 0.15), 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+.active-match-card-modern .card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.78rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  padding-bottom: 8px;
+}
+
+.match-id-badge {
+  font-family: monospace;
+  color: var(--text-muted);
+}
+
+.mmr-badge {
+  background: rgba(245, 158, 11, 0.15);
+  color: #fbbf24;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+.card-teams-grid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.team-preview-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+
+.team-preview-col.amber {
+  align-items: flex-start;
+}
+
+.team-preview-col.sapphire {
+  align-items: flex-end;
+}
+
+.team-preview-col .team-label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+
+.team-preview-col.amber .team-label { color: #fbbf24; }
+.team-preview-col.sapphire .team-label { color: #3b82f6; }
+
+.avatars-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.mini-hero-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  object-fit: cover;
+  transition: transform 0.2s;
+}
+
+.mini-hero-avatar:hover {
+  transform: scale(1.2);
+  z-index: 10;
+}
+
+.vs-label {
+  font-size: 0.75rem;
+  font-weight: 900;
+  color: var(--text-muted);
+}
+
+.btn-spectate-action {
+  width: 100%;
+  background: linear-gradient(135deg, #4f46e5 0%, #3b82f6 100%);
+  color: white;
+  border: none;
+  padding: 10px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: center;
+  box-shadow: 0 4px 10px rgba(79, 70, 229, 0.3);
+}
+
+.btn-spectate-action:hover {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(79, 70, 229, 0.5);
+}
+
+/* Interactive Coached Hero & Partner Highlights */
+.team-player {
+  position: relative;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  cursor: pointer;
+}
+
+.team-player.is-coached-active {
+  border: 2px solid #fbbf24 !important;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.3);
+  background: rgba(245, 158, 11, 0.05);
+}
+
+.team-player.is-lane-partner {
+  border: 1px solid #10b981 !important;
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.2);
+  background: rgba(16, 185, 129, 0.05);
+}
+
+.coached-crown-badge {
+  font-size: 0.65rem;
+  background: #fbbf24;
+  color: #1a1a2e;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-weight: 800;
+  margin-left: auto;
+  box-shadow: 0 2px 6px rgba(245,158,11,0.3);
+}
+
+.partner-badge-handshake {
+  font-size: 0.65rem;
+  background: #10b981;
+  color: white;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-weight: 700;
+  margin-left: auto;
+}
+
+.btn-coach-this-hero {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 4px;
+  font-size: 0.95rem;
+  opacity: 0;
+  transition: opacity 0.2s, transform 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.team-player:hover .btn-coach-this-hero {
+  opacity: 0.7;
+}
+
+.team-player:hover .btn-coach-this-hero:hover {
+  opacity: 1;
+  transform: scale(1.2);
+}
+
+/* Lane Partner Duo Synergy card styles */
+.lane-partner-duo-tip-card {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, rgba(16, 185, 129, 0.03) 100%);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+/* Items filter tabs & Reactive tags */
+.item-recommendations-filter-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.item-filter-tab {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-default);
+  color: var(--text-secondary);
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s;
+}
+
+.item-filter-tab:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.item-filter-tab.active {
+  background: var(--accent-blue, #4f46e5);
+  border-color: var(--accent-blue, #4f46e5);
+  color: white;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(79, 70, 229, 0.3);
+}
+
+.reactive-counter-tag {
+  font-size: 0.65rem;
+  color: #fbbf24;
+  font-weight: 700;
+  background: rgba(245, 158, 11, 0.12);
+  padding: 2px 6px;
+  border-radius: 4px;
+  display: inline-block;
+  margin-top: 2px;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+/* Scaling Power Curve Timeline chart styles */
+.scaling-timeline-section {
+  margin: 20px 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-default);
+}
+
+.scaling-timeline-section h4 {
+  margin: 0 0 14px 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.scaling-timeline-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.scaling-phase-card {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 0.2s;
+}
+
+.scaling-phase-card:hover {
+  border-color: var(--border-strong);
+}
+
+.phase-card-title {
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.phase-bars-comparison {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.phase-bar-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.team-indicator {
+  font-size: 0.7rem;
+  width: 65px;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.bar-outer {
+  flex: 1;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 3px;
+  overflow: hidden;
+  position: relative;
+}
+
+.bar-inner {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.bar-inner.my-team {
+  background: linear-gradient(90deg, #3b82f6, #00d4ff);
+}
+
+.bar-inner.enemy-team {
+  background: linear-gradient(90deg, #ea580c, #ef4444);
+}
+
+.score-val {
+  font-size: 0.72rem;
+  font-family: monospace;
+  font-weight: 700;
+  width: 25px;
+  text-align: right;
+}
+
+.phase-outcome-tip {
+  font-size: 0.72rem;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+/* Animations */
+.animate-glow {
+  animation: cardGlow 3s ease-in-out infinite;
+}
+
+@keyframes cardGlow {
+  0%, 100% { box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3); }
+  50% { box-shadow: 0 4px 25px rgba(245, 158, 11, 0.25); }
+}

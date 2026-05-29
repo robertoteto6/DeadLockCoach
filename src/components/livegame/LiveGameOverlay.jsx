@@ -21,6 +21,7 @@ export default function LiveGameOverlay({
   onExpand,
   onClose,
   purchasedItems = [],
+  prediction,
 }) {
   const [isMinimized, setIsMinimized] = useState(false);
   const [showItems, setShowItems] = useState(true);
@@ -57,7 +58,13 @@ export default function LiveGameOverlay({
       <div className="live-game-overlay minimized" onClick={() => setIsMinimized(false)}>
         <ActivityIcon className="pulse-icon" />
         {elapsedTime && <span className="mini-timer">{elapsedTime}</span>}
-        <div className={`counter-dot ${counterStatus}`} />
+        {prediction ? (
+          <div className={`overlay-mini-prediction-badge ${prediction.winChance >= 50 ? 'favored' : 'unfavored'}`}>
+            {prediction.winChance}%
+          </div>
+        ) : (
+          <div className={`counter-dot ${counterStatus}`} />
+        )}
       </div>
     );
   }
@@ -72,6 +79,11 @@ export default function LiveGameOverlay({
           <span className="phase-indicator" style={{ backgroundColor: phaseColors[gamePhase] }}>
             {gamePhase === "early" ? "E" : gamePhase === "mid" ? "M" : "L"}
           </span>
+          {prediction && (
+            <span className={`overlay-prediction-badge ${prediction.winChance >= 50 ? 'favored' : 'unfavored'}`}>
+              {prediction.winChance}% WR
+            </span>
+          )}
         </div>
         <div className="overlay-controls">
           <button

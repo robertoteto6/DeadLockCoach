@@ -10,7 +10,8 @@ export function exportItems(items, statsMap) {
   const headers = ['ID', 'Nombre', 'Categoría', 'Coste', 'Win Rate', 'Partidas', 'Wins'];
   const rows = Object.values(items).map(item => {
     const stats = statsMap[item.id];
-    const wr = getWinRate(stats) ?? 'N/A';
+    const wr = getWinRate(stats);
+    const wrText = wr !== null ? `${wr}%` : 'N/A';
     const category = item.item_slot_type === 0 ? 'Weapon' : item.item_slot_type === 1 ? 'Vitality' : 'Spirit';
     
     return [
@@ -18,7 +19,7 @@ export function exportItems(items, statsMap) {
       item.name,
       category,
       item.cost || 'N/A',
-      `${wr}%`,
+      wrText,
       stats?.matches || 'N/A',
       stats?.wins || 'N/A'
     ];
