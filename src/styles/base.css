@@ -10,7 +10,7 @@
 }
 
 html {
-  transition: background-color var(--transition-slow), color var(--transition-slow), border-color var(--transition-slow), box-shadow var(--transition-slow), fill var(--transition-slow), stroke var(--transition-slow);
+  transition: background-color var(--transition-slow), color var(--transition-slow);
 }
 
 body {

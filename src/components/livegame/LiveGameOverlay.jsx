@@ -90,16 +90,17 @@ export default function LiveGameOverlay({
             className="control-btn"
             onClick={() => setShowItems(!showItems)}
             title={showItems ? "Ocultar items" : "Mostrar items"}
+            aria-label={showItems ? "Ocultar items" : "Mostrar items"}
           >
             <ZapIcon size={14} />
           </button>
-          <button className="control-btn" onClick={() => setIsMinimized(true)} title="Minimizar">
+          <button className="control-btn" onClick={() => setIsMinimized(true)} title="Minimizar" aria-label="Minimizar">
             <Minimize2Icon size={14} />
           </button>
-          <button className="control-btn expand" onClick={onExpand} title="Expandir vista completa">
+          <button className="control-btn expand" onClick={onExpand} title="Expandir vista completa" aria-label="Expandir vista completa">
             <Maximize2Icon size={14} />
           </button>
-          <button className="control-btn close" onClick={onClose} title="Cerrar">
+          <button className="control-btn close" onClick={onClose} title="Cerrar" aria-label="Cerrar">
             <XIcon size={14} />
           </button>
         </div>

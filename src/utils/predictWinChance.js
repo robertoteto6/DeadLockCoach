@@ -248,19 +248,25 @@ function calculateHeroWinRateFactor(amberTeam, sapphireTeam, heroMap, winRateLoo
 
 function calculateCompositionFactor(amberTeam, sapphireTeam, heroMap) {
   const analyzeTeamComp = (team) => {
-    const roles = { tank: 0, damage: 0, support: 0, unknown: 0 };
+    let tanks = 0, damage = 0, supports = 0, assassins = 0;
     team.forEach(p => {
       const hero = heroMap[p.hero_id];
-      const role = hero?.role || 'unknown';
-      roles[role] = (roles[role] || 0) + 1;
+      if (!hero) return;
+      const role = getHeroRole(hero.name);
+      if (role === 'tanks') tanks++;
+      else if (role === 'carries') damage++;
+      else if (role === 'supports') supports++;
+      else if (role === 'assassins') assassins++;
     });
+    // assassins count as damage dealers for composition scoring
+    const totalDamage = damage + assassins;
     
     // Ideal composition: 1-2 tanks, 2-3 damage, 1-2 support
     let score = 50;
-    if (roles.tank >= 1 && roles.tank <= 2) score += 10;
-    if (roles.damage >= 2 && roles.damage <= 3) score += 10;
-    if (roles.support >= 1 && roles.support <= 2) score += 10;
-    if (roles.tank === 0 || roles.damage === 0) score -= 15;
+    if (tanks >= 1 && tanks <= 2) score += 10;
+    if (totalDamage >= 2 && totalDamage <= 3) score += 10;
+    if (supports >= 1 && supports <= 2) score += 10;
+    if (tanks === 0 || totalDamage === 0) score -= 15;
     
     return score;
   };
@@ -323,7 +329,7 @@ function calculateBalanceFactor(amberTeam, sapphireTeam, heroMap) {
     const roles = new Set();
     team.forEach(p => {
       const hero = heroMap[p.hero_id];
-      if (hero?.role) roles.add(hero.role);
+      if (hero) roles.add(getHeroRole(hero.name));
     });
     return roles.size;
   };

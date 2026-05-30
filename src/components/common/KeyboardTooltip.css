@@ -13,8 +13,13 @@
   font-weight: 600;
   box-shadow: var(--shadow-lg);
   z-index: 1000;
-  animation: fadeIn 0.2s ease-out;
   white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduce-motion) .keyboard-tooltip {
+    animation: fadeIn 0.2s ease-out;
+  }
 }
 
 .keyboard-tooltip kbd {

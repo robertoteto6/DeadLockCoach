@@ -1,4 +1,6 @@
 export default function SettingsDropdown({
+  isOpen,
+  animating,
   colorblindMode,
   setColorblind,
   fontSize,
@@ -12,9 +14,10 @@ export default function SettingsDropdown({
   onStartTour,
   settingsRef,
 }) {
+  if (!isOpen) return null;
   return (
     <div
-      className="settings-dropdown"
+      className={`settings-dropdown ${animating ? "settings-enter" : "settings-exit"}`}
       ref={settingsRef}
       role="dialog"
       aria-modal="true"

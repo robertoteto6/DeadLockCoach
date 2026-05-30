@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import {
   HomeIcon,
@@ -20,6 +20,7 @@ import { useRecentItems } from "../../hooks/useRecentItems";
 import { useSearchHistory } from "../../hooks/useSearchHistory";
 import { useFavorites } from "../../hooks/useFavorites";
 import useFocusTrap from "../../hooks/useFocusTrap";
+import useModalTransition from "../../hooks/useModalTransition";
 import { useTourContext } from "../common/TourContext";
 import KeyboardShortcuts from "../common/KeyboardShortcuts";
 import KeyboardTooltip from "../common/KeyboardTooltip";
@@ -32,6 +33,8 @@ import useSidebarSearch from "../../hooks/useSidebarSearch";
 import useSidebarRecentFilters from "../../hooks/useSidebarRecentFilters";
 import useKeyboardShortcuts from "../../hooks/useKeyboardShortcuts";
 import { useAchievements } from "../../hooks/useAchievements";
+import CacheIndicator from "../common/CacheIndicator";
+import { getAllCachedData, getCacheTimestamp } from "../../api/deadlockApi";
 import "./Sidebar.css";
 
 const navItems = [
@@ -86,6 +89,7 @@ const navItems = [
 
 export default function Sidebar() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const mobileTransition = useModalTransition(mobileOpen, 250);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
@@ -108,6 +112,27 @@ export default function Sidebar() {
   const { tourEnabled, toggleTourEnabled, startTour } = useTourContext();
   const { fontSize, setFontSize, highContrast, setHighContrast, reduceMotion, setReduceMotion } = useSidebarPreferences();
   const { trackSearch } = useAchievements();
+  const [cacheInfo, setCacheInfo] = useState({ isCached: false, lastUpdated: null, size: null });
+  useEffect(() => {
+    const updateCacheInfo = () => {
+      try {
+        const cached = getAllCachedData();
+        const keys = Object.keys(cached);
+        if (keys.length > 0) {
+          const ts = getCacheTimestamp(keys[0]);
+          const size = new Blob([JSON.stringify(cached)]).size;
+          setCacheInfo({ isCached: true, lastUpdated: ts, size });
+        } else {
+          setCacheInfo({ isCached: false, lastUpdated: null, size: null });
+        }
+      } catch {
+        setCacheInfo({ isCached: false, lastUpdated: null, size: null });
+      }
+    };
+    updateCacheInfo();
+    const interval = setInterval(updateCacheInfo, 30000);
+    return () => clearInterval(interval);
+  }, []);
 
   const {
     searchOpen,
@@ -150,7 +175,8 @@ export default function Sidebar() {
   });
 
   const searchModalRef = useFocusTrap(searchOpen);
-  const settingsRef = useFocusTrap(settingsOpen);
+  const settingsTransition = useModalTransition(settingsOpen, 200);
+  const settingsRef = useFocusTrap(settingsTransition.visible);
   const shortcutsRef = useFocusTrap(shortcutsOpen);
 
   const closeMobile = () => setMobileOpen(false);
@@ -241,9 +267,9 @@ export default function Sidebar() {
         <span className="hamburger-line" />
         <span className="hamburger-line" />
       </button>
-      {mobileOpen && (
+      {mobileTransition.visible && (
         <button
-          className="sidebar-overlay"
+          className={`sidebar-overlay ${mobileTransition.animating ? "overlay-enter" : "overlay-exit"}`}
           onClick={closeMobile}
           aria-label="Cerrar menú"
           type="button"
@@ -287,7 +313,7 @@ export default function Sidebar() {
       />
 
       <aside
-        className={`sidebar${mobileOpen ? " sidebar-open" : ""}`}
+        className={`sidebar ${mobileTransition.animating ? "sidebar-open" : ""}`}
         aria-label="Navegación principal"
       >
         <div className="sidebar-brand">
@@ -350,6 +376,7 @@ export default function Sidebar() {
           <div className="sidebar-footer-badge">
             <span className="footer-dot" />
             <span>Deadlock API</span>
+            <CacheIndicator isCached={cacheInfo.isCached} lastUpdated={cacheInfo.lastUpdated} size={cacheInfo.size} />
           </div>
           <div style={{ display: "flex", gap: "8px" }}>
             <button
@@ -377,26 +404,26 @@ export default function Sidebar() {
           </div>
         </div>
 
-        {settingsOpen && (
-          <SettingsDropdown
-            colorblindMode={colorblindMode}
-            setColorblind={setColorblind}
-            fontSize={fontSize}
-            onFontSizeChange={setFontSize}
-            highContrast={highContrast}
-            onContrastToggle={() => setHighContrast((prev) => !prev)}
-            reduceMotion={reduceMotion}
-            onReduceMotionToggle={() => setReduceMotion((prev) => !prev)}
-            tourEnabled={tourEnabled}
-            onTourToggle={toggleTourEnabled}
-            onStartTour={() => {
-              startTour();
-              setSettingsOpen(false);
-            }}
-            onClose={handleSettingsClose}
-            settingsRef={settingsRef}
-          />
-        )}
+        <SettingsDropdown
+          isOpen={settingsTransition.visible}
+          animating={settingsTransition.animating}
+          colorblindMode={colorblindMode}
+          setColorblind={setColorblind}
+          fontSize={fontSize}
+          onFontSizeChange={setFontSize}
+          highContrast={highContrast}
+          onContrastToggle={() => setHighContrast((prev) => !prev)}
+          reduceMotion={reduceMotion}
+          onReduceMotionToggle={() => setReduceMotion((prev) => !prev)}
+          tourEnabled={tourEnabled}
+          onTourToggle={toggleTourEnabled}
+          onStartTour={() => {
+            startTour();
+            setSettingsOpen(false);
+          }}
+          onClose={handleSettingsClose}
+          settingsRef={settingsRef}
+        />
 
         <KeyboardShortcuts
           isOpen={shortcutsOpen}

@@ -59,7 +59,7 @@ function buildCsp() {
   if (isDev) {
     return [
       ...commonDirectives,
-      `script-src 'self' 'unsafe-inline' 'unsafe-eval' ${devServerUrl}`,
+      `script-src 'self' 'unsafe-inline' ${devServerUrl}`,
       `connect-src 'self' ${devServerUrl} ${devWebSocketUrl} https:`,
     ].join("; ");
   }

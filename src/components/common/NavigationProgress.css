@@ -1,0 +1,36 @@
+.navigation-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 99999;
+}
+
+.navigation-progress-bar {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent-amber), var(--accent-cyan));
+  border-radius: 0 2px 2px 0;
+  box-shadow: 0 0 8px var(--accent-amber), 0 0 16px var(--accent-cyan);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduce-motion) .navigation-progress-bar.loading {
+    animation: nav-progress-indeterminate 2s ease-in-out infinite;
+  }
+}
+
+.navigation-progress-bar.loading {
+  width: 60%;
+}
+
+.navigation-progress-bar.complete {
+  width: 100%;
+  transition: width 0.3s ease-out;
+}
+
+@keyframes nav-progress-indeterminate {
+  0% { width: 10%; }
+  50% { width: 70%; }
+  100% { width: 10%; }
+}

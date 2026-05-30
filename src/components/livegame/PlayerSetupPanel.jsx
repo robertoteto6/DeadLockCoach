@@ -106,7 +106,7 @@ export default function PlayerSetupPanel({
                     }}
                   >
                     {player.avatar || player.avatarfull || player.avatar_url ? (
-                      <img src={player.avatar || player.avatarfull || player.avatar_url} alt="" />
+                      <img src={player.avatar || player.avatarfull || player.avatar_url} alt="" loading="lazy" width="32" height="32" />
                     ) : (
                       <span className="player-suggestion-avatar" />
                     )}
@@ -147,7 +147,7 @@ export default function PlayerSetupPanel({
               type="button"
               onClick={() => onSelectFavorite(profile.accountId)}
             >
-              {profile.avatarUrl && <img src={profile.avatarUrl} alt="" />}
+              {profile.avatarUrl && <img src={profile.avatarUrl} alt="" loading="lazy" width="24" height="24" />}
               <span>{profile.playerName}</span>
             </button>
           ))}

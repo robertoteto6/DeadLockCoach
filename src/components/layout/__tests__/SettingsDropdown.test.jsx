@@ -4,12 +4,16 @@ import SettingsDropdown from '../SettingsDropdown';
 
 describe('SettingsDropdown', () => {
   const defaultProps = {
+    isOpen: true,
+    animating: true,
     colorblindMode: 'none',
     setColorblind: vi.fn(),
     fontSize: 'normal',
     onFontSizeChange: vi.fn(),
     highContrast: false,
     onContrastToggle: vi.fn(),
+    reduceMotion: false,
+    onReduceMotionToggle: vi.fn(),
     tourEnabled: true,
     onTourToggle: vi.fn(),
     onStartTour: vi.fn(),

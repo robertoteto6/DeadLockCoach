@@ -29,7 +29,7 @@
   background: var(--bg-tertiary);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  animation: pulse 1.5s ease-in-out infinite;
+  animation: pulse-opacity 1.5s ease-in-out infinite;
 }
 
 .placeholder-icon {
@@ -47,7 +47,7 @@
   transition: opacity var(--transition-base);
 }
 
-@keyframes pulse {
+@keyframes pulse-opacity {
   0%, 100% {
     opacity: 0.3;
   }

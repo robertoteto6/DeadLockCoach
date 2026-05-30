@@ -1,9 +1,10 @@
-import { BrowserRouter, HashRouter, Routes, Route } from "react-router-dom";
+import { createBrowserRouter, createHashRouter, RouterProvider, Outlet, useNavigation } from "react-router-dom";
 import { lazy, Suspense } from "react";
 import Layout from "./components/layout/Layout";
 import ErrorBoundary from "./components/common/ErrorBoundary";
 import { ToastProvider } from "./components/common/Toast";
 import { TourProvider } from "./components/common/TourContext";
+import NavigationProgress from "./components/common/NavigationProgress";
 import {
   DashboardSkeleton,
   HeroCardSkeleton,
@@ -15,7 +16,8 @@ import {
 import { UpdateNotifier } from "./components/common/UpdateNotifier";
 import { DataProvider } from "./context/DataContext";
 
-const Router = typeof window !== "undefined" && window.isElectron ? HashRouter : BrowserRouter;
+const isElectron = typeof window !== "undefined" && window.isElectron;
+const createRouter = isElectron ? createHashRouter : createBrowserRouter;
 
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Heroes = lazy(() => import("./pages/Heroes"));
@@ -124,122 +126,140 @@ function LazyRoute({ children, fallback = routeFallbacks.default }) {
   return <Suspense fallback={fallback}>{children}</Suspense>;
 }
 
+function RootLayout() {
+  const navigation = useNavigation();
+  return (
+    <>
+      <NavigationProgress isNavigating={navigation.state !== "idle"} />
+      <Outlet />
+    </>
+  );
+}
+
+const router = createRouter([
+  {
+    element: <RootLayout />,
+    children: [
+      {
+        element: <Layout />,
+        children: [
+          {
+            index: true,
+            element: (
+              <LazyRoute fallback={routeFallbacks.dashboard}>
+                <Dashboard />
+              </LazyRoute>
+            ),
+          },
+          {
+            path: "heroes",
+            element: (
+              <LazyRoute fallback={routeFallbacks.heroes}>
+                <Heroes />
+              </LazyRoute>
+            ),
+          },
+          {
+            path: "heroes/:heroId",
+            element: (
+              <LazyRoute fallback={routeFallbacks.heroDetail}>
+                <HeroDetail />
+              </LazyRoute>
+            ),
+          },
+          {
+            path: "items",
+            element: (
+              <LazyRoute fallback={routeFallbacks.items}>
+                <Items />
+              </LazyRoute>
+            ),
+          },
+          {
+            path: "builds",
+            element: (
+              <LazyRoute fallback={routeFallbacks.builds}>
+                <Builds />
+              </LazyRoute>
+            ),
+          },
+          {
+            path: "counter-pick",
+            element: (
+              <LazyRoute fallback={routeFallbacks.counterPick}>
+                <CounterPick />
+              </LazyRoute>
+            ),
+          },
+          {
+            path: "leaderboard",
+            element: (
+              <LazyRoute fallback={routeFallbacks.leaderboard}>
+                <Leaderboard />
+              </LazyRoute>
+            ),
+          },
+          {
+            path: "profile",
+            element: (
+              <LazyRoute fallback={routeFallbacks.profile}>
+                <Profile />
+              </LazyRoute>
+            ),
+          },
+          {
+            path: "achievements",
+            element: (
+              <LazyRoute fallback={routeFallbacks.achievements}>
+                <Achievements />
+              </LazyRoute>
+            ),
+          },
+          {
+            path: "compare",
+            element: (
+              <LazyRoute fallback={routeFallbacks.compare}>
+                <Compare />
+              </LazyRoute>
+            ),
+          },
+          {
+            path: "live-game",
+            element: (
+              <LazyRoute>
+                <LiveGame />
+              </LazyRoute>
+            ),
+          },
+          {
+            path: "active-matches",
+            element: (
+              <LazyRoute fallback={routeFallbacks.activeMatches}>
+                <ActiveMatches />
+              </LazyRoute>
+            ),
+          },
+          {
+            path: "*",
+            element: (
+              <LazyRoute>
+                <NotFound />
+              </LazyRoute>
+            ),
+          },
+        ],
+      },
+    ],
+  },
+]);
+
 function App() {
   return (
     <ErrorBoundary>
       <DataProvider>
         <TourProvider>
           <ToastProvider>
-            <Router>
-              <Routes>
-                <Route element={<Layout />}>
-                  <Route
-                    path="/"
-                    element={
-                      <LazyRoute fallback={routeFallbacks.dashboard}>
-                        <Dashboard />
-                      </LazyRoute>
-                    }
-                  />
-                  <Route
-                    path="/heroes"
-                    element={
-                      <LazyRoute fallback={routeFallbacks.heroes}>
-                        <Heroes />
-                      </LazyRoute>
-                    }
-                  />
-                  <Route
-                    path="/heroes/:heroId"
-                    element={
-                      <LazyRoute fallback={routeFallbacks.heroDetail}>
-                        <HeroDetail />
-                      </LazyRoute>
-                    }
-                  />
-                  <Route
-                    path="/items"
-                    element={
-                      <LazyRoute fallback={routeFallbacks.items}>
-                        <Items />
-                      </LazyRoute>
-                    }
-                  />
-                  <Route
-                    path="/builds"
-                    element={
-                      <LazyRoute fallback={routeFallbacks.builds}>
-                        <Builds />
-                      </LazyRoute>
-                    }
-                  />
-                  <Route
-                    path="/counter-pick"
-                    element={
-                      <LazyRoute fallback={routeFallbacks.counterPick}>
-                        <CounterPick />
-                      </LazyRoute>
-                    }
-                  />
-                  <Route
-                    path="/leaderboard"
-                    element={
-                      <LazyRoute fallback={routeFallbacks.leaderboard}>
-                        <Leaderboard />
-                      </LazyRoute>
-                    }
-                  />
-                  <Route
-                    path="/profile"
-                    element={
-                      <LazyRoute fallback={routeFallbacks.profile}>
-                        <Profile />
-                      </LazyRoute>
-                    }
-                  />
-                  <Route
-                    path="/achievements"
-                    element={
-                      <LazyRoute fallback={routeFallbacks.achievements}>
-                        <Achievements />
-                      </LazyRoute>
-                    }
-                  />
-                  <Route
-                    path="/compare"
-                    element={
-                      <LazyRoute fallback={routeFallbacks.compare}>
-                        <Compare />
-                      </LazyRoute>
-                    }
-                  />
-                  <Route
-                    path="/live-game"
-                    element={
-                      <LazyRoute>
-                        <LiveGame />
-                      </LazyRoute>
-                    }
-                  />
-                  <Route
-                    path="/active-matches"
-                    element={
-                      <LazyRoute fallback={routeFallbacks.activeMatches}>
-                        <ActiveMatches />
-                      </LazyRoute>
-                    }
-                  />
-                  <Route
-                    path="*"
-                    element={
-                      <LazyRoute>
-                        <NotFound />
-                      </LazyRoute>
-                    }
-                  />
-                </Route>
-              </Routes>
-            </Router>
+            <RouterProvider router={router} />
             <UpdateNotifier />
           </ToastProvider>
         </TourProvider>

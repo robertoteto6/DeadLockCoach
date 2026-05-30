@@ -79,6 +79,8 @@ vi.mock('../../../api/deadlockApi', () => ({
   getHeroes: vi.fn(),
   getItems: vi.fn(),
   getHeroStats: vi.fn(),
+  getAllCachedData: vi.fn(() => ({})),
+  getCacheTimestamp: vi.fn(() => null),
 }));
 
 vi.mock('../../../context/DataContext', () => ({

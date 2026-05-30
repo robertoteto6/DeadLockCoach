@@ -21,6 +21,7 @@ import {
   getPlayerHeroMMRHistory,
   getHeroMMRDistribution,
 } from "../api/deadlockApi";
+import { ApiError } from "../api/ApiError";
 import { WinRateIndicator } from "../components/common/StatBar";
 import { LoadingSpinner } from "../components/common/LoadingSkeleton";
 import Breadcrumb from "../components/common/Breadcrumb";
@@ -102,31 +103,27 @@ export default function Profile() {
     setHeroMMRHistory(null);
     setHeroMMRDist(null);
 
-    try {
-      const res = await fetchRankPredict(id);
-      setRankPredict(res);
-    } catch (e) {
-      console.error("Error fetching rank predict:", e);
+    const results = await Promise.allSettled([
+      fetchRankPredict(id),
+      fetchPlayerCard(id),
+      fetchPlayerAccountStats(id),
+    ]);
+
+    if (results[0].status === "fulfilled") setRankPredict(results[0].value);
+
+    const isPatreonError = (err) =>
+      err instanceof ApiError && (err.status === 400 || err.status === 403);
+
+    if (results[1].status === "fulfilled") {
+      setPlayerCard(results[1].value);
+    } else if (isPatreonError(results[1].reason)) {
+      setPatreonError(true);
     }
 
-    try {
-      const cardRes = await fetchPlayerCard(id);
-      setPlayerCard(cardRes);
-    } catch (e) {
-      console.error("Error fetching player card:", e);
-      if (e.status === 400 || e.status === 403 || e.statusCode === 400 || e.statusCode === 403) {
-        setPatreonError(true);
-      }
-    }
-
-    try {
-      const statsRes = await fetchPlayerAccountStats(id);
-      setPlayerAccountStats(statsRes);
-    } catch (e) {
-      console.error("Error fetching player account stats:", e);
-      if (e.status === 400 || e.status === 403 || e.statusCode === 400 || e.statusCode === 403) {
-        setPatreonError(true);
-      }
+    if (results[2].status === "fulfilled") {
+      setPlayerAccountStats(results[2].value);
+    } else if (isPatreonError(results[2].reason)) {
+      setPatreonError(true);
     }
   };
 
@@ -139,13 +136,14 @@ export default function Profile() {
     }
     setHeroMMRLoading(true);
     try {
-      const historyRes = await fetchPlayerHeroMMRHistory(accountId, heroId);
-      setHeroMMRHistory(historyRes);
-      
-      const distRes = await fetchHeroMMRDistribution(heroId);
-      setHeroMMRDist(distRes);
-    } catch (e) {
-      console.error("Error fetching hero MMR history or distribution:", e);
+      const results = await Promise.allSettled([
+        fetchPlayerHeroMMRHistory(accountId, heroId),
+        fetchHeroMMRDistribution(heroId),
+      ]);
+      if (results[0].status === "fulfilled") setHeroMMRHistory(results[0].value);
+      if (results[1].status === "fulfilled") setHeroMMRDist(results[1].value);
+    } catch {
+      // Errors handled per-settlement above
     } finally {
       setHeroMMRLoading(false);
     }
@@ -306,7 +304,7 @@ export default function Profile() {
             {searchResults.map((player, i) => (
               <div key={i} className="search-result-item" onClick={() => selectPlayer(player)}>
                 {player.avatarfull && (
-                  <img src={player.avatarfull} alt="" className="search-result-avatar" />
+                  <img src={player.avatarfull} alt="" className="search-result-avatar" loading="lazy" width="40" height="40" />
                 )}
                 <div>
                   <span className="search-result-name">{player.personaname}</span>
@@ -327,7 +325,7 @@ export default function Profile() {
               <div className="glass-card profile-banner" style={{ margin: 0 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "var(--space-xl)" }}>
                   {playerProfile.avatarfull && (
-                    <img src={playerProfile.avatarfull} alt="" className="profile-avatar" />
+                    <img src={playerProfile.avatarfull} alt="" className="profile-avatar" loading="lazy" width="80" height="80" />
                   )}
                   <div className="profile-banner-info">
                     <h2>{playerProfile.personaname || `Jugador #${accountId}`}</h2>

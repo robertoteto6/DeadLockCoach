@@ -75,6 +75,17 @@
   }
 }
 
+@keyframes pulse-glow {
+  0%, 100% {
+    opacity: 0.4;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+
 /* ── Animation Utility Classes ── */
 @media (prefers-reduced-motion: no-preference) {
   html:not(.reduce-motion) .animate-success {
@@ -100,4 +111,8 @@
   html:not(.reduce-motion) .stagger-children > *:nth-child(4) { animation-delay: 150ms; }
   html:not(.reduce-motion) .stagger-children > *:nth-child(5) { animation-delay: 200ms; }
   html:not(.reduce-motion) .stagger-children > *:nth-child(6) { animation-delay: 250ms; }
+
+  html:not(.reduce-motion) .animate-in {
+    animation: fadeIn 0.3s ease-out;
+  }
 }

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getApiVersion, getAttachedApiMeta, requestJson, setApiVersion } from "../client";
+import { buildUrl, getApiVersion, getAttachedApiMeta, requestJson, setApiVersion } from "../client";
 import { getCacheKey, setCacheNamespace, writeCache } from "../cache";
 
 const okJson = (data: unknown) =>
@@ -217,5 +217,13 @@ describe("requestJson", () => {
   it("saves apiVersion to localStorage on setApiVersion", () => {
     setApiVersion("2026.05.25");
     expect(localStorage.getItem("deadlockcoach_api_version")).toBe("2026.05.25");
+  });
+});
+
+describe("buildUrl", () => {
+  it("builds relative proxy URLs for development requests", () => {
+    expect(buildUrl("/deadlock-assets", "/v2/heroes", { language: "english" })).toBe(
+      "/deadlock-assets/v2/heroes?language=english"
+    );
   });
 });

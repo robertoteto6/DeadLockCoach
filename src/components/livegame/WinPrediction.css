@@ -103,12 +103,12 @@
 .prediction-header h3 {
   margin: 0;
   font-size: 1.1rem;
-  color: #e2e8f0;
+  color: var(--text-primary);
   flex: 1;
 }
 
 .prediction-header svg {
-  color: #22d3ee;
+  color: var(--accent-cyan);
 }
 
 .confidence-badge {
@@ -139,18 +139,18 @@
 }
 
 .trend-icon.favorable {
-  background: rgba(34, 197, 94, 0.15);
-  color: #22c55e;
+  background: var(--accent-green-dim);
+  color: var(--accent-green);
 }
 
 .trend-icon.unfavorable {
-  background: rgba(239, 68, 68, 0.15);
-  color: #ef4444;
+  background: var(--accent-red-dim);
+  color: var(--accent-red);
 }
 
 .trend-icon.neutral {
-  background: rgba(251, 191, 36, 0.15);
-  color: #fbbf24;
+  background: var(--accent-amber-dim);
+  color: var(--accent-amber);
 }
 
 .win-chance {
@@ -162,7 +162,7 @@
   font-size: 2.5rem;
   font-weight: 800;
   line-height: 1;
-  background: linear-gradient(135deg, #22d3ee, #818cf8);
+  background: linear-gradient(135deg, var(--accent-cyan), #818cf8);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -170,7 +170,7 @@
 
 .label {
   font-size: 0.85rem;
-  color: #64748b;
+  color: var(--text-muted);
   margin-top: 4px;
 }
 
@@ -181,7 +181,7 @@
 
 .bar-container {
   height: 10px;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--border-medium);
   border-radius: 5px;
   overflow: hidden;
   margin-bottom: 8px;
@@ -241,7 +241,7 @@
   display: flex;
   justify-content: space-between;
   font-size: 0.75rem;
-  color: #64748b;
+  color: var(--text-muted);
 }
 
 /* Factors */
@@ -253,7 +253,7 @@
 .prediction-factors h4 {
   margin: 0 0 10px 0;
   font-size: 0.9rem;
-  color: #94a3b8;
+  color: var(--text-secondary);
 }
 
 .prediction-factors ul {
@@ -308,9 +308,9 @@
 .prediction-disclaimer {
   margin: 16px 0 0 0;
   padding-top: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  border-top: 1px solid var(--border-muted);
   font-size: 0.75rem;
-  color: #475569;
+  color: var(--text-muted);
   text-align: center;
   font-style: italic;
 }
@@ -319,13 +319,13 @@
 .prediction-details-breakdown {
   margin-top: 16px;
   padding-top: 16px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid var(--border-subtle);
 }
 
 .prediction-details-breakdown h4 {
   margin: 0 0 12px 0;
   font-size: 0.9rem;
-  color: #94a3b8;
+  color: var(--text-secondary);
 }
 
 .factor-progress-item {
@@ -340,7 +340,7 @@
   display: flex;
   justify-content: space-between;
   font-size: 0.8rem;
-  color: #cbd5e1;
+  color: var(--text-secondary);
   margin-bottom: 4px;
 }
 
@@ -355,7 +355,7 @@
 
 .factor-progress-bar {
   height: 6px;
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--border-muted);
   border-radius: 3px;
   overflow: hidden;
 }
@@ -370,7 +370,7 @@
 .live-prediction-bar {
   height: 24px;
   border-radius: var(--radius-sm, 6px);
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--border-muted);
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3);
   margin-bottom: var(--space-xs, 8px);
   display: flex;
@@ -412,7 +412,7 @@
 
 .live-prediction-bar .team-enemy {
   background: linear-gradient(90deg, #3b82f6, #1d4ed8);
-  color: #eff6ff !important;
+  color: #ffffff !important;
   justify-content: center;
 }
 

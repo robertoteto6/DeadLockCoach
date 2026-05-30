@@ -1,3 +1,9 @@
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduce-motion) .tour-overlay {
+    animation: fadeIn 0.2s ease-out;
+  }
+}
+
 .tour-overlay {
   position: fixed;
   inset: 0;
@@ -6,7 +12,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: fadeIn 0.2s ease-out;
 }
 
 .tour-tooltip {
@@ -17,7 +22,12 @@
   padding: var(--space-lg);
   max-width: 400px;
   box-shadow: var(--shadow-lg);
-  animation: slideIn 0.3s ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduce-motion) .tour-tooltip {
+    animation: slideIn 0.3s ease-out;
+  }
 }
 
 .tour-tooltip-header {
@@ -98,7 +108,12 @@
   white-space: nowrap;
   z-index: 1000;
   box-shadow: var(--shadow-md);
-  animation: fadeIn 0.15s ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduce-motion) .tooltip {
+    animation: fadeIn 0.15s ease-out;
+  }
 }
 
 .tooltip-top {

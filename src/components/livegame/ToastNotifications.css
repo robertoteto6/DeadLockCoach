@@ -18,10 +18,10 @@
   padding: 14px 16px;
   min-width: 280px;
   max-width: 400px;
-  background: linear-gradient(145deg, rgba(15, 23, 42, 0.98), rgba(30, 41, 59, 0.98));
+  background: linear-gradient(145deg, var(--bg-primary), var(--bg-elevated));
   border-radius: 12px;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4),
-              0 0 0 1px rgba(255, 255, 255, 0.1);
+              0 0 0 1px var(--border-subtle);
   backdrop-filter: blur(10px);
   animation: toastSlideIn 0.3s ease-out, toastFadeOut 0.3s ease-out 4.7s forwards;
   position: relative;
@@ -52,35 +52,35 @@
 
 /* Toast Types */
 .toast-notification.success {
-  border-left: 4px solid #22c55e;
+  border-left: 4px solid var(--accent-green);
 }
 
 .toast-notification.success .toast-icon {
-  color: #22c55e;
+  color: var(--accent-green);
 }
 
 .toast-notification.error {
-  border-left: 4px solid #ef4444;
+  border-left: 4px solid var(--accent-red);
 }
 
 .toast-notification.error .toast-icon {
-  color: #ef4444;
+  color: var(--accent-red);
 }
 
 .toast-notification.warning {
-  border-left: 4px solid #fbbf24;
+  border-left: 4px solid var(--accent-amber);
 }
 
 .toast-notification.warning .toast-icon {
-  color: #fbbf24;
+  color: var(--accent-amber);
 }
 
 .toast-notification.info {
-  border-left: 4px solid #3b82f6;
+  border-left: 4px solid var(--accent-cyan);
 }
 
 .toast-notification.info .toast-icon {
-  color: #3b82f6;
+  color: var(--accent-cyan);
 }
 
 /* Toast Content */
@@ -102,12 +102,12 @@
 .toast-title {
   font-weight: 600;
   font-size: 14px;
-  color: #e2e8f0;
+  color: var(--text-primary);
 }
 
 .toast-message {
   font-size: 13px;
-  color: #94a3b8;
+  color: var(--text-secondary);
   line-height: 1.4;
 }
 
@@ -116,7 +116,7 @@
   border: none;
   padding: 4px;
   cursor: pointer;
-  color: #64748b;
+  color: var(--text-muted);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -126,8 +126,8 @@
 }
 
 .toast-close:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #e2e8f0;
+  background: var(--bg-hover);
+  color: var(--text-primary);
 }
 
 /* Progress Bar */

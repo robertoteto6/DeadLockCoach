@@ -13,6 +13,6 @@ describe("useApi", () => {
     });
 
     expect(result.current.loading).toBe(false);
-    expect(fetchFn).toHaveBeenCalledWith({ signal: expect.any(AbortSignal) });
+    expect(fetchFn).toHaveBeenCalledWith({ signal: expect.any(AbortSignal), skipCache: false });
   });
 });

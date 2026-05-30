@@ -66,6 +66,7 @@
   /* Typography */
   --font-display: 'Rajdhani', sans-serif;
   --font-body: 'Inter', system-ui, sans-serif;
+  --font-mono: 'Consolas', 'Monaco', 'Courier New', monospace;
 
   /* Spacing */
   --space-xs: 4px;

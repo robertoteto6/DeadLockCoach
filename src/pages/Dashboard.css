@@ -188,6 +188,16 @@
 }
 
 /* Patch Notification */
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduce-motion) .patch-notification {
+    animation: fadeIn 0.3s ease-out;
+  }
+
+  html:not(.reduce-motion) .meta-changes-notification {
+    animation: fadeIn 0.3s ease-out;
+  }
+}
+
 .patch-notification {
   display: flex;
   align-items: center;
@@ -196,7 +206,6 @@
   margin-bottom: var(--space-lg);
   background: var(--accent-amber-dim);
   border: 1px solid var(--border-glow);
-  animation: fadeIn 0.3s ease-out;
 }
 
 .patch-notification-icon {
@@ -222,7 +231,6 @@
   margin-bottom: var(--space-lg);
   background: var(--accent-cyan-dim);
   border: 1px solid var(--border-glow);
-  animation: fadeIn 0.3s ease-out;
 }
 
 .meta-changes-list {

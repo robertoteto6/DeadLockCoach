@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { readStorageJSON, writeStorageJSON } from '../utils/shared';
 
-const RECENT_ITEMS_KEY = 'recentItems';
+const RECENT_ITEMS_KEY = 'deadlockcoach_recent_items';
 const MAX_RECENT_ITEMS = 5;
 
 export function useRecentItems() {

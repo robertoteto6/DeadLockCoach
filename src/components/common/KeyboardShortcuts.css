@@ -1,3 +1,9 @@
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduce-motion) .keyboard-shortcuts-overlay {
+    animation: fadeIn 0.15s ease-out;
+  }
+}
+
 .keyboard-shortcuts-overlay {
   position: fixed;
   inset: 0;
@@ -6,7 +12,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: fadeIn 0.15s ease-out;
+  overscroll-behavior: contain;
 }
 
 .keyboard-shortcuts-modal {

@@ -14,8 +14,13 @@
   white-space: nowrap;
   z-index: 1000;
   box-shadow: var(--shadow-md);
-  animation: fadeIn 0.15s ease-out;
   pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduce-motion) .stat-tooltip {
+    animation: fadeIn 0.15s ease-out;
+  }
 }
 
 .stat-tooltip-top {

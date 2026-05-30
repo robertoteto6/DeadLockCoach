@@ -21,6 +21,10 @@ export default function NotFound() {
               <span className="not-found-link-icon">⚔️</span>
               <span>Héroes</span>
             </Link>
+            <Link to="/items" className="not-found-link-card">
+              <span className="not-found-link-icon">🛒</span>
+              <span>Ítems</span>
+            </Link>
             <Link to="/builds" className="not-found-link-card">
               <span className="not-found-link-icon">🔧</span>
               <span>Builds</span>
@@ -32,6 +36,18 @@ export default function NotFound() {
             <Link to="/leaderboard" className="not-found-link-card">
               <span className="not-found-link-icon">🏆</span>
               <span>Leaderboard</span>
+            </Link>
+            <Link to="/profile" className="not-found-link-card">
+              <span className="not-found-link-icon">👤</span>
+              <span>Perfil</span>
+            </Link>
+            <Link to="/compare" className="not-found-link-card">
+              <span className="not-found-link-icon">📊</span>
+              <span>Comparador</span>
+            </Link>
+            <Link to="/live-game" className="not-found-link-card">
+              <span className="not-found-link-icon">🎮</span>
+              <span>Juego en Directo</span>
             </Link>
           </div>
         </div>

@@ -1,0 +1,116 @@
+.update-notifier {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 10000;
+  max-width: 400px;
+}
+
+.update-notifier-card {
+  padding: var(--space-lg);
+  border: 1px solid var(--border-medium);
+}
+
+.update-notifier-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-md);
+}
+
+.update-notifier-title {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--accent-cyan);
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+.update-notifier-close {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 1.3rem;
+  cursor: pointer;
+  padding: 0 4px;
+  line-height: 1;
+  transition: color var(--transition-fast);
+}
+
+.update-notifier-close:hover {
+  color: var(--text-primary);
+}
+
+.update-notifier-error {
+  background: var(--accent-red-dim);
+  border: 1px solid var(--accent-red);
+  border-radius: var(--radius-sm);
+  padding: var(--space-sm) var(--space-md);
+  margin-bottom: var(--space-md);
+  font-size: 0.85rem;
+  color: var(--accent-red);
+}
+
+.update-notifier-message {
+  margin: 0 0 var(--space-md) 0;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+}
+
+.update-notifier-progress {
+  background: var(--bg-tertiary);
+  border-radius: var(--radius-sm);
+  height: 8px;
+  margin-bottom: var(--space-md);
+  overflow: hidden;
+}
+
+.update-notifier-progress-bar {
+  background: var(--accent-cyan);
+  height: 100%;
+  transition: width 0.3s ease;
+  border-radius: var(--radius-sm);
+}
+
+.update-notifier-actions {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+.update-notifier-btn {
+  padding: var(--space-sm) var(--space-md);
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 0.88rem;
+  font-weight: 600;
+  font-family: var(--font-body);
+  transition: all var(--transition-fast);
+}
+
+.update-notifier-btn-primary {
+  background: var(--accent-cyan);
+  color: var(--bg-primary);
+}
+
+.update-notifier-btn-primary:hover {
+  background: var(--accent-cyan);
+  opacity: 0.85;
+}
+
+.update-notifier-btn-secondary {
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid var(--border-medium);
+}
+
+.update-notifier-btn-secondary:hover {
+  color: var(--text-primary);
+  border-color: var(--text-muted);
+}
+
+.update-notifier-btn:disabled {
+  background: var(--bg-tertiary);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}

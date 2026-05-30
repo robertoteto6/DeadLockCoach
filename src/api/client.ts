@@ -107,11 +107,15 @@ function retryDelay(baseMs: number, attempt: number) {
 
 function combineAbortSignals(signal: AbortSignal | undefined, timeoutMs: number) {
   const controller = new AbortController();
+  let externalAbortHandler: (() => void) | null = null;
 
-  const abortFromExternal = () => controller.abort(signal?.reason);
   if (signal) {
-    if (signal.aborted) controller.abort(signal.reason);
-    else signal.addEventListener("abort", abortFromExternal, { once: true });
+    if (signal.aborted) {
+      controller.abort(signal.reason);
+    } else {
+      externalAbortHandler = () => controller.abort(signal?.reason);
+      signal.addEventListener("abort", externalAbortHandler, { once: true });
+    }
   }
 
   const timeoutId = setTimeout(() => {
@@ -121,8 +125,10 @@ function combineAbortSignals(signal: AbortSignal | undefined, timeoutMs: number)
   return {
     signal: controller.signal,
     cleanup() {
-      if (timeoutId) clearTimeout(timeoutId);
-      if (signal) signal.removeEventListener("abort", abortFromExternal);
+      clearTimeout(timeoutId);
+      if (signal && externalAbortHandler) {
+        signal.removeEventListener("abort", externalAbortHandler);
+      }
     },
   };
 }
@@ -162,7 +168,7 @@ function isCacheableMethod(method: string) {
 }
 
 function shouldUseStaleFallback(error: unknown) {
-  if (!(error instanceof ApiError)) return true;
+  if (!(error instanceof ApiError)) return false;
   if (error.kind === "network" || error.kind === "timeout" || error.kind === "offline") return true;
   if (error.kind === "http") {
     return error.status === 429 || (typeof error.status === "number" && error.status >= 500);
@@ -371,7 +377,11 @@ export async function getApiVersion() {
 
 export function buildUrl(base: string, path: string, params?: Record<string, unknown>) {
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
-  const url = new URL(`${base}${normalizedPath}`);
+  const rawUrl = `${base}${normalizedPath}`;
+  const isAbsoluteUrl = /^[a-z][a-z\d+\-.]*:\/\//i.test(rawUrl);
+  const url = isAbsoluteUrl
+    ? new URL(rawUrl)
+    : new URL(rawUrl, typeof window !== "undefined" ? window.location.origin : "http://localhost");
 
   for (const [key, value] of Object.entries(params ?? {}).sort(([a], [b]) => a.localeCompare(b))) {
     if (value === null || value === undefined) continue;
@@ -383,7 +393,7 @@ export function buildUrl(base: string, path: string, params?: Record<string, unk
     url.searchParams.set(key, String(value));
   }
 
-  return url.toString();
+  return isAbsoluteUrl ? url.toString() : `${url.pathname}${url.search}`;
 }
 
 export function pathParam(value: string | number) {

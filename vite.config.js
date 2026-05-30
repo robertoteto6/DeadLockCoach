@@ -23,5 +23,19 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    proxy: {
+      "/deadlock-api": {
+        target: "https://api.deadlock-api.com",
+        changeOrigin: true,
+        secure: true,
+        rewrite: (path) => path.replace(/^\/deadlock-api/, ""),
+      },
+      "/deadlock-assets": {
+        target: "https://assets.deadlock-api.com",
+        changeOrigin: true,
+        secure: true,
+        rewrite: (path) => path.replace(/^\/deadlock-assets/, ""),
+      },
+    },
   },
 });

@@ -17,7 +17,7 @@ export function normalizeApiData(result) {
     "results",
   ];
   for (const key of preferredKeys) {
-    if (Array.isArray(result[key])) return result[key];
+    if (Object.hasOwn(result, key) && Array.isArray(result[key])) return result[key];
   }
 
   const arrayValues = Object.values(result).filter(Array.isArray);
@@ -110,6 +110,7 @@ export function useApi(fetchFn, deps = [], optionsOrLoadingContext = "Cargando d
       ? optionsOrLoadingContext
       : options.loadingContext || "Cargando datos...";
   const enabled = options.enabled !== false;
+  const skipCache = options.skipCache === true;
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(enabled);
@@ -173,14 +174,14 @@ export function useApi(fetchFn, deps = [], optionsOrLoadingContext = "Cargando d
       controller,
       staleRef,
       abortRef,
-      fetchFn: fetchFnRef.current,
+      fetchFn: (opts) => fetchFnRef.current({ ...opts, skipCache }),
       setError,
       setLoading,
       setLoadingStage,
       setLoadingProgress,
       setData,
     });
-  }, []);
+  }, [skipCache]);
 
   const refetch = useCallback(() => {
     runFetch();
@@ -205,7 +206,14 @@ export function useApi(fetchFn, deps = [], optionsOrLoadingContext = "Cargando d
   return { data, loading, error, refetch, retryCount, loadingStage, loadingProgress };
 }
 
-export function useLazyApi(fetchFn, loadingContext = "Cargando...") {
+export function useLazyApi(fetchFn, optionsOrLoadingContext = "Cargando...") {
+  const options = typeof optionsOrLoadingContext === "object" ? optionsOrLoadingContext : {};
+  const loadingContext =
+    typeof optionsOrLoadingContext === "string"
+      ? optionsOrLoadingContext
+      : options.loadingContext || "Cargando...";
+  const skipCache = options.skipCache === true;
+
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -213,6 +221,7 @@ export function useLazyApi(fetchFn, loadingContext = "Cargando...") {
   const [loadingProgress, setLoadingProgress] = useState(0);
   const mountedRef = useRef(true);
   const requestIdRef = useRef(0);
+  const abortRef = useRef(null);
   const progressTimerRef = useRef(null);
 
   useEffect(() => {
@@ -222,12 +231,22 @@ export function useLazyApi(fetchFn, loadingContext = "Cargando...") {
       if (progressTimerRef.current) {
         clearTimeout(progressTimerRef.current);
       }
+      if (abortRef.current) {
+        abortRef.current.abort();
+      }
     };
   }, []);
 
   const execute = useCallback(
     async (...args) => {
       if (!mountedRef.current) return;
+
+      if (abortRef.current) {
+        abortRef.current.abort();
+      }
+      const controller = new AbortController();
+      abortRef.current = controller;
+
       const requestId = requestIdRef.current + 1;
       requestIdRef.current = requestId;
       if (progressTimerRef.current) {
@@ -241,13 +260,14 @@ export function useLazyApi(fetchFn, loadingContext = "Cargando...") {
 
       try {
         setLoadingProgress(30);
-        const result = await fetchFn(...args);
+        const result = await fetchFn(...args, { signal: controller.signal, skipCache });
         if (mountedRef.current && requestIdRef.current === requestId) {
           setData(result);
           setLoadingProgress(100);
         }
         return result;
       } catch (err) {
+        if (err instanceof ApiError && err.kind === "abort") return;
         if (mountedRef.current && requestIdRef.current === requestId) {
           setError(
             err instanceof ApiError ? err.toUserMessage() : err.message || "Failed to fetch data"
@@ -265,7 +285,7 @@ export function useLazyApi(fetchFn, loadingContext = "Cargando...") {
         }
       }
     },
-    [fetchFn, loadingContext]
+    [fetchFn, loadingContext, skipCache]
   );
 
   return { data, loading, error, execute, loadingStage, loadingProgress };

@@ -61,6 +61,12 @@
   gap: var(--space-sm);
 }
 
+@media (max-width: 600px) {
+  .not-found-links-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 .not-found-link-card {
   display: flex;
   flex-direction: column;

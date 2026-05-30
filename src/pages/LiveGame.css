@@ -39,10 +39,10 @@
 
 .pulse-icon {
   color: var(--accent-green);
-  animation: pulse 2s ease-in-out infinite;
+  animation: pulse-scale 2s ease-in-out infinite;
 }
 
-@keyframes pulse {
+@keyframes pulse-scale {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.7; transform: scale(1.1); }
 }
@@ -284,16 +284,14 @@
   animation: spin 1s linear infinite;
 }
 
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
 /* Live Game Content */
-.live-game-content {
-  animation: fadeIn 0.3s ease-out;
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduce-motion) .live-game-content {
+    animation: fadeInUp 0.3s ease-out;
+  }
 }
 
-@keyframes fadeIn {
+@keyframes fadeInUp {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
 }
@@ -1180,6 +1178,12 @@
    ────────────────────────────────────────────────────────── */
 
 /* Spectator Mode Banner */
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduce-motion) .spectator-warning-banner {
+    animation: fadeIn 0.4s ease-out;
+  }
+}
+
 .spectator-warning-banner {
   display: flex;
   justify-content: space-between;
@@ -1193,7 +1197,6 @@
   font-weight: 500;
   font-size: 0.9rem;
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
-  animation: fadeIn 0.4s ease-out;
 }
 
 .btn-stop-spectating {

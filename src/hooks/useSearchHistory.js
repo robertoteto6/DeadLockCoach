@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { readStorageJSON, writeStorageJSON } from '../utils/shared';
 
-const SEARCH_HISTORY_KEY = 'deadlock_search_history';
+const SEARCH_HISTORY_KEY = 'deadlockcoach_search_history';
 const MAX_HISTORY = 10;
 
 const normalizeHistory = (value) => (

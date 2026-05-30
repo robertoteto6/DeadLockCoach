@@ -61,14 +61,14 @@ export default function LiveGameHeader({
             Actualizado {lastUpdated.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
           </span>
         )}
-        <button className="live-icon-button" onClick={onRefresh} disabled={isSearching} title="Actualizar">
+        <button className="live-icon-button" onClick={onRefresh} disabled={isSearching} title="Actualizar" aria-label="Actualizar datos">
           <ActivityIcon />
         </button>
-        <button className="live-text-button" onClick={onToggleAudio}>
+        <button className="live-text-button" onClick={onToggleAudio} aria-label={audioEnabled ? "Desactivar audio" : "Activar audio"}>
           Audio {audioEnabled ? "on" : "off"}
         </button>
         {isInGame && (
-          <button className="live-text-button compact" onClick={onCompact}>
+          <button className="live-text-button compact" onClick={onCompact} aria-label="Vista compacta">
             <Minimize2Icon size={16} />
             Compacto
           </button>
