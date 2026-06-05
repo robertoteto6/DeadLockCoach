@@ -641,12 +641,24 @@ export default function HeroDetail() {
                 disabled={!hardestCounter}
               >
                 <span className="matchup-summary-label">Evitar draft contra</span>
-                <span className="matchup-summary-hero">
-                  {hardestCounterHero?.name || "Sin datos"}
-                </span>
-                <span className="matchup-summary-value">
-                  {formatPercent(hardestCounterWinRate)} WR
-                </span>
+                <div className="matchup-summary-content">
+                  {hardestCounterHero && (
+                    <ImageWithFallback
+                      src={getHeroIconUrl(hardestCounterHero)}
+                      alt={hardestCounterHero.name}
+                      fallbackIcon="⚔️"
+                      className="matchup-summary-img"
+                    />
+                  )}
+                  <div>
+                    <span className="matchup-summary-hero">
+                      {hardestCounterHero?.name || "Sin datos"}
+                    </span>
+                    <span className="matchup-summary-value">
+                      {formatPercent(hardestCounterWinRate)} WR
+                    </span>
+                  </div>
+                </div>
               </button>
               <button
                 className="matchup-summary matchup-summary-good"
@@ -656,8 +668,24 @@ export default function HeroDetail() {
                 disabled={!bestMatchup}
               >
                 <span className="matchup-summary-label">Buscar duelo contra</span>
-                <span className="matchup-summary-hero">{bestMatchupHero?.name || "Sin datos"}</span>
-                <span className="matchup-summary-value">{formatPercent(bestMatchupWinRate)} WR</span>
+                <div className="matchup-summary-content">
+                  {bestMatchupHero && (
+                    <ImageWithFallback
+                      src={getHeroIconUrl(bestMatchupHero)}
+                      alt={bestMatchupHero.name}
+                      fallbackIcon="⚔️"
+                      className="matchup-summary-img"
+                    />
+                  )}
+                  <div>
+                    <span className="matchup-summary-hero">
+                      {bestMatchupHero?.name || "Sin datos"}
+                    </span>
+                    <span className="matchup-summary-value">
+                      {formatPercent(bestMatchupWinRate)} WR
+                    </span>
+                  </div>
+                </div>
               </button>
             </div>
           </div>
@@ -799,6 +827,12 @@ export default function HeroDetail() {
                       className="matchup-row"
                       onClick={() => navigate(`/heroes/${c.enemy_hero_id}`)}
                     >
+                      <ImageWithFallback
+                        src={getHeroIconUrl(enemyHero)}
+                        alt={enemyHero?.name}
+                        fallbackIcon="⚔️"
+                        className="matchup-row-img"
+                      />
                       <span className="matchup-name">
                         {enemyHero?.name || `Hero #${c.enemy_hero_id}`}
                       </span>
@@ -830,6 +864,12 @@ export default function HeroDetail() {
                       className="matchup-row"
                       onClick={() => navigate(`/heroes/${c.enemy_hero_id}`)}
                     >
+                      <ImageWithFallback
+                        src={getHeroIconUrl(enemyHero)}
+                        alt={enemyHero?.name}
+                        fallbackIcon="⚔️"
+                        className="matchup-row-img"
+                      />
                       <span className="matchup-name">
                         {enemyHero?.name || `Hero #${c.enemy_hero_id}`}
                       </span>
@@ -869,6 +909,12 @@ export default function HeroDetail() {
                       className="matchup-row"
                       onClick={() => navigate(`/heroes/${partnerId}`)}
                     >
+                      <ImageWithFallback
+                        src={getHeroIconUrl(partner)}
+                        alt={partner?.name}
+                        fallbackIcon="🛡️"
+                        className="matchup-row-img"
+                      />
                       <span className="matchup-name">{partner?.name || `Hero #${partnerId}`}</span>
                       <StatBar
                         value={wr || 0}
@@ -903,6 +949,20 @@ export default function HeroDetail() {
                       className="matchup-row"
                       onClick={() => partnerId && navigate(`/heroes/${partnerId}`)}
                     >
+                      <div className="overlapping-duo">
+                        <ImageWithFallback
+                          src={getHeroIconUrl(hero)}
+                          alt={hero.name}
+                          fallbackIcon="⚔️"
+                          className="overlapping-avatar base-avatar"
+                        />
+                        <ImageWithFallback
+                          src={getHeroIconUrl(partner)}
+                          alt={partner?.name}
+                          fallbackIcon="🛡️"
+                          className="overlapping-avatar partner-avatar"
+                        />
+                      </div>
                       <span className="matchup-name">
                         {hero.name} + {partner?.name || `Héroe #${partnerId}`}
                       </span>
@@ -954,7 +1014,17 @@ export default function HeroDetail() {
                       <tr key={i}>
                         <td style={{ color: "var(--text-muted)" }}>#{i + 1}</td>
                         <td style={{ fontWeight: 500 }}>
-                          {itemInfo?.name || `Item #${item.item_id}`}
+                          <div className="item-cell-content">
+                            <ImageWithFallback
+                              src={getItemImageUrl(itemInfo)}
+                              alt={itemInfo?.name}
+                              fallbackIcon="🔮"
+                              className="item-table-icon"
+                            />
+                            <span className={itemInfo?.item_slot_type === 0 ? "weapon" : itemInfo?.item_slot_type === 1 ? "vitality" : "spirit"}>
+                              {itemInfo?.name || `Item #${item.item_id}`}
+                            </span>
+                          </div>
                         </td>
                         <td>
                           <WinRateIndicator winRate={wr || 0} size="sm" />
@@ -999,14 +1069,30 @@ export default function HeroDetail() {
                       <tr key={i}>
                         <td style={{ color: "var(--text-muted)" }}>#{i + 1}</td>
                         <td style={{ fontWeight: 500 }}>
-                          <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-                            <span className={item1?.item_slot_type === 0 ? "weapon" : item1?.item_slot_type === 1 ? "vitality" : "spirit"}>
-                              {item1?.name || `Item #${id1}`}
-                            </span>
-                            <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>+</span>
-                            <span className={item2?.item_slot_type === 0 ? "weapon" : item2?.item_slot_type === 1 ? "vitality" : "spirit"}>
-                              {item2?.name || `Item #${id2}`}
-                            </span>
+                          <div className="item-combo-cell">
+                            <div className="item-icon-pair">
+                              <ImageWithFallback
+                                src={getItemImageUrl(item1)}
+                                alt={item1?.name}
+                                fallbackIcon="🔮"
+                                className="item-table-icon"
+                              />
+                              <span className="item-plus">+</span>
+                              <ImageWithFallback
+                                src={getItemImageUrl(item2)}
+                                alt={item2?.name}
+                                fallbackIcon="🔮"
+                                className="item-table-icon"
+                              />
+                            </div>
+                            <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
+                              <span className={item1?.item_slot_type === 0 ? "weapon" : item1?.item_slot_type === 1 ? "vitality" : "spirit"}>
+                                {item1?.name || `Item #${id1}`}
+                              </span>
+                              <span className={item2?.item_slot_type === 0 ? "weapon" : item2?.item_slot_type === 1 ? "vitality" : "spirit"}>
+                                {item2?.name || `Item #${id2}`}
+                              </span>
+                            </div>
                           </div>
                         </td>
                         <td>
@@ -1052,13 +1138,11 @@ export default function HeroDetail() {
                       return (
                         <div key={i} className="ability-order-step">
                           <span className="ability-order-level">Nivel {i + 1}</span>
-                          <img
+                          <ImageWithFallback
                             src={abilityInfo?.icon_url || getHeroIconUrl(hero)}
                             alt={abilityInfo?.name || `Ability #${abilityId}`}
+                            fallbackIcon="🔮"
                             className="ability-order-icon"
-                            onError={(e) => {
-                              e.target.style.display = "none";
-                            }}
                           />
                           <span className="ability-order-name">
                             {abilityInfo?.name || `Habilidad #${abilityId}`}
@@ -1101,9 +1185,17 @@ export default function HeroDetail() {
                             {entry.abilities.map((abilityId, j) => {
                               const abilityInfo = itemMap[abilityId];
                               return (
-                                <span key={j} className="ability-badge">
-                                  {abilityInfo?.name?.split(" ").slice(0, 2).join(" ") ||
-                                    `#${abilityId}`}
+                                <span key={j} className="ability-badge-premium">
+                                  <ImageWithFallback
+                                    src={abilityInfo?.icon_url || getHeroIconUrl(hero)}
+                                    alt={abilityInfo?.name}
+                                    fallbackIcon="🔮"
+                                    className="ability-badge-icon"
+                                  />
+                                  <span className="ability-badge-text">
+                                    {abilityInfo?.name?.split(" ").slice(0, 2).join(" ") ||
+                                      `#${abilityId}`}
+                                  </span>
                                 </span>
                               );
                             })}
@@ -1209,20 +1301,18 @@ export default function HeroDetail() {
                 <div className="kd-section">
                   <h4>🎯 Más Kills Contra</h4>
                   <div className="kd-list">
-                    {killDeathStats
+                     {killDeathStats
                       .sort((a, b) => b.kills - a.kills)
                       .slice(0, 10)
                       .map((stat, i) => {
                         const enemyHero = heroMap[stat.enemy_hero_id];
                         return (
                           <div key={i} className="kd-row">
-                            <img
-                              src={getHeroImageUrl(enemyHero)}
+                            <ImageWithFallback
+                              src={getHeroIconUrl(enemyHero)}
                               alt={enemyHero?.name}
+                              fallbackIcon="🎯"
                               className="kd-hero-img"
-                              onError={(e) => {
-                                e.target.style.display = "none";
-                              }}
                             />
                             <span className="kd-hero-name">
                               {enemyHero?.name || `Hero #${stat.enemy_hero_id}`}
@@ -1243,13 +1333,11 @@ export default function HeroDetail() {
                         const enemyHero = heroMap[stat.enemy_hero_id];
                         return (
                           <div key={i} className="kd-row">
-                            <img
-                              src={getHeroImageUrl(enemyHero)}
+                            <ImageWithFallback
+                              src={getHeroIconUrl(enemyHero)}
                               alt={enemyHero?.name}
+                              fallbackIcon="💀"
                               className="kd-hero-img"
-                              onError={(e) => {
-                                e.target.style.display = "none";
-                              }}
                             />
                             <span className="kd-hero-name">
                               {enemyHero?.name || `Hero #${stat.enemy_hero_id}`}
@@ -1272,13 +1360,11 @@ export default function HeroDetail() {
                         const enemyHero = heroMap[stat.enemy_hero_id];
                         return (
                           <div key={i} className="kd-row">
-                            <img
-                              src={getHeroImageUrl(enemyHero)}
+                            <ImageWithFallback
+                              src={getHeroIconUrl(enemyHero)}
                               alt={enemyHero?.name}
+                              fallbackIcon="📊"
                               className="kd-hero-img"
-                              onError={(e) => {
-                                e.target.style.display = "none";
-                              }}
                             />
                             <span className="kd-hero-name">
                               {enemyHero?.name || `Hero #${stat.enemy_hero_id}`}

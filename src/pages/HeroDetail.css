@@ -3,13 +3,28 @@
   margin-bottom: var(--space-xl);
   padding: var(--space-lg);
   background:
-    linear-gradient(90deg, rgba(10, 10, 15, 0.94), rgba(10, 10, 15, 0.76)),
+    linear-gradient(135deg, rgba(22, 22, 34, 0.82), rgba(10, 10, 15, 0.92)),
     var(--hero-detail-bg);
   background-size: cover;
   background-position: center;
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-lg), var(--shadow-glow-amber);
+  backdrop-filter: blur(12px);
+  position: relative;
+  overflow: hidden;
+  transition: box-shadow var(--transition-base), border-color var(--transition-base);
+}
+
+.hero-detail-header::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent-amber), transparent);
+  opacity: 0.8;
 }
 
 .tab-content {
@@ -823,6 +838,7 @@
   font-size: 0.85rem;
   font-family: var(--font-body);
   font-weight: 500;
+  font-weight: 500;
   cursor: pointer;
   outline: none;
   transition: all var(--transition-fast);
@@ -832,4 +848,169 @@
 .elo-select:focus {
   border-color: var(--accent-amber);
   background: var(--bg-card-hover);
+}
+
+/* Premium Matchup Button Layout */
+.matchup-summary-content {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  width: 100%;
+  margin-top: var(--space-xs);
+}
+
+.matchup-summary-img {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--border-medium);
+  object-fit: cover;
+  flex-shrink: 0;
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--transition-fast), border-color var(--transition-fast);
+}
+
+.matchup-summary:hover .matchup-summary-img {
+  transform: scale(1.05);
+  border-color: var(--accent-amber);
+}
+
+.matchup-summary-danger:hover .matchup-summary-img {
+  border-color: var(--accent-red);
+}
+
+.matchup-summary-good:hover .matchup-summary-img {
+  border-color: var(--accent-green);
+}
+
+/* Retratos en filas de matchups y sinergias */
+.matchup-row-img {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  object-fit: cover;
+  flex-shrink: 0;
+  transition: transform var(--transition-fast), border-color var(--transition-fast);
+}
+
+.matchup-row:hover .matchup-row-img {
+  transform: scale(1.1);
+  border-color: var(--accent-amber);
+}
+
+/* Doble Retrato Superpuesto (Duo Overlapping Portraits) */
+.overlapping-duo {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 52px;
+  height: 32px;
+  flex-shrink: 0;
+  margin-right: var(--space-xs);
+}
+
+.overlapping-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-full);
+  border: 2px solid var(--bg-tertiary);
+  object-fit: cover;
+  box-shadow: var(--shadow-sm);
+  position: absolute;
+  transition: transform var(--transition-fast), border-color var(--transition-fast), z-index var(--transition-fast);
+}
+
+.base-avatar {
+  left: 0;
+  z-index: 1;
+}
+
+.partner-avatar {
+  left: 20px;
+  z-index: 2;
+}
+
+.matchup-row:hover .overlapping-avatar {
+  border-color: var(--accent-amber);
+}
+
+.matchup-row:hover .partner-avatar {
+  transform: translate(4px, -2px) scale(1.08);
+}
+
+.matchup-row:hover .base-avatar {
+  transform: translate(-2px, 1px) scale(0.95);
+}
+
+/* Items styling improvements */
+.item-cell-content {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.item-combo-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.item-icon-pair {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(0, 0, 0, 0.2);
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+}
+
+.item-plus {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.item-table-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  object-fit: contain;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-primary);
+  flex-shrink: 0;
+}
+
+/* Ability premium badges */
+.ability-badge-premium {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  font-size: 0.76rem;
+  transition: all var(--transition-fast);
+}
+
+.ability-badge-premium:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: var(--accent-amber);
+}
+
+.ability-badge-icon {
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  object-fit: contain;
+  background: rgba(0, 0, 0, 0.3);
+  flex-shrink: 0;
+}
+
+.ability-badge-text {
+  color: var(--text-secondary);
+  font-weight: 500;
+  white-space: nowrap;
 }

@@ -374,11 +374,13 @@ export default function Sidebar() {
 
         <div className="sidebar-footer">
           <div className="sidebar-footer-badge">
-            <span className="footer-dot" />
-            <span>Deadlock API</span>
+            <div className="api-status-label">
+              <span className="footer-dot" />
+              <span>Deadlock API</span>
+            </div>
             <CacheIndicator isCached={cacheInfo.isCached} lastUpdated={cacheInfo.lastUpdated} size={cacheInfo.size} />
           </div>
-          <div style={{ display: "flex", gap: "8px" }}>
+          <div className="sidebar-footer-actions">
             <button
               className="theme-toggle-btn"
               onClick={() => setShortcutsOpen(true)}

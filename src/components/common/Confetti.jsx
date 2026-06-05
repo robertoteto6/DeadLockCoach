@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect */
 import { useState, useEffect } from "react";
 import "./Confetti.css";
 
@@ -32,17 +33,14 @@ function createParticles() {
 }
 
 export default function Confetti({ trigger }) {
-  const [prevTrigger, setPrevTrigger] = useState(null);
   const [showConfetti, setShowConfetti] = useState(false);
   const [particles, setParticles] = useState([]);
 
-  if (trigger !== prevTrigger) {
-    setPrevTrigger(trigger);
-    if (trigger) {
-      setParticles(createParticles());
-      setShowConfetti(true);
-    }
-  }
+  useEffect(() => {
+    if (!trigger) return;
+    setParticles(createParticles());
+    setShowConfetti(true);
+  }, [trigger]);
 
   useEffect(() => {
     if (showConfetti) {

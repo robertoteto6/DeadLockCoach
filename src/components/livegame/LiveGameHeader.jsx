@@ -3,12 +3,7 @@ import {
   ClockIcon,
   Minimize2Icon,
 } from "../common/Icon";
-
-function phaseLabel(phase) {
-  if (phase === "mid") return "Mid game";
-  if (phase === "late") return "Late game";
-  return "Early game";
-}
+import { phaseLabel } from "../../utils/shared";
 
 export default function LiveGameHeader({
   gameState,

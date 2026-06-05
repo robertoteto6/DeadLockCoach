@@ -7,12 +7,7 @@ import {
   TrendingUpIcon,
 } from "../common/Icon";
 import WinPrediction from "./WinPrediction";
-
-function phaseLabel(phase) {
-  if (phase === "mid") return "Mid game";
-  if (phase === "late") return "Late game";
-  return "Early game";
-}
+import { phaseLabel } from "../../utils/shared";
 
 export default function CoachActionPanel({ model }) {
   const {

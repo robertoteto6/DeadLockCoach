@@ -100,3 +100,9 @@ export function downloadBlob(content, filename, mimeType = "text/csv;charset=utf
 export function downloadJSON(data, filename) {
   downloadBlob(JSON.stringify(data, null, 2), filename, "application/json;charset=utf-8;");
 }
+
+export function phaseLabel(phase) {
+  if (phase === "mid") return "Mitad de partida";
+  if (phase === "late") return "Final de partida";
+  return "Inicio de partida";
+}

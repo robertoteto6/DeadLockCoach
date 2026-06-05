@@ -3,12 +3,15 @@ import './Sparkline.css';
 export default function Sparkline({ data, width = 100, height = 30, color = 'var(--accent-amber)' }) {
   if (!data || data.length < 2) return null;
 
-  const min = Math.min(...data);
-  const max = Math.max(...data);
+  const cleanData = data.filter((v) => typeof v === "number" && Number.isFinite(v));
+  if (cleanData.length < 2) return null;
+
+  const min = Math.min(...cleanData);
+  const max = Math.max(...cleanData);
   const range = max - min || 1;
 
-  const points = data.map((value, index) => {
-    const x = (index / (data.length - 1)) * width;
+  const points = cleanData.map((value, index) => {
+    const x = (index / (cleanData.length - 1)) * width;
     const y = height - ((value - min) / range) * height;
     return `${x},${y}`;
   }).join(' ');
