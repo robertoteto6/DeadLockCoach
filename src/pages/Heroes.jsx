@@ -21,7 +21,7 @@ import "./Heroes.css";
 
 export default function Heroes() {
   const navigate = useNavigate();
-  const { success, info } = useToast();
+  const { success, info, error: showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const {
     heroes,
@@ -532,7 +532,7 @@ export default function Heroes() {
         try {
           const importedPresets = JSON.parse(event.target.result);
           if (!Array.isArray(importedPresets)) {
-            error("Formato de archivo inválido");
+            showToast("Formato de archivo inválido");
             return;
           }
           const savedPresets = asArray(readStorageJSON("heroFilterPresets", []));
@@ -541,13 +541,13 @@ export default function Heroes() {
           setFilterPresets(merged);
           success(`${importedPresets.length} presets importados correctamente`);
         } catch {
-          error("Error al leer el archivo");
+          showToast("Error al leer el archivo");
         }
       };
       reader.readAsText(file);
     };
     input.click();
-  }, [success, error]);
+  }, [success, showToast]);
 
   const toggleHeroSelection = useCallback(
     (heroId) => {

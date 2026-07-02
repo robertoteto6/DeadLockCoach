@@ -29,7 +29,6 @@ export default defineConfig([
       eqeqeq: ["warn", "smart"],
       "react-hooks/exhaustive-deps": "warn",
       "react-hooks/set-state-in-effect": "warn",
-      "react-hooks/set-state-in-render": "warn",
       "react-hooks/static-components": "warn",
       "react-hooks/preserve-manual-memoization": "warn",
       "react-hooks/purity": "warn",

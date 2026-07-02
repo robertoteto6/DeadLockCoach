@@ -9,6 +9,7 @@ import {
   getPhaseCounterTips,
   analyzeBestAbilityOrder,
   getLaneMatchupTips,
+  getDuoSynergyTips,
 } from '../coachingEngine';
 
 describe('getHeroRole', () => {
@@ -161,5 +162,67 @@ describe('getLaneMatchupTips', () => {
   it('should return generic early tip if heroes are not provided', () => {
     const tip = getLaneMatchupTips(null, null);
     expect(tip).toContain('troopers');
+  });
+});
+
+describe('getDuoSynergyTips', () => {
+  it('should return specific combo tips for known duos', () => {
+    const tip = getDuoSynergyTips('Seven', 'Dynamo');
+    expect(tip).toContain('Singularidad');
+    expect(tip).toContain('Tormenta Eléctrica');
+  });
+
+  it('should return specific combo tips for Kelvin + Warden', () => {
+    const tip = getDuoSynergyTips('Kelvin', 'Warden');
+    expect(tip).toContain('ralentiza');
+    expect(tip).toContain('Prisión');
+  });
+
+  it('should return specific combo tips for Ivy + Seven', () => {
+    const tip = getDuoSynergyTips('Ivy', 'Seven');
+    expect(tip).toContain('bombardeo aéreo');
+    expect(tip).toContain('volar');
+  });
+
+  it('should return specific combo tips for Bebop + Ivy', () => {
+    const tip = getDuoSynergyTips('Bebop', 'Ivy');
+    expect(tip).toContain('bombas');
+    expect(tip).toContain('explotar');
+  });
+
+  it('should return role-based fallback for carry + support', () => {
+    const tip = getDuoSynergyTips('Haze', 'Ivy');
+    expect(tip).toContain('Carry y Soporte');
+    expect(tip).toContain('protegerte');
+  });
+
+  it('should return role-based fallback for tank + carry', () => {
+    const tip = getDuoSynergyTips('Abrams', 'Haze');
+    expect(tip).toContain('Vanguardia y Daño');
+    expect(tip).toContain('iniciar');
+  });
+
+  it('should return role-based fallback for tank + support', () => {
+    const tip = getDuoSynergyTips('Abrams', 'Ivy');
+    expect(tip).toContain('alta resistencia');
+    expect(tip).toContain('sustain');
+  });
+
+  it('should return role-based fallback for assassin + assassin', () => {
+    const tip = getDuoSynergyTips('Lash', 'Pocket');
+    expect(tip).toContain('doble asesino');
+    expect(tip).toContain('burstear');
+  });
+
+  it('should return generic fallback for unknown combo', () => {
+    const tip = getDuoSynergyTips('UnknownHero', 'AnotherHero');
+    expect(tip).toContain('Coordinad');
+    expect(tip).toContain('control');
+  });
+
+  it('should return helpful message when heroes not provided', () => {
+    const tip = getDuoSynergyTips(null, null);
+    expect(tip).toContain('compañero de equipo');
+    expect(tip).toContain('compañero de línea');
   });
 });

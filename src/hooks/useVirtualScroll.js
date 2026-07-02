@@ -16,12 +16,14 @@ export function useVirtualScroll(items, options = {}) {
   const [scrollTop, setScrollTop] = useState(0);
   const containerRef = useRef(null);
 
-  const totalHeight = items.length * itemHeight;
-  const startIndex = Math.max(0, Math.floor(scrollTop / itemHeight) - overscan);
-  const endIndex = Math.min(
-    items.length - 1,
-    Math.floor((scrollTop + containerHeight) / itemHeight) + overscan
-  );
+  const { totalHeight, startIndex, endIndex } = useMemo(() => ({
+    totalHeight: items.length * itemHeight,
+    startIndex: Math.max(0, Math.floor(scrollTop / itemHeight) - overscan),
+    endIndex: Math.min(
+      items.length - 1,
+      Math.floor((scrollTop + containerHeight) / itemHeight) + overscan
+    ),
+  }), [items.length, itemHeight, scrollTop, containerHeight, overscan]);
 
   const visibleItems = useMemo(() => {
     return items.slice(startIndex, endIndex + 1).map((item, index) => ({

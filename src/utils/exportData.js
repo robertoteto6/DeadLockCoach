@@ -10,6 +10,8 @@ const safeAverage = (value, matches) => {
   return matchCount > 0 ? Number(value || 0) / matchCount : null;
 };
 
+const statValue = (stat, primary, fallback) => stat?.[primary] ?? stat?.[fallback] ?? 0;
+
 export function exportToCSV(data, filename, headers) {
   if (!data || data.length === 0) {
     console.warn('No data to export');
@@ -42,7 +44,7 @@ export function exportHeroes(heroes, statsMap) {
       avg_kills: safeAverage(stats?.total_kills, stats?.matches)?.toFixed(2) ?? 'N/A',
       avg_deaths: safeAverage(stats?.total_deaths, stats?.matches)?.toFixed(2) ?? 'N/A',
       avg_assists: safeAverage(stats?.total_assists, stats?.matches)?.toFixed(2) ?? 'N/A',
-      kda: stats ? ((stats.total_kills + stats.total_assists) / Math.max(stats.total_deaths, 1)).toFixed(2) : 'N/A',
+      kda: stats ? (((stats.total_kills || 0) + (stats.total_assists || 0)) / Math.max(stats.total_deaths || 0, 1)).toFixed(2) : 'N/A',
     };
   });
 
@@ -61,7 +63,7 @@ export function exportHeroesJSON(heroes, statsMap) {
       avg_kills: safeAverage(stats?.total_kills, stats?.matches) !== null ? parseFloat(safeAverage(stats?.total_kills, stats?.matches).toFixed(2)) : null,
       avg_deaths: safeAverage(stats?.total_deaths, stats?.matches) !== null ? parseFloat(safeAverage(stats?.total_deaths, stats?.matches).toFixed(2)) : null,
       avg_assists: safeAverage(stats?.total_assists, stats?.matches) !== null ? parseFloat(safeAverage(stats?.total_assists, stats?.matches).toFixed(2)) : null,
-      kda: stats ? parseFloat(((stats.total_kills + stats.total_assists) / Math.max(stats.total_deaths, 1)).toFixed(2)) : null,
+      kda: stats ? parseFloat((((stats.total_kills || 0) + (stats.total_assists || 0)) / Math.max(stats.total_deaths || 0, 1)).toFixed(2)) : null,
       total_damage: stats ? stats.total_player_damage : null,
       total_last_hits: stats ? stats.total_last_hits : null,
     };
@@ -89,16 +91,23 @@ export function exportLeaderboard(leaderboard, region) {
 export function exportPlayerStats(playerStats, playerName) {
   if (!playerStats || playerStats.length === 0) return;
 
-  const data = playerStats.map(stat => ({
-    hero_id: stat.hero_id,
-    matches: stat.matches,
-    wins: stat.wins,
-    win_rate: safeRate(stat.wins, stat.matches)?.toFixed(2) ?? 'N/A',
-    avg_kills: safeAverage(stat.total_kills, stat.matches)?.toFixed(2) ?? 'N/A',
-    avg_deaths: safeAverage(stat.total_deaths, stat.matches)?.toFixed(2) ?? 'N/A',
-    avg_assists: safeAverage(stat.total_assists, stat.matches)?.toFixed(2) ?? 'N/A',
-    kda: ((stat.total_kills + stat.total_assists) / Math.max(stat.total_deaths, 1)).toFixed(2),
-  }));
+  const data = playerStats.map(stat => {
+    const matches = stat.matches ?? stat.matches_played ?? 0;
+    const kills = statValue(stat, 'total_kills', 'kills');
+    const deaths = statValue(stat, 'total_deaths', 'deaths');
+    const assists = statValue(stat, 'total_assists', 'assists');
+
+    return {
+      hero_id: stat.hero_id,
+      matches,
+      wins: stat.wins,
+      win_rate: safeRate(stat.wins, matches)?.toFixed(2) ?? 'N/A',
+      avg_kills: safeAverage(kills, matches)?.toFixed(2) ?? 'N/A',
+      avg_deaths: safeAverage(deaths, matches)?.toFixed(2) ?? 'N/A',
+      avg_assists: safeAverage(assists, matches)?.toFixed(2) ?? 'N/A',
+      kda: (((kills || 0) + (assists || 0)) / Math.max(deaths || 0, 1)).toFixed(2),
+    };
+  });
 
   const headers = ['hero_id', 'matches', 'wins', 'win_rate', 'avg_kills', 'avg_deaths', 'avg_assists', 'kda'];
   const sanitizedName = String(playerName || "unknown").replace(/[^a-z0-9]/gi, '_').toLowerCase();

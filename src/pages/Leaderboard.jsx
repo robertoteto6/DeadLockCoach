@@ -152,7 +152,7 @@ export default function Leaderboard() {
             <button
               key={r.value}
               className={`tab ${region === r.value ? "active" : ""}`}
-              onClick={() => setRegion(r.value)}
+               onClick={() => { setRegion(r.value); setPage(1); }}
             >
               {r.label}
             </button>

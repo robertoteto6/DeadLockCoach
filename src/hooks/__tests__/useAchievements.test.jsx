@@ -1,10 +1,16 @@
 import { renderHook, act } from "@testing-library/react";
-import { describe, expect, it, beforeEach } from "vitest";
+import { describe, expect, it, beforeEach, afterEach, vi } from "vitest";
 import { useAchievements } from "../useAchievements";
 
 describe("useAchievements", () => {
   beforeEach(() => {
     localStorage.clear();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2025-07-01T12:00:00"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("should initialize with default empty achievements and initial stats", () => {

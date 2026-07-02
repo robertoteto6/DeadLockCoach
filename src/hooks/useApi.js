@@ -1,24 +1,29 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useState, useEffect, useCallback, useRef } from "react";
 import { ApiError } from "../api/ApiError";
+import { asArray } from "../utils/shared";
+
+const PREFERRED_ARRAY_KEYS = [
+  "data",
+  "stats",
+  "heroes",
+  "items",
+  "patches",
+  "matches",
+  "leaderboard",
+  "results",
+];
 
 export function normalizeApiData(result) {
   if (Array.isArray(result)) return result;
   if (!result || typeof result !== "object") return result;
 
-  const preferredKeys = [
-    "data",
-    "stats",
-    "heroes",
-    "items",
-    "patches",
-    "matches",
-    "leaderboard",
-    "results",
-  ];
-  for (const key of preferredKeys) {
+  for (const key of PREFERRED_ARRAY_KEYS) {
     if (Object.hasOwn(result, key) && Array.isArray(result[key])) return result[key];
   }
+
+  const array = asArray(result);
+  if (array.length > 0) return array;
 
   const arrayValues = Object.values(result).filter(Array.isArray);
   if (arrayValues.length === 1) return arrayValues[0];

@@ -1301,7 +1301,7 @@ export default function HeroDetail() {
                 <div className="kd-section">
                   <h4>🎯 Más Kills Contra</h4>
                   <div className="kd-list">
-                     {killDeathStats
+                      {[...killDeathStats]
                       .sort((a, b) => b.kills - a.kills)
                       .slice(0, 10)
                       .map((stat, i) => {
@@ -1326,7 +1326,7 @@ export default function HeroDetail() {
                 <div className="kd-section">
                   <h4>💀 Más Deaths Por</h4>
                   <div className="kd-list">
-                    {killDeathStats
+                    {[...killDeathStats]
                       .sort((a, b) => b.deaths - a.deaths)
                       .slice(0, 10)
                       .map((stat, i) => {

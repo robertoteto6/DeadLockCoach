@@ -98,13 +98,12 @@ export function useFavorites() {
   const getNote = useCallback((type, id) => notes[type]?.[id] || '', [notes]);
 
   const removeNote = useCallback((type, id) => {
-    setNotes((prev) => {
-      const nextNotes = { ...prev };
-      if (nextNotes[type]) {
-        delete nextNotes[type][id];
-      }
-      return nextNotes;
-    });
+    setNotes((prev) => ({
+      ...prev,
+      [type]: Object.fromEntries(
+        Object.entries(prev[type] || {}).filter(([k]) => k !== String(id))
+      ),
+    }));
   }, []);
 
   // Categories functionality
@@ -121,13 +120,12 @@ export function useFavorites() {
   const getCategory = useCallback((type, id) => categories[type]?.[id] || null, [categories]);
 
   const removeCategory = useCallback((type, id) => {
-    setCategories(prev => {
-      const newCategories = { ...prev };
-      if (newCategories[type]) {
-        delete newCategories[type][id];
-      }
-      return newCategories;
-    });
+    setCategories((prev) => ({
+      ...prev,
+      [type]: Object.fromEntries(
+        Object.entries(prev[type] || {}).filter(([k]) => k !== String(id))
+      ),
+    }));
   }, []);
 
   const getAllCategories = useCallback((type) => {

@@ -156,19 +156,23 @@ export function useLiveGame() {
 
   // Auto-resolve saved non-numeric steamId on mount (e.g. from previous sessions)
   useEffect(() => {
+    let cancelled = false;
     if (steamId && !resolvedSteamId) {
       resolveSteamId(steamId)
         .then((resolved) => {
-          if (resolved) {
+          if (!cancelled && resolved) {
             writeStorage(RESOLVED_STEAM_ID_KEY, resolved);
             setResolvedSteamId(resolved);
           }
         })
         .catch((err) => {
-          setError(err.message);
-          setGameState('error');
+          if (!cancelled) {
+            setError(err.message);
+            setGameState('error');
+          }
         });
     }
+    return () => { cancelled = true; };
   }, [steamId, resolvedSteamId, resolveSteamId]);
 
   // Save Steam ID to localStorage

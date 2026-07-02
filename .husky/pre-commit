@@ -1,0 +1,11 @@
+#!/bin/sh
+. "$(dirname "$0")/_/husky.sh"
+
+# Run linting
+npm run lint
+
+# Run typecheck
+npm run typecheck
+
+# Run tests
+npm run test:run

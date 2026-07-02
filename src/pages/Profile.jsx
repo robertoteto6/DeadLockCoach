@@ -220,7 +220,7 @@ export default function Profile() {
         removePlayerProfile(accountId);
         info("Jugador eliminado de favoritos");
       } else {
-        addPlayerProfile(accountId, playerProfile[0]?.personaname, playerProfile[0]?.avatarfull);
+        addPlayerProfile(accountId, playerProfile?.personaname, playerProfile?.avatarfull);
         success("Jugador añadido a favoritos");
       }
     }
@@ -235,7 +235,7 @@ export default function Profile() {
       getSteamProfiles(compareAccountId),
       getPlayerHeroStats(compareAccountId),
     ]);
-    const compProfile = results[0].status === "fulfilled" ? results[0].value : null;
+    const compProfile = results[0].status === "fulfilled" ? results[0].value?.[0] : null;
     const compStats = results[1].status === "fulfilled" ? results[1].value : null;
     
     setCompareProfile(compProfile);
@@ -269,6 +269,11 @@ export default function Profile() {
   }, [matchHistory]);
 
   const playerProfile = profile?.[0];
+  const getGlobalWinRate = (stats) => {
+    const wins = stats.reduce((acc, s) => acc + (s.wins || 0), 0);
+    const matches = stats.reduce((acc, s) => acc + (s.matches_played || s.matches || 0), 0);
+    return matches > 0 ? ((wins / matches) * 100).toFixed(1) : "—";
+  };
 
   return (
     <div className="page-content animate-in">
@@ -477,7 +482,7 @@ export default function Profile() {
               {compareProfile && compareStats && (
                 <div className="compare-results">
                   <div className="compare-player-card">
-                    <h4>{playerProfile[0]?.personaname || `Jugador #${accountId}`}</h4>
+                    <h4>{playerProfile?.personaname || `Jugador #${accountId}`}</h4>
                     <div className="compare-stats">
                       <div className="compare-stat">
                         <span className="compare-stat-label">MMR Actual</span>
@@ -489,22 +494,15 @@ export default function Profile() {
                         <span className="compare-stat-label">Win Rate Global</span>
                         <span className="compare-stat-value">
                           {playerStats
-                            ? (
-                                (playerStats.reduce((acc, s) => acc + s.wins, 0) /
-                                  playerStats.reduce(
-                                    (acc, s) => acc + (s.matches_played || 0),
-                                    0
-                                  )) *
-                                100
-                              ).toFixed(1)
+                            ? getGlobalWinRate(playerStats)
                             : "—"}
-                          %
+                          {playerStats?.length ? "%" : ""}
                         </span>
                       </div>
                     </div>
                   </div>
                   <div className="compare-player-card">
-                    <h4>{compareProfile[0]?.personaname || `Jugador #${compareAccountId}`}</h4>
+                    <h4>{compareProfile?.personaname || `Jugador #${compareAccountId}`}</h4>
                     <div className="compare-stats">
                       <div className="compare-stat">
                         <span className="compare-stat-label">MMR Actual</span>
@@ -514,16 +512,9 @@ export default function Profile() {
                         <span className="compare-stat-label">Win Rate Global</span>
                         <span className="compare-stat-value">
                           {compareStats
-                            ? (
-                                (compareStats.reduce((acc, s) => acc + s.wins, 0) /
-                                  compareStats.reduce(
-                                    (acc, s) => acc + (s.matches_played || 0),
-                                    0
-                                  )) *
-                                100
-                              ).toFixed(1)
+                            ? getGlobalWinRate(compareStats)
                             : "—"}
-                          %
+                          {compareStats?.length ? "%" : ""}
                         </span>
                       </div>
                     </div>
@@ -563,7 +554,7 @@ export default function Profile() {
               <button
                 className="btn btn-ghost btn-sm"
                 onClick={() =>
-                  exportPlayerStats(playerStats, playerProfile?.[0]?.personaname || accountId)
+                  exportPlayerStats(playerStats, playerProfile?.personaname || accountId)
                 }
                 style={{ marginLeft: "auto" }}
                 aria-label="Exportar estadísticas del jugador a CSV"

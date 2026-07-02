@@ -59,6 +59,7 @@ coverage-final.json
 
 # Lint reports
 lint-report*.json
+lint-current.txt
 
 # Local agent/tooling state
 .commandcode/

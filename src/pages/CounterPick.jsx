@@ -423,7 +423,7 @@ export default function CounterPick() {
                   {entry.enemies.map((e) => (
                     <ImageWithFallback
                       key={e.id}
-                      src={getHeroImageUrl(e)}
+                      src={getHeroImageUrl(heroMap[e.id])}
                       alt={e.name}
                       title={e.name}
                       className="cp-history-hero-img"

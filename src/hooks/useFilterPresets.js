@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { readStorageJSON, writeStorageJSON } from "../utils/shared";
 import { useAchievements } from "./useAchievements";
 
@@ -20,32 +20,28 @@ function normalizeTags(value) {
 export function useFilterPresets() {
   const [presets, setPresets] = useState(() => asArray(readStorageJSON(STORAGE_KEY, [])));
 
+  useEffect(() => {
+    writeStorageJSON(STORAGE_KEY, presets);
+  }, [presets]);
+
   const addPreset = useCallback(
     (name, filters) => {
-      setPresets((prev) => {
-        const next = [
-          ...prev,
-          {
-            id: Date.now().toString(),
-            name,
-            filters,
-            createdAt: new Date().toISOString(),
-          },
-        ];
-        writeStorageJSON(STORAGE_KEY, next);
-        return next;
-      });
+      setPresets((prev) => [
+        ...prev,
+        {
+          id: Date.now().toString(),
+          name,
+          filters,
+          createdAt: new Date().toISOString(),
+        },
+      ]);
     },
     []
   );
 
   const removePreset = useCallback(
     (id) => {
-      setPresets((prev) => {
-        const next = prev.filter((p) => p.id !== id);
-        writeStorageJSON(STORAGE_KEY, next);
-        return next;
-      });
+      setPresets((prev) => prev.filter((p) => p.id !== id));
     },
     []
   );
@@ -59,13 +55,11 @@ export function useFilterPresets() {
 
   const updatePreset = useCallback(
     (id, name, filters) => {
-      setPresets((prev) => {
-        const next = prev.map((p) =>
+      setPresets((prev) =>
+        prev.map((p) =>
           p.id === id ? { ...p, name, filters, updatedAt: new Date().toISOString() } : p
-        );
-        writeStorageJSON(STORAGE_KEY, next);
-        return next;
-      });
+        )
+      );
     },
     []
   );

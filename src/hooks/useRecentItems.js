@@ -15,9 +15,10 @@ export function useRecentItems() {
   }, [recentItems]);
 
   const addRecentItem = useCallback((item) => {
+    if (!item || item.id === undefined) return;
     setRecentItems((prev) => {
       const filtered = prev.filter((entry) => entry.id !== item.id);
-      return [item, ...filtered].slice(0, MAX_RECENT_ITEMS);
+      return [{ ...item }, ...filtered].slice(0, MAX_RECENT_ITEMS);
     });
   }, []);
 

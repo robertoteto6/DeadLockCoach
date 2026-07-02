@@ -35,32 +35,37 @@ import useKeyboardShortcuts from "../../hooks/useKeyboardShortcuts";
 import { useAchievements } from "../../hooks/useAchievements";
 import CacheIndicator from "../common/CacheIndicator";
 import { getAllCachedData, getCacheTimestamp } from "../../api/deadlockApi";
+import { prefetchRoute } from "../../utils/routePrefetch";
 import "./Sidebar.css";
 
 const navItems = [
-  { path: "/", icon: <HomeIcon />, label: "Dashboard", keywords: "inicio home principal" },
+  { path: "/", routeName: "dashboard", icon: <HomeIcon />, label: "Dashboard", keywords: "inicio home principal" },
   {
     path: "/live-game",
+    routeName: "liveGame",
     icon: <ActivityIcon />,
     label: "Juego en Directo",
     keywords: "live directo partida activa en vivo",
   },
   {
     path: "/active-matches",
+    routeName: "activeMatches",
     icon: <RadioIcon />,
     label: "Partidas Activas",
     keywords: "partidas en vivo espectador active matches",
   },
   {
     path: "/heroes",
+    routeName: "heroes",
     icon: <SwordIcon />,
     label: "Héroes",
     keywords: "heroes personajes campeones",
   },
-  { path: "/items", icon: <ShoppingIcon />, label: "Ítems", keywords: "items objetos equipo" },
-  { path: "/builds", icon: <ClipboardIcon />, label: "Builds", keywords: "builds configuraciones" },
+  { path: "/items", routeName: "items", icon: <ShoppingIcon />, label: "Ítems", keywords: "items objetos equipo" },
+  { path: "/builds", routeName: "builds", icon: <ClipboardIcon />, label: "Builds", keywords: "builds configuraciones" },
   {
     path: "/counter-pick",
+    routeName: "counterPick",
     icon: <TargetIcon />,
     label: "Counter-Pick",
     badge: "Draft",
@@ -68,23 +73,26 @@ const navItems = [
   },
   {
     path: "/compare",
+    routeName: "compare",
     icon: <TrophyIcon />,
     label: "Comparador",
     keywords: "comparar vs versus comparacion",
   },
   {
     path: "/leaderboard",
+    routeName: "leaderboard",
     icon: <TrophyIcon />,
     label: "Leaderboard",
     keywords: "ranking clasificacion top",
   },
   {
     path: "/achievements",
+    routeName: "achievements",
     icon: <TrophyIcon />,
     label: "Logros",
     keywords: "logros progreso medallas trofeos stats coach nivel level achievements",
   },
-  { path: "/profile", icon: <UserIcon />, label: "Perfil", keywords: "perfil jugador stats" },
+  { path: "/profile", routeName: "profile", icon: <UserIcon />, label: "Perfil", keywords: "perfil jugador stats" },
 ];
 
 export default function Sidebar() {
@@ -362,6 +370,7 @@ export default function Sidebar() {
               className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
               end={item.path === "/"}
               onClick={closeMobile}
+              onMouseEnter={() => item.routeName && prefetchRoute(item.routeName)}
             >
               <span className="nav-icon" aria-hidden="true">
                 {item.icon}

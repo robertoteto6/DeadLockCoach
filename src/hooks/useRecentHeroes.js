@@ -15,9 +15,10 @@ export function useRecentHeroes() {
   }, [recentHeroes]);
 
   const addRecentHero = useCallback((hero) => {
+    if (!hero || hero.id === undefined) return;
     setRecentHeroes((prev) => {
       const filtered = prev.filter((item) => item.id !== hero.id);
-      return [hero, ...filtered].slice(0, MAX_RECENT);
+      return [{ ...hero }, ...filtered].slice(0, MAX_RECENT);
     });
   }, []);
 

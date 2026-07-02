@@ -1,7 +1,7 @@
 export function asArray(value) {
   if (Array.isArray(value)) return value;
   if (!value || typeof value !== "object") return [];
-  for (const key of ["data", "items", "heroes", "stats", "patches", "matches", "results"]) {
+  for (const key of ["data", "items", "heroes", "stats", "patches", "matches", "leaderboard", "results"]) {
     if (Array.isArray(value[key])) return value[key];
   }
   return [];
