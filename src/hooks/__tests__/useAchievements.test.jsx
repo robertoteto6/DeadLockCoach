@@ -72,6 +72,21 @@ describe("useAchievements", () => {
     expect(result.current.stats.uniqueHeroesViewed).toBe(2);
   });
 
+  it("should continue session streaks across consecutive days", () => {
+    localStorage.setItem(
+      "deadlockcoach_stats",
+      JSON.stringify({
+        lastSession: "2025-06-30T12:00:00.000Z",
+        sessionStreak: 6,
+      })
+    );
+
+    const { result } = renderHook(() => useAchievements());
+
+    expect(result.current.stats.sessionStreak).toBe(7);
+    expect(result.current.achievements).toContain("session_streak");
+  });
+
   it("should return correct progress for achievements", () => {
     const { result } = renderHook(() => useAchievements());
 

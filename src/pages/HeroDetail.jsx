@@ -1,4 +1,3 @@
-/* eslint-disable react-hooks/set-state-in-effect */
 import { useState, useMemo, useEffect, useCallback } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useApi, useLazyApi } from "../hooks/useApi";
@@ -220,6 +219,10 @@ export default function HeroDetail() {
   const [combStats, setCombStats] = useState(null);
   const [itemPermStats, setItemPermStats] = useState(null);
   const [loadedTabs, setLoadedTabs] = useState(new Set());
+  const getLoadedTabKey = useCallback(
+    (tabId) => `${heroId}:${eloFilter}:${tabId}`,
+    [heroId, eloFilter]
+  );
 
   const { execute: fetchSynergies } = useLazyApi(getHeroSynergyStats);
   const { execute: fetchItemStats } = useLazyApi(getItemStats);
@@ -231,42 +234,42 @@ export default function HeroDetail() {
   const handleTabChange = async (newTab) => {
     if (newTab === activeTab) return;
 
-    if (!loadedTabs.has(newTab)) {
+    const loadedTabKey = getLoadedTabKey(newTab);
+    if (!loadedTabs.has(loadedTabKey)) {
       setTabLoading(true);
       try {
         if (newTab === "synergies") {
-          if (!synergies) {
-            const res = await fetchSynergies({ same_lane_filter: false, min_matches: 50, ...eloParams });
-            setSynergies(res);
-          }
-          if (!combStats) {
-            const res = await fetchCombStats({ include_hero_ids: heroId, comb_size: 2, min_matches: 30, ...eloParams });
-            setCombStats(res);
-          }
+          const [resS, resC] = await Promise.all([
+            fetchSynergies({ same_lane_filter: false, min_matches: 50, ...eloParams }),
+            fetchCombStats({ include_hero_ids: heroId, comb_size: 2, min_matches: 30, ...eloParams }),
+          ]);
+          setSynergies(resS);
+          setCombStats(resC);
         } else if (newTab === "items") {
-          if (!itemStats) {
-            const res = await fetchItemStats({ hero_ids: heroId, min_matches: 50, ...eloParams });
-            setItemStats(res);
-          }
-          if (!itemPermStats) {
-            const res = await fetchItemPermStats({ hero_id: heroId, comb_size: 2, min_matches: 20, ...eloParams });
-            setItemPermStats(res);
-          }
-        } else if (newTab === "builds" && !builds) {
+          const [resI, resP] = await Promise.all([
+            fetchItemStats({ hero_ids: heroId, min_matches: 50, ...eloParams }),
+            fetchItemPermStats({ hero_id: heroId, comb_size: 2, min_matches: 20, ...eloParams }),
+          ]);
+          setItemStats(resI);
+          setItemPermStats(resP);
+        } else if (newTab === "builds") {
           const res = await fetchBuilds({ hero_id: heroId, limit: 10, ...eloParams });
           setBuilds(res);
-        } else if (newTab === "abilities" && !abilityOrder) {
+        } else if (newTab === "abilities") {
           const res = await fetchAbilityOrder(heroId, { min_matches: 50, ...eloParams });
           setAbilityOrder(res);
         }
       } finally {
         setTabLoading(false);
       }
-      setLoadedTabs((prev) => new Set(prev).add(newTab));
+      setLoadedTabs((prev) => new Set(prev).add(loadedTabKey));
     }
 
     setTabLoading(false);
-    setSearchParams({ tab: newTab, elo: eloFilter }, { replace: true });
+    const params = new URLSearchParams();
+    params.set("tab", newTab);
+    if (eloFilter !== "all") params.set("elo", eloFilter);
+    setSearchParams(params, { replace: true });
   };
 
   const hero = heroMap[parseInt(heroId)];
@@ -297,8 +300,8 @@ export default function HeroDetail() {
     if (activeTab === "overview" || activeTab === "counters" || activeTab === "killdeath") {
       return;
     }
-    setLoadedTabs(new Set([activeTab]));
     let cancelled = false;
+    const loadedTabKey = getLoadedTabKey(activeTab);
     const reloadActiveTab = async () => {
       setTabLoading(true);
       try {
@@ -321,14 +324,28 @@ export default function HeroDetail() {
           const res = await fetchAbilityOrder(heroId, { min_matches: 50, ...eloParams });
           if (!cancelled) setAbilityOrder(res);
         }
+        if (!cancelled) {
+          setLoadedTabs((prev) => new Set(prev).add(loadedTabKey));
+        }
       } finally {
         if (!cancelled) setTabLoading(false);
       }
     };
     reloadActiveTab();
     return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [eloFilter, heroId, activeTab]);
+  }, [
+    eloFilter,
+    heroId,
+    activeTab,
+    eloParams,
+    fetchSynergies,
+    fetchCombStats,
+    fetchItemStats,
+    fetchItemPermStats,
+    fetchBuilds,
+    fetchAbilityOrder,
+    getLoadedTabKey,
+  ]);
 
   // Fetch historical win rate data from API
   const fetchWinRateHistory = useCallback(
