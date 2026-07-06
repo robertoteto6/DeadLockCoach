@@ -3,9 +3,7 @@ import react from "@vitejs/plugin-react";
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [
-    react(),
-  ],
+  plugins: [react()],
   base: "./",
   build: {
     outDir: "dist",
@@ -17,6 +15,12 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes("node_modules")) {
+            if (/[\\/]node_modules[\\/](react|react-dom|react-router-dom)[\\/]/.test(id)) {
+              return "react-vendor";
+            }
+            if (id.includes("node_modules/html2canvas")) {
+              return "export-vendor";
+            }
             return "vendor";
           }
         },

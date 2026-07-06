@@ -82,8 +82,8 @@ describe('highlightMatch', () => {
     expect(result).toEqual([{ text: 'hello', highlight: false }]);
   });
 
-  it('should escape HTML', () => {
+  it('should not escape HTML since React handles it safely', () => {
     const result = highlightMatch('a', '<script>');
-    expect(result[0].text).toBe('&lt;script&gt;');
+    expect(result[0].text).toBe('<script>');
   });
 });

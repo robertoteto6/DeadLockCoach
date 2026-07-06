@@ -19,6 +19,17 @@ import { exportHeroes, exportHeroesJSON } from "../utils/exportData";
 import { asArray, readStorageJSON, writeStorageJSON } from "../utils/shared";
 import "./Heroes.css";
 
+const parsePositivePage = (value) => {
+  const page = Number.parseInt(value || "1", 10);
+  return Number.isFinite(page) && page > 0 ? page : 1;
+};
+
+const getMatches = (stats) => Number(stats?.matches) || 0;
+const getWinRate = (stats) => {
+  const matches = getMatches(stats);
+  return matches > 0 ? ((Number(stats?.wins) || 0) / matches) * 100 : 0;
+};
+
 export default function Heroes() {
   const navigate = useNavigate();
   const { success, info, error: showToast } = useToast();
@@ -38,7 +49,7 @@ export default function Heroes() {
   const { trackPresetCreated } = useAchievements();
   const [tagFilter, setTagFilter] = useState("");
   const [tagModalOpen, setTagModalOpen] = useState(false);
-  const [tagModalHeroId] = useState(null);
+  const [tagModalHeroId, setTagModalHeroId] = useState(null);
   const [newTagName, setNewTagName] = useState("");
 
   // Read initial state from URL or localStorage
@@ -61,13 +72,21 @@ export default function Heroes() {
   const [sortBy, setSortBy] = useState(() => getInitialValue("sort", "sortBy", "winrate"));
   const [roleFilter, setRoleFilter] = useState(() => getInitialValue("role", "roleFilter", "all"));
   const [tierFilter, setTierFilter] = useState(() => getInitialValue("tier", "tierFilter", "all"));
-  const [favFilter, setFavFilter] = useState(() => getInitialValue("favorites", "favFilter", false, true));
+  const [favFilter, setFavFilter] = useState(() =>
+    getInitialValue("favorites", "favFilter", false, true)
+  );
   const [viewMode, setViewMode] = useState(() => getInitialValue("view", "viewMode", "grid"));
-  const [page, setPage] = useState(parseInt(searchParams.get("page") || "1", 10));
+  const [page, setPage] = useState(() => parsePositivePage(searchParams.get("page")));
   const [advancedSearchOpen, setAdvancedSearchOpen] = useState(true);
-  const [minWinRate, setMinWinRate] = useState(() => getInitialValue("minWinRate", "minWinRate", ""));
-  const [maxWinRate, setMaxWinRate] = useState(() => getInitialValue("maxWinRate", "maxWinRate", ""));
-  const [minPickRate, setMinPickRate] = useState(() => getInitialValue("minPickRate", "minPickRate", ""));
+  const [minWinRate, setMinWinRate] = useState(() =>
+    getInitialValue("minWinRate", "minWinRate", "")
+  );
+  const [maxWinRate, setMaxWinRate] = useState(() =>
+    getInitialValue("maxWinRate", "maxWinRate", "")
+  );
+  const [minPickRate, setMinPickRate] = useState(() =>
+    getInitialValue("minPickRate", "minPickRate", "")
+  );
   const [filterPresets, setFilterPresets] = useState(() =>
     asArray(readStorageJSON("heroFilterPresets", []))
   );
@@ -119,9 +138,9 @@ export default function Heroes() {
       list = list.filter((h) => {
         const stats = statsMap[h.id];
         if (!stats) return false;
-        const matches = Number(stats.matches) || 0;
+        const matches = getMatches(stats);
         if (matches <= 0) return false;
-        const wr = ((Number(stats.wins) || 0) / matches) * 100;
+        const wr = getWinRate(stats);
         return analyzeWinRate(wr).tier === tierFilter;
       });
     }
@@ -163,7 +182,7 @@ export default function Heroes() {
       list = list.filter((h) => {
         const stats = statsMap[h.id];
         if (!stats) return false;
-        return stats.matches >= parseInt(minPickRate);
+        return getMatches(stats) >= Number.parseInt(minPickRate, 10);
       });
     }
 
@@ -177,15 +196,15 @@ export default function Heroes() {
 
       switch (sortBy) {
         case "winrate":
-          return sb.wins / sb.matches - sa.wins / sa.matches;
+          return getWinRate(sb) - getWinRate(sa);
         case "pickrate":
-          return sb.matches - sa.matches;
+          return getMatches(sb) - getMatches(sa);
         case "name":
           return a.name.localeCompare(b.name);
         case "kda": {
           const kdaA = (sa.total_kills + sa.total_assists) / Math.max(sa.total_deaths, 1);
           const kdaB = (sb.total_kills + sb.total_assists) / Math.max(sb.total_deaths, 1);
-          return kdaB / sb.matches - kdaA / sa.matches;
+          return kdaB / Math.max(getMatches(sb), 1) - kdaA / Math.max(getMatches(sa), 1);
         }
         default:
           return 0;
@@ -300,7 +319,18 @@ export default function Heroes() {
     setTimeout(() => setConfettiTrigger(false), 100);
     trackPresetCreated();
     success(`Preset "${presetName}" guardado`);
-  }, [search, sortBy, roleFilter, tierFilter, favFilter, minWinRate, maxWinRate, minPickRate, success, trackPresetCreated]);
+  }, [
+    search,
+    sortBy,
+    roleFilter,
+    tierFilter,
+    favFilter,
+    minWinRate,
+    maxWinRate,
+    minPickRate,
+    success,
+    trackPresetCreated,
+  ]);
 
   // Tag modal handlers
   const handleAddTag = () => {
@@ -355,26 +385,20 @@ export default function Heroes() {
   const exportCSV = useCallback(() => {
     if (!heroList.length) return;
     const headers = ["ID", "Nombre", "Rol", "Win Rate", "Pick Rate", "KDA", "Matches"];
+    const totalMatches = heroStats?.reduce((acc, s) => acc + getMatches(s), 0) || 1;
     const rows = heroList.map((h) => [
       h.id,
       h.name,
-      statsMap[h.id]?.role || "Unknown",
-      statsMap[h.id]
-        ? ((statsMap[h.id].wins / statsMap[h.id].matches) * 100).toFixed(2) + "%"
-        : "N/A",
-      statsMap[h.id]
-        ? (
-            (statsMap[h.id].matches / heroStats?.reduce((acc, s) => acc + s.matches, 1)) *
-            100
-          ).toFixed(2) + "%"
-        : "N/A",
+      statsMap[h.id]?.role || "Desconocido",
+      statsMap[h.id] ? getWinRate(statsMap[h.id]).toFixed(2) + "%" : "N/A",
+      statsMap[h.id] ? ((getMatches(statsMap[h.id]) / totalMatches) * 100).toFixed(2) + "%" : "N/A",
       statsMap[h.id]
         ? (
             (statsMap[h.id].total_kills + statsMap[h.id].total_assists) /
             Math.max(statsMap[h.id].total_deaths, 1)
           ).toFixed(2)
         : "N/A",
-      statsMap[h.id]?.matches || "N/A",
+      getMatches(statsMap[h.id]) || "N/A",
     ]);
     const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
@@ -432,14 +456,13 @@ export default function Heroes() {
     heroList.forEach((h) => {
       const row = table.insertRow();
       const stats = statsMap[h.id];
-      const totalMatches = heroStats?.reduce((acc, s) => acc + s.matches, 0) || 1;
-      const matches = Number(stats?.matches) || 0;
-      const winRate = matches > 0 ? (((Number(stats.wins) || 0) / matches) * 100).toFixed(2) + "%" : "N/A";
+      const totalMatches = heroStats?.reduce((acc, s) => acc + getMatches(s), 0) || 1;
+      const winRate = getMatches(stats) > 0 ? getWinRate(stats).toFixed(2) + "%" : "N/A";
       const data = [
         h.name,
-        stats?.role || "Unknown",
+        stats?.role || "Desconocido",
         winRate,
-        stats ? ((stats.matches / totalMatches) * 100).toFixed(2) + "%" : "N/A",
+        stats ? ((getMatches(stats) / totalMatches) * 100).toFixed(2) + "%" : "N/A",
         stats
           ? ((stats.total_kills + stats.total_assists) / Math.max(stats.total_deaths, 1)).toFixed(2)
           : "N/A",
@@ -463,7 +486,7 @@ export default function Heroes() {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#fff";
     ctx.font = "16px Arial";
-    ctx.fillText("DeadlockCoach - Heroes Export", 20, 30);
+    ctx.fillText("DeadlockCoach - Exportación de héroes", 20, 30);
 
     let y = 60;
     ctx.font = "14px Arial";
@@ -475,15 +498,18 @@ export default function Heroes() {
 
     heroList.slice(0, 20).forEach((h) => {
       const stats = statsMap[h.id];
-      const totalMatches = heroStats?.reduce((acc, s) => acc + s.matches, 0) || 1;
-      const matches = Number(stats?.matches) || 0;
-      const winRate = matches > 0 ? (((Number(stats.wins) || 0) / matches) * 100).toFixed(2) + "%" : "N/A";
+      const totalMatches = heroStats?.reduce((acc, s) => acc + getMatches(s), 0) || 1;
+      const winRate = getMatches(stats) > 0 ? getWinRate(stats).toFixed(2) + "%" : "N/A";
       ctx.fillStyle = "#fff";
       ctx.fillText(h.name.substring(0, 15), 20, y);
       ctx.fillStyle = "#aaa";
-      ctx.fillText(stats?.role || "Unknown", 140, y);
+      ctx.fillText(stats?.role || "Desconocido", 140, y);
       ctx.fillText(winRate, 260, y);
-      ctx.fillText(stats ? ((stats.matches / totalMatches) * 100).toFixed(2) + "%" : "N/A", 380, y);
+      ctx.fillText(
+        stats ? ((getMatches(stats) / totalMatches) * 100).toFixed(2) + "%" : "N/A",
+        380,
+        y
+      );
       ctx.fillText(
         stats
           ? ((stats.total_kills + stats.total_assists) / Math.max(stats.total_deaths, 1)).toFixed(2)
@@ -919,7 +945,10 @@ export default function Heroes() {
 
       {/* Mobile Filters Drawer */}
       {mobileFiltersTransition.visible && (
-        <div className={`mobile-filters-overlay ${mobileFiltersTransition.animating ? "drawer-enter" : "drawer-exit"}`} onClick={() => setMobileFiltersOpen(false)}>
+        <div
+          className={`mobile-filters-overlay ${mobileFiltersTransition.animating ? "drawer-enter" : "drawer-exit"}`}
+          onClick={() => setMobileFiltersOpen(false)}
+        >
           <div className="mobile-filters-drawer" onClick={(e) => e.stopPropagation()}>
             <div className="mobile-filters-header">
               <h3>Filtros</h3>
@@ -1112,6 +1141,10 @@ export default function Heroes() {
                   }
                 }}
                 compareMode={compareMode}
+                onManageTags={(heroId) => {
+                  setTagModalHeroId(heroId);
+                  setTagModalOpen(true);
+                }}
               />
             ))}
           </div>

@@ -1,4 +1,5 @@
-import { useState, useMemo, useCallback } from "react";
+/* eslint-disable react-hooks/set-state-in-effect */
+import { useState, useMemo, useCallback, useEffect } from "react";
 import { useApi } from "../hooks/useApi";
 import { useData } from "../context/DataContext";
 import { searchBuilds, getHeroImageUrl, getItemImageUrl } from "../api/deadlockApi";
@@ -117,6 +118,12 @@ export default function Builds() {
   const [compareMode, setCompareMode] = useState(false);
   const [selectedBuilds, setSelectedBuilds] = useState([]);
   const [viewMode, setViewMode] = useState("grid");
+  const [isComparisonModalOpen, setIsComparisonModalOpen] = useState(false);
+
+  // Clear selected builds when filters change to avoid index mismatch
+  useEffect(() => {
+    setSelectedBuilds([]);
+  }, [selectedHero, sortBy]);
 
   const fetchBuilds = useCallback(
     (opts) =>
@@ -151,6 +158,28 @@ export default function Builds() {
     });
     return map;
   }, [items]);
+
+  const selectedBuildData = useMemo(() => {
+    return selectedBuilds
+      .map((index) => {
+        const build = buildList[index];
+        if (!build) return null;
+        const hero = heroMap[build.hero_build?.hero_id];
+        const slots = build.hero_build?.slots || [];
+        const buildItems = slots
+          .map((s) => itemMap[s.item_id])
+          .filter(Boolean);
+        const totalCost = buildItems.reduce((sum, item) => sum + (item.cost || 0), 0);
+
+        return {
+          build,
+          hero,
+          items: buildItems,
+          totalCost,
+        };
+      })
+      .filter(Boolean);
+  }, [selectedBuilds, buildList, heroMap, itemMap]);
 
   const toggleBuildSelection = useCallback((buildIndex) => {
     setSelectedBuilds((prev) => {
@@ -289,7 +318,9 @@ export default function Builds() {
             {selectedBuilds.length}/3 seleccionados
           </span>
           {selectedBuilds.length >= 2 && (
-            <button className="btn btn-primary btn-sm">Ver comparación</button>
+            <button className="btn btn-primary btn-sm" onClick={() => setIsComparisonModalOpen(true)}>
+              Ver comparación
+            </button>
           )}
         </div>
       )}
@@ -519,6 +550,72 @@ export default function Builds() {
               <p>No se encontraron builds{selectedHero ? " para este héroe" : ""}</p>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Build Comparison Modal */}
+      {isComparisonModalOpen && (
+        <div className="builds-compare-modal-overlay" onClick={() => setIsComparisonModalOpen(false)}>
+          <div className="builds-compare-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="builds-compare-modal-header">
+              <h3>⚖️ Comparación de Builds ({selectedBuildData.length})</h3>
+              <button
+                className="builds-compare-modal-close"
+                onClick={() => setIsComparisonModalOpen(false)}
+                aria-label="Cerrar modal"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="builds-compare-columns">
+              {selectedBuildData.map((data, idx) => (
+                <div key={idx} className="builds-compare-col">
+                  <div className="builds-compare-col-header">
+                    {data.hero && (
+                      <ImageWithFallback
+                        src={getHeroImageUrl(data.hero)}
+                        alt={data.hero.name}
+                        fallbackIcon="⚔️"
+                        className="builds-compare-col-hero-img"
+                      />
+                    )}
+                    <div className="builds-compare-col-info">
+                      <h4>{data.build.hero_build?.name || "Build sin nombre"}</h4>
+                      <span>
+                        {data.hero?.name || "Héroe desconocido"} • v{data.build.hero_build?.version || "?"}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="builds-compare-col-items">
+                    {data.items.length === 0 ? (
+                      <p style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>
+                        Sin ítems en este build
+                      </p>
+                    ) : (
+                      data.items.map((item, itemIdx) => (
+                        <div key={itemIdx} className="builds-compare-item-row">
+                          <img
+                            src={getItemImageUrl(item)}
+                            alt={item.name}
+                            className="builds-compare-item-img"
+                            onError={(e) => {
+                              e.target.style.display = "none";
+                            }}
+                          />
+                          <span className="builds-compare-item-name">{item.name}</span>
+                          <span className="builds-compare-item-cost">{item.cost || 0}</span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                  <div className="builds-compare-totals">
+                    <span className="label">Costo Total</span>
+                    <span className="val">{data.totalCost.toLocaleString()} souls</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       )}
     </div>

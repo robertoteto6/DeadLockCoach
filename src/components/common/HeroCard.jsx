@@ -6,7 +6,17 @@ import ImageWithFallback from "./ImageWithFallback";
 import { getHeroRole, analyzeWinRate } from "../../utils/coachingEngine";
 import "./HeroCard.css";
 
-export default function HeroCard({ hero, stats, onClick, showFavorite = false, compact = false }) {
+export default function HeroCard({
+  hero,
+  stats,
+  onClick,
+  showFavorite = false,
+  compact = false,
+  selected = false,
+  compareMode = false,
+  onCompareToggle,
+  onManageTags,
+}) {
   const { isHeroFavorite, toggleHero } = useFavorites();
   const { success, info } = useToast();
   const matches = Number(stats?.matches) || 0;
@@ -66,18 +76,34 @@ export default function HeroCard({ hero, stats, onClick, showFavorite = false, c
     void getHeroStats({ hero_ids: hero.id, min_matches: 50 }).catch(() => {});
   };
 
+  const handleActivate = () => {
+    if (compareMode) {
+      onCompareToggle?.();
+      return;
+    }
+    onClick?.();
+  };
+
+  const cardStateClass = `${selected ? "selected" : ""} ${compareMode ? "compare-mode" : ""}`;
+
   if (compact) {
     return (
       <div
-        className={`hero-card hero-card-compact glass-card ${animating ? "animate-success" : ""}`}
-        onClick={onClick}
+        className={`hero-card hero-card-compact glass-card ${cardStateClass} ${animating ? "animate-success" : ""}`}
+        onClick={handleActivate}
         onMouseEnter={handlePrefetch}
         role="button"
         tabIndex={0}
+        aria-pressed={compareMode ? selected : undefined}
+        aria-label={
+          compareMode
+            ? `${selected ? "Deseleccionar" : "Seleccionar"} ${hero.name} para comparar`
+            : undefined
+        }
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
-            onClick?.();
+            handleActivate();
           }
         }}
       >
@@ -118,6 +144,19 @@ export default function HeroCard({ hero, stats, onClick, showFavorite = false, c
               <span className="favorite-icon">{isFav ? "★" : "☆"}</span>
             </button>
           )}
+          {onManageTags && (
+            <button
+              className="hero-tag-btn hero-tag-btn-compact"
+              onClick={(e) => {
+                e.stopPropagation();
+                onManageTags(hero.id);
+              }}
+              title="Gestionar tags"
+              type="button"
+            >
+              🏷️
+            </button>
+          )}
         </div>
         <div className="hero-card-info-compact">
           <h4 className="hero-card-name-compact">{hero.name}</h4>
@@ -128,15 +167,21 @@ export default function HeroCard({ hero, stats, onClick, showFavorite = false, c
 
   return (
     <div
-      className={`hero-card glass-card ${animating ? "animate-success" : ""}`}
-      onClick={onClick}
+      className={`hero-card glass-card ${cardStateClass} ${animating ? "animate-success" : ""}`}
+      onClick={handleActivate}
       onMouseEnter={handlePrefetch}
       role="button"
       tabIndex={0}
+      aria-pressed={compareMode ? selected : undefined}
+      aria-label={
+        compareMode
+          ? `${selected ? "Deseleccionar" : "Seleccionar"} ${hero.name} para comparar`
+          : undefined
+      }
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          onClick?.();
+          handleActivate();
         }
       }}
     >
@@ -177,6 +222,19 @@ export default function HeroCard({ hero, stats, onClick, showFavorite = false, c
             <span className="favorite-icon">{isFav ? "★" : "☆"}</span>
           </button>
         )}
+        {onManageTags && (
+          <button
+            className="hero-tag-btn"
+            onClick={(e) => {
+              e.stopPropagation();
+              onManageTags(hero.id);
+            }}
+            title="Gestionar tags"
+            type="button"
+          >
+            🏷️
+          </button>
+        )}
       </div>
       <div className="hero-card-info">
         <h4 className="hero-card-name">{hero.name}</h4>
@@ -185,7 +243,7 @@ export default function HeroCard({ hero, stats, onClick, showFavorite = false, c
             <span className="hero-kda">
               {avgKills}/{avgDeaths}/{avgAssists}
             </span>
-            {pickRate && <span className="hero-picks">{pickRate.toLocaleString()} games</span>}
+            {pickRate && <span className="hero-picks">{pickRate.toLocaleString()} partidas</span>}
           </div>
         )}
       </div>

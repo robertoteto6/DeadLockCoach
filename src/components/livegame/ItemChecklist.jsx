@@ -5,7 +5,7 @@ const TABS = [
   { id: "all", label: "Todos" },
   { id: "weapon", label: "Arma" },
   { id: "vitality", label: "Vitalidad" },
-  { id: "spirit", label: "Spirit" },
+  { id: "spirit", label: "Espíritu" },
 ];
 
 export default function ItemChecklist({
@@ -68,7 +68,7 @@ export default function ItemChecklist({
         </div>
       ) : (
         <div className="live-empty-state">
-          No hay datos suficientes para esta categoria. Cambia el filtro o marca rivales de linea.
+          No hay datos suficientes para esta categoría. Cambia el filtro o marca rivales de línea.
         </div>
       )}
     </section>

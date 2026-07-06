@@ -8,6 +8,9 @@ import { useToast } from "../components/common/Toast";
 import { asArray } from "../utils/shared";
 import "./ActiveMatches.css";
 
+const isAmber = (p) => p && (p.team === 2 || p.team === "amber" || p.team_id === 2);
+const isSapphire = (p) => p && (p.team === 3 || p.team === "sapphire" || p.team_id === 3);
+
 export default function ActiveMatches() {
   const { error: showError } = useToast();
   const [expandedMatch, setExpandedMatch] = useState(null);
@@ -171,7 +174,7 @@ export default function ActiveMatches() {
                 <div className="match-teams-preview">
                   <div className="team-preview amber">
                     {match.players
-                      ?.filter((p) => p.team === 2)
+                      ?.filter(isAmber)
                       .slice(0, 3)
                       .map((player, i) => (
                         <img
@@ -193,7 +196,7 @@ export default function ActiveMatches() {
                   <div className="team-preview sapphire">
                     <span className="team-name">Zafiro</span>
                     {match.players
-                      ?.filter((p) => p.team === 3)
+                      ?.filter(isSapphire)
                       .slice(0, 3)
                       .map((player, i) => (
                         <img
@@ -219,7 +222,7 @@ export default function ActiveMatches() {
                         <h4>🔶 Equipo Ámbar</h4>
                         <div className="players-list">
                           {match.players
-                            ?.filter((p) => p.team === 2)
+                            ?.filter(isAmber)
                             .map((player, i) => (
                               <div key={i} className="player-row">
                                 <img
@@ -243,7 +246,7 @@ export default function ActiveMatches() {
                         <h4>🔷 Equipo Zafiro</h4>
                         <div className="players-list">
                           {match.players
-                            ?.filter((p) => p.team === 3)
+                            ?.filter(isSapphire)
                             .map((player, i) => (
                               <div key={i} className="player-row">
                                 <img

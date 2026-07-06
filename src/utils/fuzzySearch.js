@@ -23,8 +23,8 @@ export function fuzzyMatch(query, target) {
 function levenshteinDistance(a, b) {
   const aLen = a.length;
   const bLen = b.length;
-  let prev = new Uint8Array(aLen + 1);
-  let curr = new Uint8Array(aLen + 1);
+  let prev = new Int32Array(aLen + 1);
+  let curr = new Int32Array(aLen + 1);
 
   for (let col = 0; col <= aLen; col++) prev[col] = col;
 
@@ -79,20 +79,20 @@ export function highlightMatch(query, text) {
   const safeText = String(text ?? '');
   const q = normalize(query);
 
-  if (!q || !safeText) return [{ text: escapeHtml(safeText), highlight: false }];
+  if (!q || !safeText) return [{ text: safeText, highlight: false }];
 
   const t = safeText.toLowerCase();
   const index = t.indexOf(q);
 
-  if (index === -1) return [{ text: escapeHtml(safeText), highlight: false }];
+  if (index === -1) return [{ text: safeText, highlight: false }];
 
   const before = safeText.slice(0, index);
   const match = safeText.slice(index, index + q.length);
   const after = safeText.slice(index + q.length);
 
   return [
-    { text: escapeHtml(before), highlight: false },
-    { text: escapeHtml(match), highlight: true },
-    { text: escapeHtml(after), highlight: false },
+    { text: before, highlight: false },
+    { text: match, highlight: true },
+    { text: after, highlight: false },
   ].filter((fragment) => fragment.text);
 }

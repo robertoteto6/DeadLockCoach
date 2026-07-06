@@ -18,7 +18,7 @@ const ACHIEVEMENT_META = {
   preset_master: { name: "Maestro de Presets", description: "Crea 20 presets de filtros", icon: "📊" },
   comparison_king: { name: "Rey de la Comparación", description: "Realiza 10 comparaciones", icon: "⚖️" },
   tag_master: { name: "Maestro de Etiquetas", description: "Crea 10 etiquetas personalizadas", icon: "🏷️" },
-  night_owl: { name: "Búho Nocturno", description: "Usa la app en modo oscuro", icon: "🦉" },
+  night_owl: { name: "Búho Nocturno", description: "Usa la app por la noche (00:00 - 06:00)", icon: "🦉" },
   session_streak: { name: "Racha de Sesiones", description: "Inicia sesión 7 días seguidos", icon: "🔥" },
   counter_pick_master: { name: "Maestro de Counter-Picks", description: "Usa el asesor de counter-picks 20 veces", icon: "🛡️" },
   profile_stalker: { name: "Perseguidor de Perfiles", description: "Visualiza 10 perfiles de jugadores diferentes", icon: "👤" },

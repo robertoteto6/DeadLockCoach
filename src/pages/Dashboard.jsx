@@ -567,10 +567,10 @@ export default function Dashboard() {
                       <span className="game-stat-lbl">Balance de Victoria por Lado</span>
                       <div className="winrate-bar-container">
                         <div className="winrate-bar amber" style={{ width: `${(stats.team0_wins / stats.total_matches * 100).toFixed(1)}%` }}>
-                          Amber: {(stats.team0_wins / stats.total_matches * 100).toFixed(1)}%
+                          Ámbar: {(stats.team0_wins / stats.total_matches * 100).toFixed(1)}%
                         </div>
                         <div className="winrate-bar sapphire" style={{ width: `${(stats.team1_wins / stats.total_matches * 100).toFixed(1)}%` }}>
-                          Sapphire: {(stats.team1_wins / stats.total_matches * 100).toFixed(1)}%
+                          Zafiro: {(stats.team1_wins / stats.total_matches * 100).toFixed(1)}%
                         </div>
                       </div>
                     </div>

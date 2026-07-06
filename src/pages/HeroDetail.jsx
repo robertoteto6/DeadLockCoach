@@ -58,20 +58,20 @@ function getRecordWinRate(record) {
 function WinRateChart({ data, patchesBigDays }) {
   const patchDates = useMemo(() => {
     if (!patchesBigDays) return [];
-    const list = Array.isArray(patchesBigDays) ? patchesBigDays : (patchesBigDays.data || []);
-    return list.map((p) => {
-      const val = p.date || p.created_at || p;
-      if (!val) return null;
-      const num = Number(val);
-      const date = !Number.isNaN(num)
-        ? new Date(num > 1e12 ? num : num * 1000)
-        : new Date(val);
-      if (Number.isNaN(date.getTime())) return null;
-      return {
-        dateStr: date.toISOString().split("T")[0],
-        title: p.title || p.version || `Parche ${date.toLocaleDateString("es-ES")}`,
-      };
-    }).filter(Boolean);
+    const list = Array.isArray(patchesBigDays) ? patchesBigDays : patchesBigDays.data || [];
+    return list
+      .map((p) => {
+        const val = p.date || p.created_at || p;
+        if (!val) return null;
+        const num = Number(val);
+        const date = !Number.isNaN(num) ? new Date(num > 1e12 ? num : num * 1000) : new Date(val);
+        if (Number.isNaN(date.getTime())) return null;
+        return {
+          dateStr: date.toISOString().split("T")[0],
+          title: p.title || p.version || `Parche ${date.toLocaleDateString("es-ES")}`,
+        };
+      })
+      .filter(Boolean);
   }, [patchesBigDays]);
 
   if (!data || data.length === 0) return null;
@@ -105,7 +105,8 @@ function WinRateChart({ data, patchesBigDays }) {
         {/* Patch Lines Overlays */}
         {patchDates.map((patch) => {
           const idx = data.findIndex((d) => {
-            const dDate = typeof d.date === "string" ? d.date : new Date(d.date).toISOString().split("T")[0];
+            const dDate =
+              typeof d.date === "string" ? d.date : new Date(d.date).toISOString().split("T")[0];
             return dDate === patch.dateStr;
           });
           if (idx === -1) return null;
@@ -241,7 +242,12 @@ export default function HeroDetail() {
         if (newTab === "synergies") {
           const [resS, resC] = await Promise.all([
             fetchSynergies({ same_lane_filter: false, min_matches: 50, ...eloParams }),
-            fetchCombStats({ include_hero_ids: heroId, comb_size: 2, min_matches: 30, ...eloParams }),
+            fetchCombStats({
+              include_hero_ids: heroId,
+              comb_size: 2,
+              min_matches: 30,
+              ...eloParams,
+            }),
           ]);
           setSynergies(resS);
           setCombStats(resC);
@@ -308,15 +314,26 @@ export default function HeroDetail() {
         if (activeTab === "synergies") {
           const [resS, resC] = await Promise.all([
             fetchSynergies({ same_lane_filter: false, min_matches: 50, ...eloParams }),
-            fetchCombStats({ include_hero_ids: heroId, comb_size: 2, min_matches: 30, ...eloParams }),
+            fetchCombStats({
+              include_hero_ids: heroId,
+              comb_size: 2,
+              min_matches: 30,
+              ...eloParams,
+            }),
           ]);
-          if (!cancelled) { setSynergies(resS); setCombStats(resC); }
+          if (!cancelled) {
+            setSynergies(resS);
+            setCombStats(resC);
+          }
         } else if (activeTab === "items") {
           const [resI, resP] = await Promise.all([
             fetchItemStats({ hero_ids: heroId, min_matches: 50, ...eloParams }),
             fetchItemPermStats({ hero_id: heroId, comb_size: 2, min_matches: 20, ...eloParams }),
           ]);
-          if (!cancelled) { setItemStats(resI); setItemPermStats(resP); }
+          if (!cancelled) {
+            setItemStats(resI);
+            setItemPermStats(resP);
+          }
         } else if (activeTab === "builds") {
           const res = await fetchBuilds({ hero_id: heroId, limit: 10, ...eloParams });
           if (!cancelled) setBuilds(res);
@@ -332,7 +349,9 @@ export default function HeroDetail() {
       }
     };
     reloadActiveTab();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [
     eloFilter,
     heroId,
@@ -367,7 +386,7 @@ export default function HeroDetail() {
 
   const sortedCombos = useMemo(() => {
     if (!combStats) return [];
-    const list = Array.isArray(combStats) ? combStats : (combStats.data || []);
+    const list = Array.isArray(combStats) ? combStats : combStats.data || [];
     return [...list]
       .filter((c) => getMatchCount(c) >= 10 && c.hero_ids?.length === 2)
       .sort((a, b) => (getRecordWinRate(b) || 0) - (getRecordWinRate(a) || 0))
@@ -376,7 +395,7 @@ export default function HeroDetail() {
 
   const sortedItemPerms = useMemo(() => {
     if (!itemPermStats) return [];
-    const list = Array.isArray(itemPermStats) ? itemPermStats : (itemPermStats.data || []);
+    const list = Array.isArray(itemPermStats) ? itemPermStats : itemPermStats.data || [];
     return [...list]
       .filter((p) => getMatchCount(p) >= 5 && p.item_ids?.length === 2)
       .sort((a, b) => (getRecordWinRate(b) || 0) - (getRecordWinRate(a) || 0))
@@ -421,9 +440,7 @@ export default function HeroDetail() {
   const bestMatchup = easyMatchups[0];
   const hardestCounterHero = hardestCounter ? heroMap[hardestCounter.enemy_hero_id] : null;
   const bestMatchupHero = bestMatchup ? heroMap[bestMatchup.enemy_hero_id] : null;
-  const hardestCounterWinRate = hardestCounter
-    ? getRecordWinRate(hardestCounter)
-    : null;
+  const hardestCounterWinRate = hardestCounter ? getRecordWinRate(hardestCounter) : null;
   const bestMatchupWinRate = bestMatchup ? getRecordWinRate(bestMatchup) : null;
   const matchupSpread =
     Number.isFinite(bestMatchupWinRate) && Number.isFinite(hardestCounterWinRate)
@@ -653,7 +670,8 @@ export default function HeroDetail() {
               <button
                 className="matchup-summary matchup-summary-danger"
                 onClick={() =>
-                  hardestCounter?.enemy_hero_id && navigate(`/heroes/${hardestCounter.enemy_hero_id}`)
+                  hardestCounter?.enemy_hero_id &&
+                  navigate(`/heroes/${hardestCounter.enemy_hero_id}`)
                 }
                 disabled={!hardestCounter}
               >
@@ -851,7 +869,7 @@ export default function HeroDetail() {
                         className="matchup-row-img"
                       />
                       <span className="matchup-name">
-                        {enemyHero?.name || `Hero #${c.enemy_hero_id}`}
+                        {enemyHero?.name || `Héroe #${c.enemy_hero_id}`}
                       </span>
                       <StatBar
                         value={wr || 0}
@@ -860,7 +878,9 @@ export default function HeroDetail() {
                         suffix="%"
                         showValue={true}
                       />
-                      <span className="matchup-games">{getMatchCount(c).toLocaleString()} games</span>
+                      <span className="matchup-games">
+                        {getMatchCount(c).toLocaleString()} partidas
+                      </span>
                     </div>
                   );
                 })}
@@ -888,7 +908,7 @@ export default function HeroDetail() {
                         className="matchup-row-img"
                       />
                       <span className="matchup-name">
-                        {enemyHero?.name || `Hero #${c.enemy_hero_id}`}
+                        {enemyHero?.name || `Héroe #${c.enemy_hero_id}`}
                       </span>
                       <StatBar
                         value={wr || 0}
@@ -897,7 +917,9 @@ export default function HeroDetail() {
                         suffix="%"
                         showValue={true}
                       />
-                      <span className="matchup-games">{getMatchCount(c).toLocaleString()} games</span>
+                      <span className="matchup-games">
+                        {getMatchCount(c).toLocaleString()} partidas
+                      </span>
                     </div>
                   );
                 })}
@@ -932,7 +954,7 @@ export default function HeroDetail() {
                         fallbackIcon="🛡️"
                         className="matchup-row-img"
                       />
-                      <span className="matchup-name">{partner?.name || `Hero #${partnerId}`}</span>
+                      <span className="matchup-name">{partner?.name || `Héroe #${partnerId}`}</span>
                       <StatBar
                         value={wr || 0}
                         maxValue={100}
@@ -940,7 +962,9 @@ export default function HeroDetail() {
                         suffix="%"
                         showValue={true}
                       />
-                      <span className="matchup-games">{getMatchCount(s).toLocaleString()} games</span>
+                      <span className="matchup-games">
+                        {getMatchCount(s).toLocaleString()} partidas
+                      </span>
                     </div>
                   );
                 })}
@@ -990,12 +1014,16 @@ export default function HeroDetail() {
                         suffix="%"
                         showValue={true}
                       />
-                      <span className="matchup-games">{getMatchCount(c).toLocaleString()} games</span>
+                      <span className="matchup-games">
+                        {getMatchCount(c).toLocaleString()} partidas
+                      </span>
                     </div>
                   );
                 })}
                 {combStats && sortedCombos.length === 0 && (
-                  <p style={{ color: "var(--text-muted)" }}>No hay datos suficientes para combos.</p>
+                  <p style={{ color: "var(--text-muted)" }}>
+                    No hay datos suficientes para combos.
+                  </p>
                 )}
                 {!combStats && (
                   <p style={{ color: "var(--text-muted)" }}>Cargando datos de combos...</p>
@@ -1038,7 +1066,15 @@ export default function HeroDetail() {
                               fallbackIcon="🔮"
                               className="item-table-icon"
                             />
-                            <span className={itemInfo?.item_slot_type === 0 ? "weapon" : itemInfo?.item_slot_type === 1 ? "vitality" : "spirit"}>
+                            <span
+                              className={
+                                itemInfo?.item_slot_type === 0
+                                  ? "weapon"
+                                  : itemInfo?.item_slot_type === 1
+                                    ? "vitality"
+                                    : "spirit"
+                              }
+                            >
                               {itemInfo?.name || `Item #${item.item_id}`}
                             </span>
                           </div>
@@ -1103,10 +1139,26 @@ export default function HeroDetail() {
                               />
                             </div>
                             <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-                              <span className={item1?.item_slot_type === 0 ? "weapon" : item1?.item_slot_type === 1 ? "vitality" : "spirit"}>
+                              <span
+                                className={
+                                  item1?.item_slot_type === 0
+                                    ? "weapon"
+                                    : item1?.item_slot_type === 1
+                                      ? "vitality"
+                                      : "spirit"
+                                }
+                              >
                                 {item1?.name || `Item #${id1}`}
                               </span>
-                              <span className={item2?.item_slot_type === 0 ? "weapon" : item2?.item_slot_type === 1 ? "vitality" : "spirit"}>
+                              <span
+                                className={
+                                  item2?.item_slot_type === 0
+                                    ? "weapon"
+                                    : item2?.item_slot_type === 1
+                                      ? "vitality"
+                                      : "spirit"
+                                }
+                              >
                                 {item2?.name || `Item #${id2}`}
                               </span>
                             </div>
@@ -1318,7 +1370,7 @@ export default function HeroDetail() {
                 <div className="kd-section">
                   <h4>🎯 Más Kills Contra</h4>
                   <div className="kd-list">
-                      {[...killDeathStats]
+                    {[...killDeathStats]
                       .sort((a, b) => b.kills - a.kills)
                       .slice(0, 10)
                       .map((stat, i) => {

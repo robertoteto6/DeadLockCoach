@@ -40,24 +40,14 @@ export default function Compare() {
     return [];
   }, [searchParams]);
 
-  const [selectedHeroes, setSelectedHeroes] = useState(urlHeroes);
   const [search, setSearch] = useState("");
-
-  // Update URL when selection changes
-  useEffect(() => {
-    if (selectedHeroes.length > 0) {
-      setSearchParams({ heroes: selectedHeroes.join(",") }, { replace: true });
-    } else {
-      setSearchParams({}, { replace: true });
-    }
-  }, [selectedHeroes, setSearchParams]);
 
   // Track comparison when active
   useEffect(() => {
-    if (selectedHeroes.length >= 2) {
+    if (urlHeroes.length >= 2) {
       trackComparison();
     }
-  }, [selectedHeroes.length, trackComparison]);
+  }, [urlHeroes.length, trackComparison]);
 
   const loading = heroesLoading || statsLoading;
   const error = heroesError || statsError;
@@ -85,13 +75,18 @@ export default function Compare() {
   }, [heroList, search]);
 
   const toggleHero = (heroId) => {
-    setSelectedHeroes((prev) => {
-      if (prev.includes(heroId)) {
-        return prev.filter((id) => id !== heroId);
-      }
-      if (prev.length >= 4) return prev;
-      return [...prev, heroId];
-    });
+    let nextHeroes;
+    if (urlHeroes.includes(heroId)) {
+      nextHeroes = urlHeroes.filter((id) => id !== heroId);
+    } else {
+      if (urlHeroes.length >= 4) return;
+      nextHeroes = [...urlHeroes, heroId];
+    }
+    if (nextHeroes.length > 0) {
+      setSearchParams({ heroes: nextHeroes.join(",") }, { replace: true });
+    } else {
+      setSearchParams({}, { replace: true });
+    }
   };
 
   const shareComparison = () => {
@@ -163,7 +158,7 @@ export default function Compare() {
     };
   };
 
-  const comparisonData = selectedHeroes.map(getHeroComparisonData).filter(Boolean);
+  const comparisonData = urlHeroes.map(getHeroComparisonData).filter(Boolean);
 
   // Calculate best/worst values for highlighting
   const winRates = comparisonData.map((d) => parseFloat(d.winRate));
@@ -179,11 +174,23 @@ export default function Compare() {
   const bestKDA = getBestValue(kdas);
   const worstKDA = getWorstValue(kdas);
   const bestKills = getBestValue(kills);
+  const worstKills = getWorstValue(kills);
   const bestDeaths = getBestValue(deaths, false);
   const worstDeaths = getWorstValue(deaths, false);
   const bestAssists = getBestValue(assists);
+  const worstAssists = getWorstValue(assists);
   const bestDamage = getBestValue(damage);
+  const worstDamage = getWorstValue(damage);
   const bestLastHits = getBestValue(lastHits);
+  const worstLastHits = getWorstValue(lastHits);
+
+  const showBest = (value, best, worst) => {
+    return comparisonData.length > 1 && best !== worst && value === best;
+  };
+
+  const showWorst = (value, best, worst) => {
+    return comparisonData.length > 1 && best !== worst && value === worst;
+  };
 
   if (loading) return <PageLoader />;
   if (error)
@@ -209,7 +216,7 @@ export default function Compare() {
 
       {/* Hero Selection */}
       <div className="glass-card compare-selection">
-        <h3>Seleccionar Héroes ({selectedHeroes.length}/4)</h3>
+        <h3>Seleccionar Héroes ({urlHeroes.length}/4)</h3>
         <div className="compare-search">
           <input
             type="text"
@@ -224,11 +231,11 @@ export default function Compare() {
           {filteredHeroes.map((hero) => (
             <div
               key={hero.id}
-              className={`compare-hero-option ${selectedHeroes.includes(hero.id) ? "selected" : ""}`}
+              className={`compare-hero-option ${urlHeroes.includes(hero.id) ? "selected" : ""}`}
               onClick={() => toggleHero(hero.id)}
               role="button"
               tabIndex={0}
-              aria-pressed={selectedHeroes.includes(hero.id)}
+              aria-pressed={urlHeroes.includes(hero.id)}
               onKeyDown={(e) => {
                 if (e.key === "Enter") toggleHero(hero.id);
               }}
@@ -240,12 +247,12 @@ export default function Compare() {
                 className="compare-hero-img"
               />
               <span>{hero.name}</span>
-              {selectedHeroes.includes(hero.id) && <span className="compare-check">✓</span>}
+              {urlHeroes.includes(hero.id) && <span className="compare-check">✓</span>}
             </div>
           ))}
         </div>
-        {selectedHeroes.length > 0 && (
-          <button className="btn btn-ghost btn-sm" onClick={() => setSelectedHeroes([])}>
+        {urlHeroes.length > 0 && (
+          <button className="btn btn-ghost btn-sm" onClick={() => setSearchParams({}, { replace: true })}>
             Limpiar selección
           </button>
         )}
@@ -283,87 +290,108 @@ export default function Compare() {
 
             <div className="compare-row">
               <div className="compare-cell">Win Rate</div>
-              {comparisonData.map((data, i) => (
-                <div
-                  key={i}
-                  className={`compare-cell ${parseFloat(data.winRate) === bestWinRate ? "compare-best" : ""} ${parseFloat(data.winRate) === worstWinRate ? "compare-worst" : ""}`}
-                >
-                  <WinRateIndicator winRate={parseFloat(data.winRate)} size="md" />
-                </div>
-              ))}
+              {comparisonData.map((data, i) => {
+                const val = parseFloat(data.winRate);
+                return (
+                  <div
+                    key={i}
+                    className={`compare-cell ${showBest(val, bestWinRate, worstWinRate) ? "compare-best" : ""} ${showWorst(val, bestWinRate, worstWinRate) ? "compare-worst" : ""}`}
+                  >
+                    <WinRateIndicator winRate={val} size="md" />
+                  </div>
+                );
+              })}
             </div>
 
             <div className="compare-row">
               <div className="compare-cell">KDA</div>
-              {comparisonData.map((data, i) => (
-                <div
-                  key={i}
-                  className={`compare-cell ${parseFloat(data.kda) === bestKDA ? "compare-best" : ""} ${parseFloat(data.kda) === worstKDA ? "compare-worst" : ""}`}
-                  style={{ fontFamily: "var(--font-display)", fontWeight: 600 }}
-                >
-                  {data.kda}
-                </div>
-              ))}
+              {comparisonData.map((data, i) => {
+                const val = parseFloat(data.kda);
+                return (
+                  <div
+                    key={i}
+                    className={`compare-cell ${showBest(val, bestKDA, worstKDA) ? "compare-best" : ""} ${showWorst(val, bestKDA, worstKDA) ? "compare-worst" : ""}`}
+                    style={{ fontFamily: "var(--font-display)", fontWeight: 600 }}
+                  >
+                    {data.kda}
+                  </div>
+                );
+              })}
             </div>
 
             <div className="compare-row">
               <div className="compare-cell">Kills Avg</div>
-              {comparisonData.map((data, i) => (
-                <div
-                  key={i}
-                  className={`compare-cell ${parseFloat(data.avgKills) === bestKills ? "compare-best" : ""}`}
-                >
-                  {data.avgKills}
-                </div>
-              ))}
+              {comparisonData.map((data, i) => {
+                const val = parseFloat(data.avgKills);
+                return (
+                  <div
+                    key={i}
+                    className={`compare-cell ${showBest(val, bestKills, worstKills) ? "compare-best" : ""}`}
+                  >
+                    {data.avgKills}
+                  </div>
+                );
+              })}
             </div>
 
             <div className="compare-row">
               <div className="compare-cell">Deaths Avg</div>
-              {comparisonData.map((data, i) => (
-                <div
-                  key={i}
-                  className={`compare-cell ${parseFloat(data.avgDeaths) === bestDeaths ? "compare-best" : ""} ${parseFloat(data.avgDeaths) === worstDeaths ? "compare-worst" : ""}`}
-                >
-                  {data.avgDeaths}
-                </div>
-              ))}
+              {comparisonData.map((data, i) => {
+                const val = parseFloat(data.avgDeaths);
+                return (
+                  <div
+                    key={i}
+                    className={`compare-cell ${showBest(val, bestDeaths, worstDeaths) ? "compare-best" : ""} ${showWorst(val, bestDeaths, worstDeaths) ? "compare-worst" : ""}`}
+                  >
+                    {data.avgDeaths}
+                  </div>
+                );
+              })}
             </div>
 
             <div className="compare-row">
               <div className="compare-cell">Assists Avg</div>
-              {comparisonData.map((data, i) => (
-                <div
-                  key={i}
-                  className={`compare-cell ${parseFloat(data.avgAssists) === bestAssists ? "compare-best" : ""}`}
-                >
-                  {data.avgAssists}
-                </div>
-              ))}
+              {comparisonData.map((data, i) => {
+                const val = parseFloat(data.avgAssists);
+                return (
+                  <div
+                    key={i}
+                    className={`compare-cell ${showBest(val, bestAssists, worstAssists) ? "compare-best" : ""}`}
+                  >
+                    {data.avgAssists}
+                  </div>
+                );
+              })}
             </div>
 
             <div className="compare-row">
               <div className="compare-cell">Daño Avg</div>
-              {comparisonData.map((data, i) => (
-                <div
-                  key={i}
-                  className={`compare-cell ${data.avgDamage === bestDamage ? "compare-best" : ""}`}
-                >
-                  {data.avgDamage.toLocaleString()}
-                </div>
-              ))}
+              {comparisonData.map((data, i) => {
+                const val = data.avgDamage;
+                return (
+                  <div
+                    key={i}
+                    className={`compare-cell ${showBest(val, bestDamage, worstDamage) ? "compare-best" : ""}`}
+                  >
+                    {val.toLocaleString()}
+                  </div>
+                );
+              })}
             </div>
 
             <div className="compare-row">
               <div className="compare-cell">Last Hits Avg</div>
-              {comparisonData.map((data, i) => (
-                <div
-                  key={i}
-                  className={`compare-cell ${data.avgLastHits === bestLastHits ? "compare-best" : ""}`}
-                >
-                  {data.avgLastHits}
-                </div>
-              ))}
+              {comparisonData.map((data, i) => {
+                const val = data.avgLastHits;
+                return (
+                  <div
+                    key={i}
+                    className={`compare-cell ${showBest(val, bestLastHits, worstLastHits) ? "compare-best" : ""}`}
+                  >
+                    {val}
+                  </div>
+                );
+              })}
             </div>
 
             <div className="compare-row">

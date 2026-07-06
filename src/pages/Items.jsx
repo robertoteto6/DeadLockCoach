@@ -18,10 +18,21 @@ import { asArray, readStorageJSON, writeStorageJSON } from "../utils/shared";
 import useKeyboardShortcuts from "../hooks/useKeyboardShortcuts";
 import "./Items.css";
 
+const parsePositivePage = (value) => {
+  const page = Number.parseInt(value || "1", 10);
+  return Number.isFinite(page) && page > 0 ? page : 1;
+};
+
+const getMatches = (stats) => Number(stats?.matches) || 0;
+const getWinRate = (stats) => {
+  const matches = getMatches(stats);
+  return matches > 0 ? ((Number(stats?.wins) || 0) / matches) * 100 : 0;
+};
+
 const CATEGORY_MAP = {
-  0: { name: "Weapon", badge: "badge-weapon", color: "weapon" },
-  1: { name: "Vitality", badge: "badge-vitality", color: "vitality" },
-  2: { name: "Spirit", badge: "badge-spirit", color: "spirit" },
+  0: { name: "Arma", badge: "badge-weapon", color: "weapon" },
+  1: { name: "Vitalidad", badge: "badge-vitality", color: "vitality" },
+  2: { name: "Espíritu", badge: "badge-spirit", color: "spirit" },
 };
 
 export default function Items() {
@@ -56,17 +67,27 @@ export default function Items() {
 
   const [search, setSearch] = useState(() => getInitialValue("search", "search", ""));
   const debouncedSearch = useDebounce(search, 300);
-  const [categoryFilter, setCategoryFilter] = useState(() => getInitialValue("category", "categoryFilter", "all"));
+  const [categoryFilter, setCategoryFilter] = useState(() =>
+    getInitialValue("category", "categoryFilter", "all")
+  );
   const [sortBy, setSortBy] = useState(() => getInitialValue("sort", "sortBy", "winrate"));
   const [viewMode, setViewMode] = useState(() => getInitialValue("view", "viewMode", "table"));
-  const [page, setPage] = useState(parseInt(searchParams.get("page") || "1", 10));
-  const [favFilter, setFavFilter] = useState(() => getInitialValue("favorites", "favFilter", false, true));
+  const [page, setPage] = useState(() => parsePositivePage(searchParams.get("page")));
+  const [favFilter, setFavFilter] = useState(() =>
+    getInitialValue("favorites", "favFilter", false, true)
+  );
   const [advancedSearchOpen, setAdvancedSearchOpen] = useState(false);
-  const [minWinRate, setMinWinRate] = useState(() => getInitialValue("minWinRate", "minWinRate", ""));
-  const [maxWinRate, setMaxWinRate] = useState(() => getInitialValue("maxWinRate", "maxWinRate", ""));
+  const [minWinRate, setMinWinRate] = useState(() =>
+    getInitialValue("minWinRate", "minWinRate", "")
+  );
+  const [maxWinRate, setMaxWinRate] = useState(() =>
+    getInitialValue("maxWinRate", "maxWinRate", "")
+  );
   const [minCost, setMinCost] = useState(() => getInitialValue("minCost", "minCost", ""));
   const [maxCost, setMaxCost] = useState(() => getInitialValue("maxCost", "maxCost", ""));
-  const [minMatches, setMinMatches] = useState(() => getInitialValue("minMatches", "minMatches", ""));
+  const [minMatches, setMinMatches] = useState(() =>
+    getInitialValue("minMatches", "minMatches", "")
+  );
   const [filterPresets, setFilterPresets] = useState(() =>
     asArray(readStorageJSON("itemFilterPresets", []))
   );
@@ -145,7 +166,7 @@ export default function Items() {
       list = list.filter((i) => {
         const stats = statsMap[i.id];
         if (!stats) return false;
-        return stats.matches >= parseInt(minMatches);
+        return getMatches(stats) >= Number.parseInt(minMatches, 10);
       });
     }
 
@@ -159,9 +180,9 @@ export default function Items() {
 
       switch (sortBy) {
         case "winrate":
-          return sb.wins / sb.matches - sa.wins / sa.matches;
+          return getWinRate(sb) - getWinRate(sa);
         case "pickrate":
-          return sb.matches - sa.matches;
+          return getMatches(sb) - getMatches(sa);
         case "name":
           return a.name.localeCompare(b.name);
         case "cost":
@@ -563,19 +584,19 @@ export default function Items() {
               className={`tab ${categoryFilter === "0" ? "active" : ""}`}
               onClick={() => setCategoryFilter("0")}
             >
-              ⚔️ Weapon
+              ⚔️ Arma
             </button>
             <button
               className={`tab ${categoryFilter === "1" ? "active" : ""}`}
               onClick={() => setCategoryFilter("1")}
             >
-              💚 Vitality
+              💚 Vitalidad
             </button>
             <button
               className={`tab ${categoryFilter === "2" ? "active" : ""}`}
               onClick={() => setCategoryFilter("2")}
             >
-              💜 Spirit
+              💜 Espíritu
             </button>
           </div>
           <span className="filter-count">{itemList.length} ítems</span>
@@ -594,7 +615,23 @@ export default function Items() {
 
         <div className="items-sort">
           <span className="sort-label">
-            Ordenar por <kbd title="Presiona 'S' para cambiar orden" style={{ marginLeft: '4px', fontSize: '0.75em', padding: '1px 5px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '3px', color: 'var(--text-muted)', fontFamily: 'monospace' }}>S</kbd>:
+            Ordenar por{" "}
+            <kbd
+              title="Presiona 'S' para cambiar orden"
+              style={{
+                marginLeft: "4px",
+                fontSize: "0.75em",
+                padding: "1px 5px",
+                background: "rgba(255,255,255,0.05)",
+                border: "1px solid rgba(255,255,255,0.1)",
+                borderRadius: "3px",
+                color: "var(--text-muted)",
+                fontFamily: "monospace",
+              }}
+            >
+              S
+            </kbd>
+            :
           </span>
           <select className="input" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
             <option value="winrate">Win Rate</option>
@@ -619,7 +656,22 @@ export default function Items() {
           >
             ⊞
           </button>
-          <kbd title="Presiona 'V' para alternar vista" style={{ marginLeft: '6px', fontSize: '0.75em', padding: '2px 5px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '3px', color: 'var(--text-muted)', fontFamily: 'monospace', alignSelf: 'center' }}>V</kbd>
+          <kbd
+            title="Presiona 'V' para alternar vista"
+            style={{
+              marginLeft: "6px",
+              fontSize: "0.75em",
+              padding: "2px 5px",
+              background: "rgba(255,255,255,0.05)",
+              border: "1px solid rgba(255,255,255,0.1)",
+              borderRadius: "3px",
+              color: "var(--text-muted)",
+              fontFamily: "monospace",
+              alignSelf: "center",
+            }}
+          >
+            V
+          </kbd>
         </div>
       </div>
 
@@ -640,8 +692,11 @@ export default function Items() {
             <tbody>
               {paginatedItems.map((item, i) => {
                 const stat = statsMap[item.id];
-                const wr = stat ? (stat.wins / stat.matches) * 100 : null;
-                const cat = CATEGORY_MAP[item.item_slot_type];
+                const wr = stat && getMatches(stat) > 0 ? getWinRate(stat) : null;
+                const cat = CATEGORY_MAP[item.item_slot_type] || {
+                  name: "Desconocida",
+                  badge: "badge-neutral",
+                };
                 const globalIndex = (page - 1) * PAGE_SIZE + i;
                 return (
                   <tr key={item.id} className="clickable-row" onClick={() => handleItemClick(item)}>
@@ -740,7 +795,7 @@ export default function Items() {
                     setCategoryFilter("0");
                   }}
                 >
-                  ⚔️ Weapon
+                  ⚔️ Arma
                 </button>
                 <button
                   className="btn btn-ghost btn-sm"
@@ -749,7 +804,7 @@ export default function Items() {
                     setCategoryFilter("1");
                   }}
                 >
-                  💚 Vitality
+                  💚 Vitalidad
                 </button>
                 <button
                   className="btn btn-ghost btn-sm"
@@ -758,7 +813,7 @@ export default function Items() {
                     setCategoryFilter("2");
                   }}
                 >
-                  💜 Spirit
+                  💜 Espíritu
                 </button>
                 <button
                   className="btn btn-ghost btn-sm"
