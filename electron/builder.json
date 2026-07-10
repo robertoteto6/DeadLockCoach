@@ -7,21 +7,18 @@
   },
   "files": [
     "dist/**/*",
+    "!dist/**/*.map",
+    "!node_modules/**/*.map",
     "electron/**/*",
+    "build/icon.png",
     "package.json"
   ],
-  "extraResources": [
-    {
-      "from": "public",
-      "to": "public"
-    }
-  ],
-  "protocols": [
-    {
-      "name": "DeadlockCoach",
-      "schemes": ["deadlockcoach"]
-    }
-  ],
+  "mac": {
+    "target": ["dmg", "zip"],
+    "icon": "build/icon.svg",
+    "category": "public.app-category.utilities",
+    "artifactName": "DeadlockCoach-${version}-${arch}.${ext}"
+  },
   "win": {
     "target": [
       {
@@ -34,6 +31,12 @@
       }
     ],
     "icon": "build/icon.ico"
+  },
+  "linux": {
+    "target": ["AppImage"],
+    "icon": "build/icon.svg",
+    "category": "Utility",
+    "artifactName": "DeadlockCoach-${version}-${arch}.${ext}"
   },
   "nsis": {
     "oneClick": false,
@@ -55,6 +58,7 @@
     "repo": "DeadLockCoach",
     "releaseType": "release"
   },
+  "electronUpdaterCompatibility": ">=2.16",
   "asar": true,
   "compression": "maximum"
 }

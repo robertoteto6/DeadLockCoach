@@ -29,13 +29,35 @@ const PHASE_GOALS = {
   ],
 };
 
-const normalizeTeam = (team) =>
-  team === TEAM_AMBER || team === 2 || team === "2" ? TEAM_AMBER : TEAM_SAPPHIRE;
+const normalizeTeam = (team) => {
+  if (
+    team === TEAM_AMBER ||
+    team === 0 ||
+    team === "0" ||
+    team === 2 ||
+    team === "2" ||
+    team === "Team0"
+  ) {
+    return TEAM_AMBER;
+  }
+  return TEAM_SAPPHIRE;
+};
+
+const toText = (value) => {
+  if (typeof value === "string" || typeof value === "number") return String(value);
+  if (Array.isArray(value)) return value.map(toText).filter(Boolean).join(" ");
+  if (value && typeof value === "object") {
+    return Object.values(value).map(toText).filter(Boolean).join(" ");
+  }
+  return "";
+};
+
+const idsEqual = (first, second) => String(first) === String(second);
 
 const getCurrentPhase = (matchData, explicitPhase) => {
-  if (explicitPhase) return explicitPhase;
+  if (["early", "mid", "late"].includes(explicitPhase)) return explicitPhase;
   const elapsed =
-    matchData?.duration ||
+    Number(matchData?.duration ?? matchData?.duration_s ?? matchData?.duration_seconds) ||
     (matchData?.startTime
       ? Math.max(0, Math.floor((Date.now() - matchData.startTime * 1000) / 1000))
       : 0);
@@ -51,8 +73,13 @@ const getWinRate = (entry) => {
 };
 
 const getItemCategory = (item) => {
-  const name = item?.name?.toLowerCase() || "";
-  const itemClass = String(item?.class || "").toLowerCase();
+  const name = toText(item?.name).toLowerCase();
+  const slot = item?.item_slot_type;
+  if (slot === "weapon" || slot === 0 || slot === "0") return "weapon";
+  if (slot === "vitality" || slot === 1 || slot === "1") return "vitality";
+  if (slot === "spirit" || slot === 2 || slot === "2") return "spirit";
+
+  const itemClass = toText(item?.class).toLowerCase();
   if (itemClass.includes("weapon") || itemClass.includes("orange") || itemClass.includes("damage")) {
     return "weapon";
   }
@@ -79,9 +106,11 @@ const getItemCategory = (item) => {
 };
 
 const getReactiveItemSignal = (item, laneOpponents) => {
-  const opponentNames = laneOpponents.map((name) => String(name).toLowerCase());
-  const itemName = item?.name?.toLowerCase() || "";
-  const itemDescription = item?.description?.toLowerCase() || "";
+  const opponentNames = (Array.isArray(laneOpponents) ? laneOpponents : []).map((name) =>
+    toText(name).toLowerCase()
+  );
+  const itemName = toText(item?.name).toLowerCase();
+  const itemDescription = toText(item?.description).toLowerCase();
 
   const hasHealThreat = opponentNames.some(
     (name) =>
@@ -134,13 +163,14 @@ const getReactiveItemSignal = (item, laneOpponents) => {
 };
 
 export function normalizeLivePlayers(players = [], heroMap = {}, playerTeam = TEAM_AMBER) {
-  return players.map((player) => {
+  const normalizedPlayerTeam = normalizeTeam(playerTeam);
+  return (Array.isArray(players) ? players : []).map((player) => {
     const hero = heroMap[player.hero_id];
     const team = normalizeTeam(player.team);
     return {
       ...player,
       team,
-      isEnemy: team !== playerTeam,
+      isEnemy: team !== normalizedPlayerTeam,
       heroName: hero?.name || `Heroe #${player.hero_id ?? "?"}`,
       heroRole: hero ? getHeroRole(hero.name) : "unknown",
     };
@@ -157,6 +187,8 @@ export function buildItemRecommendations({
   limit = 6,
 }) {
   if (!Array.isArray(heroItemStats) || heroItemStats.length === 0) return [];
+  const normalizedPurchasedItems = Array.isArray(purchasedItems) ? purchasedItems : [];
+  const normalizedLimit = Number.isFinite(limit) ? Math.max(0, Math.floor(limit)) : 6;
 
   const phaseKeywords = {
     early: ["sprint", "charge", "regen", "boots", "heal", "health", "extra"],
@@ -171,13 +203,13 @@ export function buildItemRecommendations({
       const item = itemMap[entry.item_id];
       if (!item) return null;
 
-      const name = item.name?.toLowerCase() || "";
-      const description = item.description?.toLowerCase() || "";
+      const name = toText(item.name).toLowerCase();
+      const description = toText(item.description).toLowerCase();
       const matchesPhase = keywords.some((keyword) => name.includes(keyword) || description.includes(keyword));
       const reactive = getReactiveItemSignal(item, laneOpponents);
       const category = getItemCategory(item);
       const winRate = getWinRate(entry);
-      const isPurchased = purchasedItems.includes(item.id);
+      const isPurchased = normalizedPurchasedItems.some((id) => idsEqual(id, item.id));
 
       return {
         item,
@@ -193,26 +225,32 @@ export function buildItemRecommendations({
     .filter(Boolean)
     .filter((entry) => itemCategory === "all" || entry.category === itemCategory)
     .sort((a, b) => b.priority - a.priority)
-    .slice(0, limit);
+    .slice(0, normalizedLimit);
 }
 
 export function buildCounterAnalysis({ matchData, heroMap = {}, counterStats = [] }) {
-  if (!matchData?.players?.length || !matchData.playerHeroId) return [];
+  if (!Array.isArray(matchData?.players) || matchData.players.length === 0) return [];
+  if (matchData.playerHeroId === null || matchData.playerHeroId === undefined) return [];
 
-  const playerTeam = matchData.playerTeam || TEAM_AMBER;
+  const playerTeam = normalizeTeam(matchData.playerTeam ?? TEAM_AMBER);
+  const normalizedCounterStats = Array.isArray(counterStats) ? counterStats : [];
   const enemyPlayers = matchData.players.filter((player) => normalizeTeam(player.team) !== playerTeam);
 
   return enemyPlayers.map((enemy) => {
     const enemyName = heroMap[enemy.hero_id]?.name || `Heroe #${enemy.hero_id}`;
-    const counterEntry = counterStats.find(
+    const counterEntry = normalizedCounterStats.find(
       (entry) =>
-        (entry.hero_id === matchData.playerHeroId && entry.enemy_hero_id === enemy.hero_id) ||
-        (entry.hero_id === enemy.hero_id && entry.enemy_hero_id === matchData.playerHeroId)
+        (idsEqual(entry.hero_id, matchData.playerHeroId) &&
+          idsEqual(entry.enemy_hero_id, enemy.hero_id)) ||
+        (idsEqual(entry.hero_id, enemy.hero_id) &&
+          idsEqual(entry.enemy_hero_id, matchData.playerHeroId))
     );
     let winRate = 50;
     if (counterEntry && Number(counterEntry.matches) > 0) {
       const rawWinRate = getWinRate(counterEntry);
-      winRate = counterEntry.hero_id === matchData.playerHeroId ? rawWinRate : 100 - rawWinRate;
+      winRate = idsEqual(counterEntry.hero_id, matchData.playerHeroId)
+        ? rawWinRate
+        : 100 - rawWinRate;
     }
 
     return {
@@ -238,11 +276,14 @@ export function buildLiveGameCoachModel({
   itemCategory = "all",
   phase,
 }) {
-  const hasMatch = !!matchData?.players?.length;
-  const playerTeam = matchData?.playerTeam || TEAM_AMBER;
+  const hasMatch = Array.isArray(matchData?.players) && matchData.players.length > 0;
+  const playerTeam = normalizeTeam(matchData?.playerTeam ?? TEAM_AMBER);
   const currentPhase = getCurrentPhase(matchData, phase);
   const players = hasMatch ? normalizeLivePlayers(matchData.players, heroMap, playerTeam) : [];
-  const playerHero = matchData?.playerHeroId ? heroMap[matchData.playerHeroId] || null : null;
+  const playerHero =
+    matchData?.playerHeroId !== null && matchData?.playerHeroId !== undefined
+      ? heroMap[matchData.playerHeroId] || null
+      : null;
   const teamCompositions = {
     amber: players.filter((player) => player.team === TEAM_AMBER),
     sapphire: players.filter((player) => player.team === TEAM_SAPPHIRE),
@@ -258,7 +299,8 @@ export function buildLiveGameCoachModel({
     purchasedItems,
     itemCategory,
   });
-  const laneTips = laneOpponents.map((opponentName) => ({
+  const normalizedLaneOpponents = Array.isArray(laneOpponents) ? laneOpponents : [];
+  const laneTips = normalizedLaneOpponents.map((opponentName) => ({
     opponentName,
     text: getLaneMatchupTips(playerHero?.name, opponentName),
   }));
@@ -294,8 +336,8 @@ export function buildLiveGameCoachModel({
     phaseCounterTips,
     bestAbilityOrder,
     itemRecommendations,
-    purchasedItems,
-    laneOpponents,
+    purchasedItems: Array.isArray(purchasedItems) ? purchasedItems : [],
+    laneOpponents: normalizedLaneOpponents,
     lanePartner,
     laneTips,
     duoTip,

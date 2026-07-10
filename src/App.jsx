@@ -5,6 +5,8 @@ import ErrorBoundary from "./components/common/ErrorBoundary";
 import { ToastProvider } from "./components/common/Toast";
 import { TourProvider } from "./components/common/TourContext";
 import NavigationProgress from "./components/common/NavigationProgress";
+import SkipLink from "./components/common/SkipLink";
+import RouteError from "./components/common/RouteError";
 import {
   DashboardSkeleton,
   HeroCardSkeleton,
@@ -139,6 +141,7 @@ function RootLayout() {
 const router = createRouter([
   {
     element: <RootLayout />,
+    errorElement: <RouteError />,
     children: [
       {
         element: <Layout />,
@@ -259,6 +262,7 @@ function App() {
       <DataProvider>
         <TourProvider>
           <ToastProvider>
+            <SkipLink />
             <RouterProvider router={router} />
             <UpdateNotifier />
           </ToastProvider>

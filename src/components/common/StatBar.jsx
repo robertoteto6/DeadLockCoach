@@ -3,7 +3,11 @@ import './StatBar.css';
 
 export default function StatBar({ label, value, maxValue, color, suffix = '', showValue = true, tooltip }) {
   const safeValue = Number(value) || 0;
-  const percentage = Math.min((safeValue / maxValue) * 100, 100);
+  const safeMaxValue = Number(maxValue);
+  const percentage =
+    Number.isFinite(safeMaxValue) && safeMaxValue > 0
+      ? Math.max(0, Math.min((safeValue / safeMaxValue) * 100, 100))
+      : 0;
   
   const getColorVar = (color) => {
     switch (color) {
@@ -22,7 +26,14 @@ export default function StatBar({ label, value, maxValue, color, suffix = '', sh
         <span className="stat-bar-label">{label}</span>
         {showValue && <span className="stat-bar-value">{safeValue.toFixed(1)}{suffix}</span>}
       </div>
-      <div className="stat-bar-track">
+      <div
+        className="stat-bar-track"
+        role="progressbar"
+        aria-label={label}
+        aria-valuenow={safeValue}
+        aria-valuemin="0"
+        aria-valuemax={Number.isFinite(safeMaxValue) && safeMaxValue > 0 ? safeMaxValue : 0}
+      >
         <div
           className="stat-bar-fill"
           style={{

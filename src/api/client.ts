@@ -77,11 +77,15 @@ function attachApiMeta<T>(data: T, meta: ApiMeta): T {
   return data;
 }
 
-let onlineStatus = typeof navigator !== "undefined" ? navigator.onLine : true;
+let onlineStatus = typeof navigator !== "undefined" ? navigator.onLine !== false : true;
 
 if (typeof window !== "undefined") {
-  window.addEventListener("online", () => { onlineStatus = true; });
-  window.addEventListener("offline", () => { onlineStatus = false; });
+  window.addEventListener("online", () => {
+    onlineStatus = true;
+  });
+  window.addEventListener("offline", () => {
+    onlineStatus = false;
+  });
 }
 
 export function isOnline() {
@@ -96,13 +100,36 @@ function isNetworkFailure(error: unknown) {
   return error instanceof TypeError || !isOnline();
 }
 
-function delay(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+function abortableDelay(ms: number, signal?: AbortSignal) {
+  if (signal?.aborted) {
+    return Promise.reject(signal.reason ?? new DOMException("Request aborted", "AbortError"));
+  }
+
+  return new Promise<void>((resolve, reject) => {
+    const timeoutId = setTimeout(() => {
+      signal?.removeEventListener("abort", handleAbort);
+      resolve();
+    }, ms);
+    const handleAbort = () => {
+      clearTimeout(timeoutId);
+      signal?.removeEventListener("abort", handleAbort);
+      reject(signal?.reason ?? new DOMException("Request aborted", "AbortError"));
+    };
+    signal?.addEventListener("abort", handleAbort, { once: true });
+  });
 }
 
 function retryDelay(baseMs: number, attempt: number) {
   const jitter = Math.floor(Math.random() * Math.min(250, baseMs));
   return baseMs * 2 ** attempt + jitter;
+}
+
+function positiveNumber(value: number | undefined, fallback: number) {
+  return Number.isFinite(value) && Number(value) > 0 ? Number(value) : fallback;
+}
+
+function nonNegativeInteger(value: number | undefined, fallback: number) {
+  return Number.isInteger(value) && Number(value) >= 0 ? Number(value) : fallback;
 }
 
 function combineAbortSignals(signal: AbortSignal | undefined, timeoutMs: number) {
@@ -136,7 +163,7 @@ function combineAbortSignals(signal: AbortSignal | undefined, timeoutMs: number)
 function userMessageForStatus(status: number, statusText: string) {
   if (status === 404) return "Recurso no encontrado";
   if (status === 429) return "Demasiadas solicitudes. Por favor, espera unos minutos.";
-  if (status === 500) return "Error del servidor. Inténtalo de nuevo más tarde.";
+  if (status >= 500) return "Error del servidor. Inténtalo de nuevo más tarde.";
   if (status >= 400 && status < 500) return `Error de solicitud (${status})`;
   return `Error: ${status} ${statusText}`;
 }
@@ -164,7 +191,38 @@ function normalizedMethod(method: string | undefined) {
 }
 
 function isCacheableMethod(method: string) {
-  return method === "GET" || method === "HEAD";
+  return method === "GET";
+}
+
+function createRequestHeaders(headers?: HeadersInit) {
+  const normalized = new Headers(headers);
+  if (!normalized.has("Accept")) normalized.set("Accept", "application/json");
+  return normalized;
+}
+
+function getPendingRequestKey(url: string, method: string, options: ApiRequestOptions) {
+  const headers = Array.from(createRequestHeaders(options.headers).entries()).sort(([a], [b]) =>
+    a.localeCompare(b)
+  );
+  return JSON.stringify({
+    url,
+    method,
+    headers,
+    cache: options.cache,
+    credentials: options.credentials,
+    integrity: options.integrity,
+    keepalive: options.keepalive,
+    mode: options.mode,
+    redirect: options.redirect,
+    referrer: options.referrer,
+    referrerPolicy: options.referrerPolicy,
+    timeoutMs: options.timeoutMs,
+    retries: options.retries,
+    retryDelayBaseMs: options.retryDelayBaseMs,
+    cacheTtlMs: options.cacheTtlMs,
+    cacheTags: options.cacheTags,
+    endpointKey: options.endpointKey,
+  });
 }
 
 function shouldUseStaleFallback(error: unknown) {
@@ -183,9 +241,9 @@ async function fetchWithRetry<T>(
 ): Promise<{ data: T; status: number }> {
   const {
     skipCache: _skipCache,
-    timeoutMs = API_DEFAULTS.timeoutMs,
-    retries = API_DEFAULTS.maxRetries,
-    retryDelayBaseMs = API_DEFAULTS.retryDelayBaseMs,
+    timeoutMs: requestedTimeoutMs = API_DEFAULTS.timeoutMs,
+    retries: requestedRetries = API_DEFAULTS.maxRetries,
+    retryDelayBaseMs: requestedRetryDelayBaseMs = API_DEFAULTS.retryDelayBaseMs,
     cacheTtlMs: _cacheTtlMs,
     cacheTags: _cacheTags,
     endpointKey: _endpointKey,
@@ -194,26 +252,31 @@ async function fetchWithRetry<T>(
     ...fetchOptions
   } = options;
 
+  const timeoutMs = positiveNumber(requestedTimeoutMs, API_DEFAULTS.timeoutMs);
+  const retries = nonNegativeInteger(requestedRetries, API_DEFAULTS.maxRetries);
+  const retryDelayBaseMs = nonNegativeInteger(
+    requestedRetryDelayBaseMs,
+    API_DEFAULTS.retryDelayBaseMs
+  );
+
   const abort = combineAbortSignals(signal, timeoutMs);
 
   try {
     const response = await fetch(url, {
       ...fetchOptions,
       signal: abort.signal,
-      headers: {
-        Accept: "application/json",
-        ...headers,
-      },
+      headers: createRequestHeaders(headers),
     });
 
     if (!response.ok) {
       if (isRetryableStatus(response.status) && attempt < retries) {
+        response.body?.cancel().catch(() => {});
         let delayMs = retryDelay(retryDelayBaseMs, attempt);
         if (response.status === 429) {
           const retryAfter = response.headers.get("Retry-After");
           if (retryAfter) {
-            const seconds = parseInt(retryAfter, 10);
-            if (!isNaN(seconds)) {
+            const seconds = Number(retryAfter);
+            if (Number.isFinite(seconds) && seconds >= 0) {
               delayMs = seconds * 1000;
             } else {
               const dateMs = Date.parse(retryAfter);
@@ -223,7 +286,9 @@ async function fetchWithRetry<T>(
             }
           }
         }
-        await delay(delayMs);
+        // The timeout applies to an individual HTTP attempt, not to server-requested backoff.
+        abort.cleanup();
+        await abortableDelay(delayMs, signal);
         return fetchWithRetry<T>(url, options, attempt + 1);
       }
 
@@ -238,8 +303,8 @@ async function fetchWithRetry<T>(
   } catch (error) {
     if (error instanceof ApiError) throw error;
 
-    if (abort.signal.aborted) {
-      const reason = abort.signal.reason;
+    if (abort.signal.aborted || signal?.aborted) {
+      const reason = abort.signal.aborted ? abort.signal.reason : signal?.reason;
       const isTimeout =
         reason instanceof DOMException
           ? reason.name === "TimeoutError"
@@ -282,10 +347,11 @@ export async function requestJson<T = unknown>(
 ): Promise<T> {
   const {
     skipCache = false,
-    cacheTtlMs = API_DEFAULTS.cacheTtlMs,
+    cacheTtlMs: requestedCacheTtlMs = API_DEFAULTS.cacheTtlMs,
     cacheTags = [],
     endpointKey,
   } = options;
+  const cacheTtlMs = positiveNumber(requestedCacheTtlMs, API_DEFAULTS.cacheTtlMs);
   const method = normalizedMethod(options.method);
   const canUseCache = !skipCache && isCacheableMethod(method);
   const canDeduplicate = canUseCache && !options.signal;
@@ -298,7 +364,7 @@ export async function requestJson<T = unknown>(
     }
   }
 
-  const pendingKey = `${method} ${url}`;
+  const pendingKey = getPendingRequestKey(url, method, { ...options, cacheTtlMs });
   if (canDeduplicate && pendingRequests.has(pendingKey)) {
     return pendingRequests.get(pendingKey) as Promise<T>;
   }
@@ -318,7 +384,7 @@ export async function requestJson<T = unknown>(
         status,
       };
 
-      if (canUseCache) {
+      if (canUseCache && data !== undefined) {
         writeCache(cacheKey, data, { url, endpointKey, tags: cacheTags, ttlMs: cacheTtlMs });
       }
 
@@ -356,6 +422,8 @@ export async function getApiVersion() {
     try {
       const info = await requestJson<{ version?: string; patch?: string }>(`${API_BASE}/v1/info`, {
         skipCache: true,
+        retries: 0,
+        timeoutMs: 5_000,
       });
       const newVersion = info?.version || info?.patch || "unknown";
       setApiVersion(newVersion);
@@ -377,7 +445,7 @@ export async function getApiVersion() {
 
 export function buildUrl(base: string, path: string, params?: Record<string, unknown>) {
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
-  const rawUrl = `${base}${normalizedPath}`;
+  const rawUrl = `${base.replace(/\/+$/, "")}${normalizedPath}`;
   const isAbsoluteUrl = /^[a-z][a-z\d+\-.]*:\/\//i.test(rawUrl);
   const url = isAbsoluteUrl
     ? new URL(rawUrl)

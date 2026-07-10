@@ -30,8 +30,10 @@ import {
 } from "../utils/coachingEngine";
 import StatBar, { WinRateIndicator } from "../components/common/StatBar";
 import { PageLoader, LoadingSpinner } from "../components/common/LoadingSkeleton";
+import ErrorMessage from "../components/common/ErrorMessage";
 import Breadcrumb from "../components/common/Breadcrumb";
-import { formatPercent, formatCompactNumber, getMatchCount } from "../utils/shared";
+import { asArray, formatPercent, formatCompactNumber, getMatchCount } from "../utils/shared";
+import { getBuildItems } from "../components/common/buildHelpers";
 import "./HeroDetail.css";
 
 const ROLE_LABELS = {
@@ -48,6 +50,18 @@ const ELO_LABELS = {
   medium: "Elo medio",
   low: "Elo bajo",
 };
+
+const HERO_TABS = [
+  { id: "overview", label: "Resumen" },
+  { id: "counters", label: "Counters" },
+  { id: "synergies", label: "Sinergias" },
+  { id: "items", label: "Ítems" },
+  { id: "abilities", label: "Habilidades" },
+  { id: "killdeath", label: "K/D" },
+  { id: "builds", label: "Builds" },
+];
+const VALID_HERO_TABS = new Set(HERO_TABS.map((tab) => tab.id));
+const VALID_ELO_FILTERS = new Set(Object.keys(ELO_LABELS));
 
 function getRecordWinRate(record) {
   const wins = Number(record?.wins ?? 0);
@@ -161,6 +175,8 @@ function WinRateChart({ data, patchesBigDays }) {
 
 export default function HeroDetail() {
   const { heroId } = useParams();
+  const numericHeroId = Number(heroId);
+  const isValidHeroId = /^\d+$/.test(heroId || "") && Number.isInteger(numericHeroId) && numericHeroId > 0;
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { success, error } = useToast();
@@ -172,10 +188,10 @@ export default function HeroDetail() {
   const [compareSearch, setCompareSearch] = useState("");
   const [showWinRateChart, setShowWinRateChart] = useState(false);
 
-  // Skill Tier Elo Filter States
-  const [eloFilter, setEloFilter] = useState(searchParams.get("elo") || "all");
-  const urlTab = searchParams.get("tab") || "overview";
-  const activeTab = urlTab;
+  const rawEloFilter = searchParams.get("elo") || "all";
+  const eloFilter = VALID_ELO_FILTERS.has(rawEloFilter) ? rawEloFilter : "all";
+  const rawTab = searchParams.get("tab") || "overview";
+  const activeTab = VALID_HERO_TABS.has(rawTab) ? rawTab : "overview";
 
   const eloParams = useMemo(() => {
     if (eloFilter === "high") return { min_average_badge: 81 };
@@ -185,30 +201,56 @@ export default function HeroDetail() {
   }, [eloFilter]);
 
   const handleEloChange = (val) => {
-    setEloFilter(val);
+    const nextElo = VALID_ELO_FILTERS.has(val) ? val : "all";
     const newParams = new URLSearchParams(searchParams);
-    if (val === "all") {
+    if (nextElo === "all") {
       newParams.delete("elo");
     } else {
-      newParams.set("elo", val);
+      newParams.set("elo", nextElo);
     }
     setSearchParams(newParams, { replace: true });
   };
 
-  const { heroes, heroMap, itemMap, heroStats } = useData();
+  const {
+    heroes,
+    heroMap,
+    itemMap,
+    heroStats,
+    heroesLoading,
+    heroesError,
+    refetchHeroes,
+  } = useData();
+  const hero = isValidHeroId ? heroMap[numericHeroId] : null;
+  const stats = Array.isArray(heroStats)
+    ? heroStats.find((entry) => Number(entry.hero_id) === numericHeroId)
+    : null;
+
+  useEffect(() => {
+    if (rawTab === activeTab && rawEloFilter === eloFilter) return;
+    const normalizedParams = new URLSearchParams(searchParams);
+    if (activeTab === "overview") normalizedParams.delete("tab");
+    else normalizedParams.set("tab", activeTab);
+    if (eloFilter === "all") normalizedParams.delete("elo");
+    else normalizedParams.set("elo", eloFilter);
+    setSearchParams(normalizedParams, { replace: true });
+  }, [activeTab, eloFilter, rawEloFilter, rawTab, searchParams, setSearchParams]);
 
   // Eager: counters, killDeathStats, patchesBigDays
   const fetchCounters = useCallback(
     (opts) => getHeroCounterStats({ same_lane_filter: false, min_matches: 50, ...eloParams }, opts),
     [eloParams]
   );
-  const { data: counters } = useApi(fetchCounters, [fetchCounters, heroId]);
+  const { data: counters } = useApi(fetchCounters, [fetchCounters, heroId], {
+    enabled: isValidHeroId,
+  });
 
   const fetchKillDeathStats = useCallback(
     (opts) => getKillDeathStats({ hero_id: heroId, ...eloParams }, opts),
     [heroId, eloParams]
   );
-  const { data: killDeathStats } = useApi(fetchKillDeathStats, [fetchKillDeathStats]);
+  const { data: killDeathStats } = useApi(fetchKillDeathStats, [fetchKillDeathStats], {
+    enabled: isValidHeroId,
+  });
 
   const { data: patchesBigDays } = useApi(getPatchesBigDays);
 
@@ -219,11 +261,8 @@ export default function HeroDetail() {
   const [abilityOrder, setAbilityOrder] = useState(null);
   const [combStats, setCombStats] = useState(null);
   const [itemPermStats, setItemPermStats] = useState(null);
-  const [loadedTabs, setLoadedTabs] = useState(new Set());
-  const getLoadedTabKey = useCallback(
-    (tabId) => `${heroId}:${eloFilter}:${tabId}`,
-    [heroId, eloFilter]
-  );
+  const [tabError, setTabError] = useState(null);
+  const [tabRetryKey, setTabRetryKey] = useState(0);
 
   const { execute: fetchSynergies } = useLazyApi(getHeroSynergyStats);
   const { execute: fetchItemStats } = useLazyApi(getItemStats);
@@ -232,54 +271,14 @@ export default function HeroDetail() {
   const { execute: fetchCombStats } = useLazyApi(getHeroCombStats);
   const { execute: fetchItemPermStats } = useLazyApi(getItemPermutationStats);
 
-  const handleTabChange = async (newTab) => {
-    if (newTab === activeTab) return;
-
-    const loadedTabKey = getLoadedTabKey(newTab);
-    if (!loadedTabs.has(loadedTabKey)) {
-      setTabLoading(true);
-      try {
-        if (newTab === "synergies") {
-          const [resS, resC] = await Promise.all([
-            fetchSynergies({ same_lane_filter: false, min_matches: 50, ...eloParams }),
-            fetchCombStats({
-              include_hero_ids: heroId,
-              comb_size: 2,
-              min_matches: 30,
-              ...eloParams,
-            }),
-          ]);
-          setSynergies(resS);
-          setCombStats(resC);
-        } else if (newTab === "items") {
-          const [resI, resP] = await Promise.all([
-            fetchItemStats({ hero_ids: heroId, min_matches: 50, ...eloParams }),
-            fetchItemPermStats({ hero_id: heroId, comb_size: 2, min_matches: 20, ...eloParams }),
-          ]);
-          setItemStats(resI);
-          setItemPermStats(resP);
-        } else if (newTab === "builds") {
-          const res = await fetchBuilds({ hero_id: heroId, limit: 10, ...eloParams });
-          setBuilds(res);
-        } else if (newTab === "abilities") {
-          const res = await fetchAbilityOrder(heroId, { min_matches: 50, ...eloParams });
-          setAbilityOrder(res);
-        }
-      } finally {
-        setTabLoading(false);
-      }
-      setLoadedTabs((prev) => new Set(prev).add(loadedTabKey));
-    }
-
-    setTabLoading(false);
-    const params = new URLSearchParams();
-    params.set("tab", newTab);
+  const handleTabChange = (newTab) => {
+    if (!VALID_HERO_TABS.has(newTab) || newTab === activeTab) return;
+    const params = new URLSearchParams(searchParams);
+    if (newTab === "overview") params.delete("tab");
+    else params.set("tab", newTab);
     if (eloFilter !== "all") params.set("elo", eloFilter);
     setSearchParams(params, { replace: true });
   };
-
-  const hero = heroMap[parseInt(heroId)];
-  const stats = heroStats?.find((s) => s.hero_id === parseInt(heroId));
 
   // Add to recent heroes when loaded
   useEffect(() => {
@@ -301,15 +300,20 @@ export default function HeroDetail() {
     }
   }, [activeTab, trackBuildView]);
 
-  // Reactive refetches of active lazy tabs when Elo changes
+  // Load only the active expensive tab. URL changes and Elo changes share this single request path.
   useEffect(() => {
-    if (activeTab === "overview" || activeTab === "counters" || activeTab === "killdeath") {
+    if (
+      !isValidHeroId ||
+      activeTab === "overview" ||
+      activeTab === "counters" ||
+      activeTab === "killdeath"
+    ) {
       return;
     }
     let cancelled = false;
-    const loadedTabKey = getLoadedTabKey(activeTab);
     const reloadActiveTab = async () => {
       setTabLoading(true);
+      setTabError(null);
       try {
         if (activeTab === "synergies") {
           const [resS, resC] = await Promise.all([
@@ -322,8 +326,8 @@ export default function HeroDetail() {
             }),
           ]);
           if (!cancelled) {
-            setSynergies(resS);
-            setCombStats(resC);
+            setSynergies(asArray(resS));
+            setCombStats(asArray(resC));
           }
         } else if (activeTab === "items") {
           const [resI, resP] = await Promise.all([
@@ -331,18 +335,19 @@ export default function HeroDetail() {
             fetchItemPermStats({ hero_id: heroId, comb_size: 2, min_matches: 20, ...eloParams }),
           ]);
           if (!cancelled) {
-            setItemStats(resI);
-            setItemPermStats(resP);
+            setItemStats(asArray(resI));
+            setItemPermStats(asArray(resP));
           }
         } else if (activeTab === "builds") {
           const res = await fetchBuilds({ hero_id: heroId, limit: 10, ...eloParams });
-          if (!cancelled) setBuilds(res);
+          if (!cancelled) setBuilds(asArray(res));
         } else if (activeTab === "abilities") {
           const res = await fetchAbilityOrder(heroId, { min_matches: 50, ...eloParams });
-          if (!cancelled) setAbilityOrder(res);
+          if (!cancelled) setAbilityOrder(asArray(res));
         }
+      } catch (requestError) {
         if (!cancelled) {
-          setLoadedTabs((prev) => new Set(prev).add(loadedTabKey));
+          setTabError(requestError?.message || "No se pudieron cargar los datos de esta pestaña");
         }
       } finally {
         if (!cancelled) setTabLoading(false);
@@ -363,7 +368,8 @@ export default function HeroDetail() {
     fetchItemPermStats,
     fetchBuilds,
     fetchAbilityOrder,
-    getLoadedTabKey,
+    isValidHeroId,
+    tabRetryKey,
   ]);
 
   // Fetch historical win rate data from API
@@ -375,34 +381,78 @@ export default function HeroDetail() {
     data: winRateHistory,
     loading: historyLoading,
     error: historyError,
-  } = useApi(fetchWinRateHistory, [fetchWinRateHistory]);
+  } = useApi(fetchWinRateHistory, [fetchWinRateHistory], { enabled: isValidHeroId });
 
   const filteredHeroes = useMemo(() => {
     const heroList = heroes ? Object.values(heroes) : [];
-    if (!compareSearch) return heroList.filter((h) => h.id !== parseInt(heroId));
+    if (!compareSearch) return heroList.filter((h) => h?.name && h.id !== numericHeroId);
     const q = compareSearch.toLowerCase();
-    return heroList.filter((h) => h.id !== parseInt(heroId) && h.name.toLowerCase().includes(q));
-  }, [heroes, compareSearch, heroId]);
+    return heroList.filter(
+      (h) => h?.name && h.id !== numericHeroId && h.name.toLowerCase().includes(q)
+    );
+  }, [heroes, compareSearch, numericHeroId]);
 
   const sortedCombos = useMemo(() => {
     if (!combStats) return [];
-    const list = Array.isArray(combStats) ? combStats : combStats.data || [];
+    const list = asArray(combStats);
     return [...list]
-      .filter((c) => getMatchCount(c) >= 10 && c.hero_ids?.length === 2)
+      .filter(
+        (c) =>
+          getMatchCount(c) >= 10 &&
+          c.hero_ids?.length === 2 &&
+          c.hero_ids.some((id) => Number(id) === numericHeroId)
+      )
       .sort((a, b) => (getRecordWinRate(b) || 0) - (getRecordWinRate(a) || 0))
       .slice(0, 10);
-  }, [combStats]);
+  }, [combStats, numericHeroId]);
 
   const sortedItemPerms = useMemo(() => {
     if (!itemPermStats) return [];
-    const list = Array.isArray(itemPermStats) ? itemPermStats : itemPermStats.data || [];
+    const list = asArray(itemPermStats);
     return [...list]
       .filter((p) => getMatchCount(p) >= 5 && p.item_ids?.length === 2)
       .sort((a, b) => (getRecordWinRate(b) || 0) - (getRecordWinRate(a) || 0))
       .slice(0, 10);
   }, [itemPermStats]);
 
-  if (!hero) return <PageLoader />;
+  if (!isValidHeroId) {
+    return (
+      <div className="page-content animate-in">
+        <Breadcrumb items={[{ label: "Héroes", to: "/heroes" }, { label: "ID no válido" }]} />
+        <div className="empty-state" role="alert">
+          <span className="empty-icon" aria-hidden="true">🔍</span>
+          <h1>Identificador de héroe no válido</h1>
+          <p>La dirección no contiene un identificador de héroe válido.</p>
+          <button className="btn btn-primary" type="button" onClick={() => navigate("/heroes")}>
+            Volver a Héroes
+          </button>
+        </div>
+      </div>
+    );
+  }
+  if (heroesLoading && !hero) return <PageLoader />;
+  if (heroesError && !hero) {
+    return (
+      <div className="page-content animate-in">
+        <ErrorMessage error={heroesError} onRetry={refetchHeroes} />
+      </div>
+    );
+  }
+  if (!hero) {
+    return (
+      <div className="page-content animate-in">
+        <Breadcrumb items={[{ label: "Héroes", to: "/heroes" }, { label: "No encontrado" }]} />
+        <div className="empty-state" role="alert">
+          <span className="empty-icon" aria-hidden="true">🔍</span>
+          <h1>Héroe no encontrado</h1>
+          <p>No existe ningún héroe con el identificador solicitado.</p>
+          <button className="btn btn-primary" type="button" onClick={() => navigate("/heroes")}>
+            Volver a Héroes
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const heroImageUrl = getHeroImageUrl(hero);
   const matches = Number(stats?.matches) || 0;
@@ -417,18 +467,22 @@ export default function HeroDetail() {
     : "—";
   const avgDamage = hasMatches ? Math.round((Number(stats.total_player_damage) || 0) / matches) : 0;
   const avgLastHits = hasMatches ? Math.round((Number(stats.total_last_hits) || 0) / matches) : 0;
-  const totalShots = stats ? stats.total_shots_hit + stats.total_shots_missed : 0;
-  const accuracy = totalShots > 0 ? Math.round((stats.total_shots_hit / totalShots) * 100) : 0;
-  const totalHeroMatches = heroStats?.reduce((sum, entry) => sum + (entry.matches || 0), 0) || 0;
+  const shotsHit = Number(stats?.total_shots_hit) || 0;
+  const shotsMissed = Number(stats?.total_shots_missed) || 0;
+  const totalShots = shotsHit + shotsMissed;
+  const accuracy = totalShots > 0 ? Math.round((shotsHit / totalShots) * 100) : 0;
+  const totalHeroMatches = Array.isArray(heroStats)
+    ? heroStats.reduce((sum, entry) => sum + (Number(entry.matches) || 0), 0)
+    : 0;
   const pickRate = stats && totalHeroMatches > 0 ? (stats.matches / totalHeroMatches) * 100 : null;
   const heroRole = getHeroRole(hero.name);
   const roleLabel = ROLE_LABELS[heroRole] || ROLE_LABELS.unknown;
 
   // Filter counters for this hero
-  const heroCounters = counters?.filter((c) => c.hero_id === parseInt(heroId)) || [];
-  const heroSynergies =
-    synergies?.filter((c) => c.hero_id1 === parseInt(heroId) || c.hero_id2 === parseInt(heroId)) ||
-    [];
+  const heroCounters = asArray(counters).filter((c) => Number(c.hero_id) === numericHeroId);
+  const heroSynergies = asArray(synergies).filter(
+    (c) => Number(c.hero_id1) === numericHeroId || Number(c.hero_id2) === numericHeroId
+  );
 
   // Sort counters by win rate
   const sortedCounters = [...heroCounters].sort(
@@ -493,22 +547,12 @@ export default function HeroDetail() {
     .slice(0, 10);
 
   // Sort items by win rate
-  const sortedItems = (itemStats || [])
+  const sortedItems = asArray(itemStats)
     .filter((i) => getMatchCount(i) >= 100)
     .sort((a, b) => (getRecordWinRate(b) || 0) - (getRecordWinRate(a) || 0))
     .slice(0, 15);
 
   const bestAbilityOrder = analyzeBestAbilityOrder(abilityOrder);
-
-  const tabs = [
-    { id: "overview", label: "Resumen" },
-    { id: "counters", label: "Counters" },
-    { id: "synergies", label: "Sinergias" },
-    { id: "items", label: "Items" },
-    { id: "abilities", label: "Habilidades" },
-    { id: "killdeath", label: "K/D" },
-    { id: "builds", label: "Builds" },
-  ];
 
   const handleCopyLink = async () => {
     try {
@@ -632,7 +676,7 @@ export default function HeroDetail() {
 
       {/* Tabs */}
       <div className="tabs">
-        {tabs.map((tab) => (
+        {HERO_TABS.map((tab) => (
           <button
             key={tab.id}
             className={`tab ${activeTab === tab.id ? "active" : ""}`}
@@ -648,6 +692,19 @@ export default function HeroDetail() {
           </button>
         ))}
       </div>
+
+      {tabError && (
+        <div className="hero-tab-error" role="alert">
+          <span>{tabError}</span>
+          <button
+            className="btn btn-ghost btn-sm"
+            type="button"
+            onClick={() => setTabRetryKey((value) => value + 1)}
+          >
+            Reintentar
+          </button>
+        </div>
+      )}
 
       {/* Tab Content */}
       {activeTab === "overview" && (
@@ -940,7 +997,7 @@ export default function HeroDetail() {
               <div className="matchup-list">
                 {sortedSynergies.map((s, i) => {
                   const wr = getRecordWinRate(s);
-                  const partnerId = s.hero_id1 === parseInt(heroId) ? s.hero_id2 : s.hero_id1;
+                  const partnerId = Number(s.hero_id1) === numericHeroId ? s.hero_id2 : s.hero_id1;
                   const partner = heroMap[partnerId];
                   return (
                     <div
@@ -982,7 +1039,7 @@ export default function HeroDetail() {
               <div className="matchup-list">
                 {sortedCombos.map((c, i) => {
                   const wr = getRecordWinRate(c);
-                  const partnerId = c.hero_ids.map(Number).find((id) => id !== parseInt(heroId));
+                  const partnerId = c.hero_ids.map(Number).find((id) => id !== numericHeroId);
                   const partner = heroMap[partnerId];
                   return (
                     <div
@@ -1298,9 +1355,9 @@ export default function HeroDetail() {
               Builds creados por la comunidad ordenados por favoritos.
             </p>
             <div className="builds-list">
-              {builds && builds.length > 0 ? (
-                builds.map((build, i) => {
-                  const buildItems = build.hero_build?.slots || [];
+              {asArray(builds).length > 0 ? (
+                asArray(builds).map((build, i) => {
+                  const buildItems = getBuildItems(build, itemMap);
                   return (
                     <div key={i} className="build-card">
                       <div className="build-header">
@@ -1321,9 +1378,7 @@ export default function HeroDetail() {
                       )}
                       {buildItems.length > 0 && (
                         <div className="build-items-grid">
-                          {buildItems.map((slot, j) => {
-                            const slotItem = itemMap[slot.item_id];
-                            if (!slotItem) return null;
+                          {buildItems.map((slotItem, j) => {
                             const cat = slotItem.item_slot_type;
                             return (
                               <div key={j} className="build-item" title={slotItem.name}>
@@ -1337,7 +1392,7 @@ export default function HeroDetail() {
                                   }}
                                 />
                                 <span
-                                  className={`build-item-name ${cat === 0 ? "weapon" : cat === 1 ? "vitality" : "spirit"}`}
+                                  className={`build-item-name ${cat === 0 || cat === "weapon" ? "weapon" : cat === 1 || cat === "vitality" ? "vitality" : "spirit"}`}
                                 >
                                   {slotItem.name}
                                 </span>

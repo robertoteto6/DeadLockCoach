@@ -56,7 +56,7 @@ export default function PlayerSetupPanel({
         <UserIcon />
         <div>
           <h2>Tu cuenta de Steam</h2>
-          <p>La deteccion automatica se centra en tu partida activa. Puedes usar Steam ID o nombre.</p>
+          <p>La detección automática se centra en tu partida activa. Puedes usar Steam ID o nombre.</p>
         </div>
       </div>
 
@@ -72,6 +72,7 @@ export default function PlayerSetupPanel({
                   setInputValue(nextValue);
                   if (!nextValue.trim() || nextValue.trim().length < 2 || /^\d+$/.test(nextValue.trim())) {
                     setSuggestedPlayers([]);
+                    setIsSearching(false);
                   }
                 }}
                 placeholder="Steam ID o nombre de usuario"
@@ -94,36 +95,35 @@ export default function PlayerSetupPanel({
               {suggestedPlayers.map((player) => {
                 const accountId = String(player.account_id || player.steam_account_id);
                 const name = player.personaname || player.name || player.persona_name || `Jugador #${accountId}`;
+                if (!accountId || accountId === "undefined") return null;
                 return (
-                  <button
-                    key={accountId}
-                    className="player-suggestion"
-                    type="button"
-                    onClick={() => {
-                      setInputValue(accountId);
-                      onSubmit(accountId);
-                      setSuggestedPlayers([]);
-                    }}
-                  >
-                    {player.avatar || player.avatarfull || player.avatar_url ? (
-                      <img src={player.avatar || player.avatarfull || player.avatar_url} alt="" loading="lazy" width="32" height="32" />
-                    ) : (
-                      <span className="player-suggestion-avatar" />
-                    )}
-                    <span>{name}</span>
-                    <small>#{accountId}</small>
-                    <span
-                      className="favorite-toggle"
-                      role="button"
-                      tabIndex={0}
-                      onClick={(event) => onToggleFavoriteProfile(event, player)}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter" || event.key === " ") onToggleFavoriteProfile(event, player);
+                  <div key={accountId} className="player-suggestion-row">
+                    <button
+                      className="player-suggestion"
+                      type="button"
+                      onClick={() => {
+                        setInputValue(accountId);
+                        onSubmit(accountId);
+                        setSuggestedPlayers([]);
                       }}
                     >
+                      {player.avatar || player.avatarfull || player.avatar_url ? (
+                        <img src={player.avatar || player.avatarfull || player.avatar_url} alt="" loading="lazy" width="32" height="32" />
+                      ) : (
+                        <span className="player-suggestion-avatar" />
+                      )}
+                      <span>{name}</span>
+                      <small>#{accountId}</small>
+                    </button>
+                    <button
+                      className="favorite-toggle"
+                      type="button"
+                      onClick={(event) => onToggleFavoriteProfile(event, player)}
+                      aria-label={`${isPlayerFavorite(accountId) ? "Quitar" : "Guardar"} a ${name} en perfiles favoritos`}
+                    >
                       {isPlayerFavorite(accountId) ? "Guardado" : "Guardar"}
-                    </span>
-                  </button>
+                    </button>
+                  </div>
                 );
               })}
             </div>

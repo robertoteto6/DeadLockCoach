@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
-import { readStorageJSON, writeStorageJSON } from '../utils/shared';
+import { useCallback } from 'react';
+import { useSharedStorageState } from './useSharedStorageState';
 
 const SEARCH_HISTORY_KEY = 'deadlockcoach_search_history';
 const MAX_HISTORY = 10;
@@ -18,18 +18,15 @@ const normalizeHistory = (value) => (
 );
 
 export function useSearchHistory() {
-  const [history, setHistory] = useState(() => normalizeHistory(readStorageJSON(SEARCH_HISTORY_KEY, [])));
-
-  useEffect(() => {
-    writeStorageJSON(SEARCH_HISTORY_KEY, history);
-  }, [history]);
+  const [history, setHistory] = useSharedStorageState(SEARCH_HISTORY_KEY, [], normalizeHistory);
 
   const addToHistory = useCallback((query, result) => {
-    if (!query.trim()) return;
+    const normalizedQuery = typeof query === 'string' ? query.trim() : '';
+    if (!normalizedQuery) return;
 
     setHistory((prev) => [
-      { query, result, timestamp: Date.now() },
-      ...normalizeHistory(prev).filter((item) => item.query.toLowerCase() !== query.toLowerCase()),
+      { query: normalizedQuery, result, timestamp: Date.now() },
+      ...normalizeHistory(prev).filter((item) => item.query.toLowerCase() !== normalizedQuery.toLowerCase()),
     ].slice(0, MAX_HISTORY));
   }, []);
 
@@ -38,6 +35,7 @@ export function useSearchHistory() {
   }, []);
 
   const removeFromHistory = useCallback((query) => {
+    if (typeof query !== 'string') return;
     setHistory((prev) => normalizeHistory(prev).filter((item) => item.query.toLowerCase() !== query.toLowerCase()));
   }, []);
 

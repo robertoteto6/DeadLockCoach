@@ -8,10 +8,14 @@ export default defineConfig({
     globals: true,
     setupFiles: "./src/test/setup.js",
     css: true,
+    clearMocks: true,
+    restoreMocks: true,
+    unstubEnvs: true,
+    unstubGlobals: true,
     coverage: {
       provider: "v8",
       reporter: ["text", "json", "html"],
-      exclude: ["node_modules/", "src/test/"],
+      exclude: ["node_modules/", "src/test/", "src/**/__tests__/**", "src/**/*.css"],
       thresholds: {
         lines: 25,
         branches: 20,

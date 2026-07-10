@@ -1,6 +1,8 @@
+import { useId } from "react";
 import './Sparkline.css';
 
 export default function Sparkline({ data, width = 100, height = 30, color = 'var(--accent-amber)' }) {
+  const gradientId = useId().replace(/:/g, "");
   if (!data || data.length < 2) return null;
 
   const cleanData = data.filter((v) => typeof v === "number" && Number.isFinite(v));
@@ -21,14 +23,14 @@ export default function Sparkline({ data, width = 100, height = 30, color = 'var
   return (
     <svg width={width} height={height} className="sparkline">
       <defs>
-        <linearGradient id={`gradient-${color}`} x1="0%" y1="0%" x2="0%" y2="100%">
+        <linearGradient id={gradientId} x1="0%" y1="0%" x2="0%" y2="100%">
           <stop offset="0%" stopColor={color} stopOpacity="0.3" />
           <stop offset="100%" stopColor={color} stopOpacity="0" />
         </linearGradient>
       </defs>
       <polygon
         points={areaPoints}
-        fill={`url(#gradient-${color})`}
+        fill={`url(#${gradientId})`}
       />
       <polyline
         points={points}
@@ -43,13 +45,15 @@ export default function Sparkline({ data, width = 100, height = 30, color = 'var
 }
 
 export function TrendIndicator({ value, previous }) {
-  const change = value - previous;
-  const percent = previous ? ((change / previous) * 100).toFixed(1) : 0;
+  const safeValue = Number(value) || 0;
+  const safePrevious = Number(previous) || 0;
+  const change = safeValue - safePrevious;
+  const percent = safePrevious ? ((change / safePrevious) * 100).toFixed(1) : "0.0";
   const isPositive = change >= 0;
 
   return (
     <div className={`trend-indicator ${isPositive ? 'trend-up' : 'trend-down'}`}>
-      <span className="trend-icon">{isPositive ? '↑' : '↓'}</span>
+      <span className="trend-icon" aria-hidden="true">{isPositive ? '↑' : '↓'}</span>
       <span className="trend-value">{Math.abs(percent)}%</span>
     </div>
   );

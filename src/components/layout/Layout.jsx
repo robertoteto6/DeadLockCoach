@@ -26,27 +26,37 @@ export default function Layout() {
   useScrollRestoration();
   useScrollToTopOnNavigate();
   const location = useLocation();
-  const [customAnnouncement, setCustomAnnouncement] = useState("");
+  const [customAnnouncement, setCustomAnnouncement] = useState(null);
   const { newAchievement, dismissNewAchievement } = useAchievements();
 
   const defaultAnnouncement = useMemo(() => {
-    const base = location.pathname.split("/")[1];
-    const path = "/" + base;
-    const title = pageTitles[path] || (base === "heroes" ? "Detalle de héroe" : "Página");
+    const segments = location.pathname.split("/").filter(Boolean);
+    const base = segments[0] || "";
+    const path = `/${base}`;
+    const title =
+      base === "heroes" && segments.length > 1
+        ? "Detalle de héroe"
+        : pageTitles[path] || "Página";
     return `Navegando a: ${title}`;
   }, [location.pathname]);
 
-  const announcement = customAnnouncement || defaultAnnouncement;
+  const announcement =
+    customAnnouncement?.pathname === location.pathname
+      ? customAnnouncement.message
+      : defaultAnnouncement;
 
   useEffect(() => {
     const handleUpdateTitle = (e) => {
       if (e.detail) {
-        setCustomAnnouncement(`Navegando a: ${e.detail}`);
+        setCustomAnnouncement({
+          pathname: location.pathname,
+          message: `Navegando a: ${e.detail}`,
+        });
       }
     };
     window.addEventListener("app-title-update", handleUpdateTitle);
     return () => window.removeEventListener("app-title-update", handleUpdateTitle);
-  }, []);
+  }, [location.pathname]);
 
   // Auto-dismiss achievements toast after 4.5s
   useEffect(() => {
@@ -75,7 +85,9 @@ export default function Layout() {
         <div className="achievement-toast-container">
           <Confetti trigger={true} />
           <div className="achievement-toast glass-card glow-amber">
-            <div className="achievement-toast-icon">🏆</div>
+            <div className="achievement-toast-icon" aria-hidden="true">
+              🏆
+            </div>
             <div className="achievement-toast-content">
               <h4 className="achievement-toast-title">¡Logro Desbloqueado!</h4>
               <div className="achievement-toast-detail">

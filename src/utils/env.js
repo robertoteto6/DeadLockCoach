@@ -1,10 +1,18 @@
 import { z } from "zod";
 
+const apiBaseSchema = z
+  .string()
+  .trim()
+  .refine(
+    (value) => value === "" || value.startsWith("/") || /^https?:\/\//i.test(value),
+    "Debe ser una URL HTTP(S), una ruta relativa que empiece por / o una cadena vacía"
+  )
+  .optional();
+
 const envSchema = z.object({
-  VITE_API_BASE_URL: z.string().url().optional().or(z.literal("")),
-  VITE_ASSETS_BASE_URL: z.string().url().optional().or(z.literal("")),
-  VITE_STEAM_API_KEY: z.string().optional().or(z.literal("")),
-  NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
+  VITE_API_BASE_URL: apiBaseSchema,
+  VITE_ASSETS_BASE_URL: apiBaseSchema,
+  MODE: z.enum(["development", "production", "test"]).default("development"),
 });
 
 export function validateEnv(env = import.meta.env) {
@@ -29,8 +37,7 @@ export function getValidatedEnv() {
     return {
       VITE_API_BASE_URL: "",
       VITE_ASSETS_BASE_URL: "",
-      VITE_STEAM_API_KEY: "",
-      NODE_ENV: "development",
+      MODE: "development",
     };
   }
   return result.data;

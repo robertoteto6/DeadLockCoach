@@ -62,6 +62,14 @@ export default function Leaderboard() {
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [heroes]);
 
+  const heroMap = useMemo(() => {
+    const map = {};
+    heroList.forEach((hero) => {
+      map[hero.id] = hero;
+    });
+    return map;
+  }, [heroList]);
+
   const currentLeaderboard = viewMode === "hero" ? heroLeaderboard : leaderboard;
   const currentLeaderboardData = asArray(currentLeaderboard);
   const loading = viewMode === "hero" ? heroLoading || heroesLoading : globalLoading;
@@ -72,13 +80,17 @@ export default function Leaderboard() {
     ? currentLeaderboardData.filter((entry) => {
         if (!search) return true;
         const q = search.toLowerCase();
-        const name = (entry.steam_name || entry.name || "").toLowerCase();
+        const name = String(entry.account_name || "").toLowerCase();
         return name.includes(q);
       })
     : [];
 
   const totalPages = Math.ceil(filteredLeaderboard.length / PAGE_SIZE);
-  const paginatedData = filteredLeaderboard.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const currentPage = Math.min(page, Math.max(totalPages, 1));
+  const paginatedData = filteredLeaderboard.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE
+  );
 
   return (
     <div className="page-content animate-in">
@@ -198,58 +210,70 @@ export default function Leaderboard() {
               <tr>
                 <th>#</th>
                 <th>Jugador</th>
-                <th>MMR</th>
-                <th>Rango</th>
-                <th>Win Rate</th>
-                <th>Partidas</th>
+                <th>Insignia</th>
+                <th>Rango competitivo</th>
+                <th>Héroes destacados</th>
               </tr>
             </thead>
             <tbody>
               {paginatedData.map((entry, i) => {
-                const wr =
-                  entry.matches > 0 ? ((entry.wins / entry.matches) * 100).toFixed(1) : "—";
+                const displayedRank = Number(entry.rank) || (currentPage - 1) * PAGE_SIZE + i + 1;
+                const topHeroes = Array.isArray(entry.top_hero_ids)
+                  ? entry.top_hero_ids.map((id) => heroMap[id]).filter(Boolean).slice(0, 3)
+                  : [];
+                const competitiveRank =
+                  entry.ranked_rank !== null && entry.ranked_rank !== undefined
+                    ? `${entry.ranked_rank}${entry.ranked_subrank !== null && entry.ranked_subrank !== undefined ? ` · ${entry.ranked_subrank}` : ""}`
+                    : "—";
                 return (
-                  <tr key={entry.account_id || i} className={i < 3 && page === 1 ? "leaderboard-top" : ""}>
+                  <tr
+                    key={`${entry.account_name || "jugador"}-${entry.rank ?? "sin-rango"}-${i}`}
+                    className={displayedRank <= 3 ? "leaderboard-top" : ""}
+                  >
                     <td data-label="#">
-                      <span className={`leaderboard-rank ${(page - 1) * PAGE_SIZE + i + 1 <= 3 ? `rank-${(page - 1) * PAGE_SIZE + i + 1}` : ''}`}>{(page - 1) * PAGE_SIZE + i + 1}</span>
+                      <span className={`leaderboard-rank ${displayedRank <= 3 ? `rank-${displayedRank}` : ""}`}>
+                        {displayedRank}
+                      </span>
                     </td>
                     <td data-label="Jugador" style={{ fontWeight: 600 }}>
-                      {entry.steam_name || entry.name || `Jugador #${entry.account_id}`}
+                      {entry.account_name || "Jugador anónimo"}
                     </td>
-                    <td data-label="MMR">
-                      <span className="leaderboard-mmr">{entry.mmr || entry.rating || "—"}</span>
-                    </td>
-                    <td data-label="Rango">
-                      {entry.rank_tier !== undefined ? (
-                        <span className="badge badge-amber">{entry.rank_tier}</span>
+                    <td data-label="Insignia">
+                      {entry.badge_level !== null && entry.badge_level !== undefined ? (
+                        <span className="badge badge-amber">Nivel {entry.badge_level}</span>
                       ) : (
                         "—"
                       )}
                     </td>
-                    <td data-label="Win Rate">
-                      {wr !== "—" ? (
-                        <span
-                          className={parseFloat(wr) >= 50 ? "positive" : "negative"}
-                          style={{ fontWeight: 600 }}
-                        >
-                          {wr}%
-                        </span>
+                    <td data-label="Rango competitivo">
+                      <span className="leaderboard-mmr">{competitiveRank}</span>
+                    </td>
+                    <td data-label="Héroes destacados">
+                      {topHeroes.length > 0 ? (
+                        <div className="leaderboard-top-heroes">
+                          {topHeroes.map((hero) => (
+                            <img
+                              key={hero.id}
+                              src={getHeroImageUrl(hero)}
+                              alt={hero.name}
+                              title={hero.name}
+                              loading="lazy"
+                              onError={(event) => {
+                                event.currentTarget.style.display = "none";
+                              }}
+                            />
+                          ))}
+                        </div>
                       ) : (
                         "—"
                       )}
-                    </td>
-                    <td
-                      data-label="Partidas"
-                      style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}
-                    >
-                      {entry.matches?.toLocaleString() || "—"}
                     </td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
-          <Pagination currentPage={page} totalPages={totalPages} onPageChange={setPage} />
+          <Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={setPage} />
         </div>
       ) : (
         <div className="empty-state">

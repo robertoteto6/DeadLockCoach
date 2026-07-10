@@ -63,9 +63,21 @@ function readRegistry(): Record<string, RegistryEntry> {
 
   try {
     const registry = JSON.parse(storage.getItem(URL_REGISTRY_KEY) || "{}");
-    return registry && typeof registry === "object" && !Array.isArray(registry)
-      ? (registry as Record<string, RegistryEntry>)
-      : {};
+    if (!registry || typeof registry !== "object" || Array.isArray(registry)) return {};
+
+    return Object.fromEntries(
+      Object.entries(registry).filter(([, entry]) => {
+        if (!entry || typeof entry !== "object" || Array.isArray(entry)) return false;
+        const candidate = entry as Partial<RegistryEntry>;
+        return (
+          typeof candidate.url === "string" &&
+          Number.isFinite(candidate.timestamp) &&
+          Array.isArray(candidate.tags) &&
+          candidate.tags.every((tag) => typeof tag === "string") &&
+          (candidate.endpointKey === undefined || typeof candidate.endpointKey === "string")
+        );
+      })
+    ) as Record<string, RegistryEntry>;
   } catch {
     return {};
   }
@@ -100,7 +112,12 @@ export function readCache<T>(
     if (!cached) return null;
 
     const entry = JSON.parse(cached) as CachedPayload<T>;
-    if (!entry || typeof entry !== "object" || !Number.isFinite(entry.timestamp)) {
+    if (
+      !entry ||
+      typeof entry !== "object" ||
+      !Object.hasOwn(entry, "data") ||
+      !Number.isFinite(entry.timestamp)
+    ) {
       throw new Error("Invalid cache entry");
     }
     const ttlMs = entry.ttlMs ?? API_DEFAULTS.cacheTtlMs;
@@ -119,13 +136,19 @@ export function readCache<T>(
         endpointKey: entry.endpointKey,
         fetchedAt: entry.timestamp,
         ttlMs,
-        tags: entry.tags ?? [],
+        tags: Array.isArray(entry.tags)
+          ? entry.tags.filter((tag): tag is string => typeof tag === "string")
+          : [],
         fromCache: true,
         stale,
       },
     };
   } catch {
-    storage.removeItem(cacheKey);
+    try {
+      storage.removeItem(cacheKey);
+    } catch {
+      /* ignore cleanup failures */
+    }
     removeRegistryEntry(cacheKey);
     return null;
   }
@@ -153,27 +176,41 @@ export function writeCache<T>(
   const storage = getStorage();
   if (!storage) return;
 
+  const normalizedTtlMs = Number.isFinite(ttlMs) && ttlMs > 0 ? ttlMs : API_DEFAULTS.cacheTtlMs;
+  const normalizedTags = [...new Set(tags.filter((tag): tag is string => typeof tag === "string"))];
   const entry: CachedPayload<T> = {
     data,
     timestamp: Date.now(),
-    ttlMs,
+    ttlMs: normalizedTtlMs,
     endpointKey,
-    tags,
+    tags: normalizedTags,
   };
 
+  let serialized: string;
   try {
-    storage.setItem(cacheKey, JSON.stringify(entry));
+    serialized = JSON.stringify(entry);
+  } catch {
+    return;
+  }
+
+  try {
+    storage.setItem(cacheKey, serialized);
   } catch {
     clearExpiredCache();
     try {
-      storage.setItem(cacheKey, JSON.stringify(entry));
+      storage.setItem(cacheKey, serialized);
     } catch {
       return;
     }
   }
 
   const registry = readRegistry();
-  registry[cacheKey] = { url, timestamp: entry.timestamp, endpointKey, tags };
+  registry[cacheKey] = {
+    url,
+    timestamp: entry.timestamp,
+    endpointKey,
+    tags: normalizedTags,
+  };
   writeRegistry(registry);
 }
 
@@ -191,7 +228,9 @@ export function clearExpiredCache() {
   const now = Date.now();
   let changed = false;
 
-  for (const [key, entry] of Object.entries(registry)) {
+  const keys = new Set([...Object.keys(registry), ...getPrefixedKeys(storage)]);
+
+  for (const key of keys) {
     try {
       const cached = storage.getItem(key);
       if (!cached) {
@@ -200,8 +239,11 @@ export function clearExpiredCache() {
         continue;
       }
       const parsed = JSON.parse(cached) as CachedPayload<unknown>;
+      if (!parsed || typeof parsed !== "object" || !Number.isFinite(parsed.timestamp)) {
+        throw new Error("Invalid cache entry");
+      }
       const ttlMs = parsed.ttlMs ?? API_DEFAULTS.cacheTtlMs;
-      if (now - entry.timestamp >= ttlMs || now - parsed.timestamp >= ttlMs) {
+      if (!Number.isFinite(ttlMs) || ttlMs <= 0 || now - parsed.timestamp >= ttlMs) {
         storage.removeItem(key);
         delete registry[key];
         changed = true;
@@ -242,6 +284,8 @@ function patternMatches(text: string, pattern: string): boolean {
 export function invalidateCache(matchPattern: string) {
   const storage = getStorage();
   if (!storage) return 0;
+
+  if (!matchPattern.trim()) return 0;
 
   const registry = readRegistry();
   let count = 0;

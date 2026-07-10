@@ -17,15 +17,21 @@ export default function RecentSection({
 }) {
   if (!items || items.length === 0) return null;
 
+  const categoryList = Array.isArray(categories) ? categories : [];
+  const visibleItems = Array.isArray(filteredItems) ? filteredItems : [];
+  const categoryFilterUnavailable = categoryFilter === 'all' && categoryList.length === 0;
+
   return (
     <div className="sidebar-recent">
       <div className="sidebar-recent-header">
         <span className="sidebar-recent-title">{title}</span>
         <button
           className="sidebar-category-filter-btn"
-          onClick={() => onCategoryFilterChange(categoryFilter === 'all' ? categories[0] || 'all' : 'all')}
-          title={categoryFilter === 'all' ? 'Filtrar por categoría' : 'Ver todos'}
-          aria-label={categoryFilter === 'all' ? 'Filtrar por categoría' : 'Ver todos los elementos'}
+          onClick={() => onCategoryFilterChange(categoryFilter === 'all' ? categoryList[0] || 'all' : 'all')}
+          title={categoryFilterUnavailable ? 'Asigna una categoría para poder filtrar' : categoryFilter === 'all' ? 'Filtrar por categoría' : 'Ver todos'}
+          aria-label={categoryFilterUnavailable ? 'No hay categorías disponibles para filtrar' : categoryFilter === 'all' ? 'Filtrar por categoría' : 'Ver todos los elementos'}
+          disabled={categoryFilterUnavailable}
+          type="button"
         >
           🏷️
         </button>
@@ -38,7 +44,7 @@ export default function RecentSection({
           >
             Todos
           </button>
-          {categories.map(cat => (
+          {categoryList.map(cat => (
             <button
               key={cat}
               className={`sidebar-category-tab ${categoryFilter === cat ? 'active' : ''}`}
@@ -50,10 +56,10 @@ export default function RecentSection({
         </div>
       )}
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-        {filteredItems.length} {type === 'heroes' ? 'héroes' : 'ítems'} vistos recientemente
+        {visibleItems.length} {type === 'heroes' ? 'héroes' : 'ítems'} vistos recientemente
       </div>
       <div className="sidebar-recent-list">
-        {filteredItems.map(item => (
+        {visibleItems.map(item => (
           <div key={`recent-${item.id}`} className="sidebar-recent-item-with-category">
             <NavLink
               to={type === 'heroes' ? `/heroes/${item.id}` : `/items?search=${encodeURIComponent(item.name)}`}
@@ -74,19 +80,20 @@ export default function RecentSection({
                 className="sidebar-set-category-btn"
                 onClick={() => onOpenCategoryModal(type, item.id)}
                 title={getCategory?.(type, item.id) || 'Asignar categoría'}
+                aria-label={`${getCategory?.(type, item.id) ? 'Editar la categoría de' : 'Asignar categoría a'} ${item.name}`}
+                type="button"
               >
                 {getCategory?.(type, item.id) || '🏷️'}
               </button>
-              {type === 'heroes' && (
-                <button
-                  className="sidebar-recent-remove"
-                  onClick={() => onRemoveItem(item.id)}
-                  title="Eliminar de recientes"
-                  aria-label={`Eliminar ${item.name} de recientes`}
-                >
-                  ✕
-                </button>
-              )}
+              <button
+                className="sidebar-recent-remove"
+                onClick={() => onRemoveItem(item.id)}
+                title="Eliminar de recientes"
+                aria-label={`Eliminar ${item.name} de recientes`}
+                type="button"
+              >
+                ✕
+              </button>
             </div>
           </div>
         ))}

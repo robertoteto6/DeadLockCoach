@@ -60,7 +60,7 @@ export default function LiveGameHeader({
           <ActivityIcon />
         </button>
         <button className="live-text-button" onClick={onToggleAudio} aria-label={audioEnabled ? "Desactivar audio" : "Activar audio"}>
-          Audio {audioEnabled ? "on" : "off"}
+          Audio {audioEnabled ? "activado" : "desactivado"}
         </button>
         {isInGame && (
           <button className="live-text-button compact" onClick={onCompact} aria-label="Vista compacta">

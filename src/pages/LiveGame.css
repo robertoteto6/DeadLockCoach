@@ -1892,6 +1892,12 @@
   gap: 8px;
 }
 
+.player-suggestion-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
 .player-suggestion {
   width: 100%;
   gap: 10px;
@@ -1908,6 +1914,20 @@
 .favorite-toggle {
   margin-left: auto;
   color: var(--text-secondary);
+}
+
+button.favorite-toggle {
+  margin-left: 0;
+  padding: 8px 10px;
+  background: rgba(2, 6, 23, 0.44);
+  border: 1px solid var(--border-default, rgba(148, 163, 184, 0.18));
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+button.favorite-toggle:hover {
+  color: var(--text-primary);
+  border-color: var(--accent-amber);
 }
 
 .player-suggestion.muted,

@@ -182,7 +182,6 @@ export default function Sidebar() {
     recentItems,
   });
 
-  const searchModalRef = useFocusTrap(searchOpen);
   const settingsTransition = useModalTransition(settingsOpen, 200);
   const settingsRef = useFocusTrap(settingsTransition.visible);
   const shortcutsRef = useFocusTrap(shortcutsOpen);
@@ -315,7 +314,6 @@ export default function Sidebar() {
         onItemSelect={handleItemSelect}
         onPageSelect={handlePageSelect}
         onClose={handleSearchClose}
-        modalRef={searchModalRef}
         clearHistory={clearHistory}
         removeFromHistory={removeFromHistory}
       />

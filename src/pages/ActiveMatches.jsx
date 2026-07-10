@@ -4,17 +4,49 @@ import { getActiveMatches, getHeroes, getHeroImageUrl, getMatchLiveUrl } from ".
 import { PageLoader } from "../components/common/LoadingSkeleton";
 import ErrorMessage from "../components/common/ErrorMessage";
 import Breadcrumb from "../components/common/Breadcrumb";
+import Pagination from "../components/common/Pagination";
 import { useToast } from "../components/common/Toast";
 import { asArray } from "../utils/shared";
 import "./ActiveMatches.css";
 
-const isAmber = (p) => p && (p.team === 2 || p.team === "amber" || p.team_id === 2);
-const isSapphire = (p) => p && (p.team === 3 || p.team === "sapphire" || p.team_id === 3);
+const MATCHES_PER_PAGE = 12;
+const isAmber = (p) =>
+  p &&
+  (p.team === 0 ||
+    p.team === "0" ||
+    p.team === 2 ||
+    p.team === "amber" ||
+    p.team === "Team0" ||
+    p.team_parsed === "Team0" ||
+    p.team_id === 0 ||
+    p.team_id === 2);
+const isSapphire = (p) =>
+  p &&
+  (p.team === 1 ||
+    p.team === "1" ||
+    p.team === 3 ||
+    p.team === "sapphire" ||
+    p.team === "Team1" ||
+    p.team_parsed === "Team1" ||
+    p.team_id === 1 ||
+    p.team_id === 3);
+
+const getMatchDuration = (match) => {
+  const explicitDuration = match?.duration_s ?? match?.duration_seconds ?? match?.duration;
+  if (explicitDuration !== null && explicitDuration !== undefined) {
+    return Math.max(0, Number(explicitDuration) || 0);
+  }
+  const startTime = Number(match?.start_time);
+  return Number.isFinite(startTime) && startTime > 0
+    ? Math.max(0, Math.floor(Date.now() / 1000 - startTime))
+    : 0;
+};
 
 export default function ActiveMatches() {
   const { error: showError } = useToast();
   const [expandedMatch, setExpandedMatch] = useState(null);
   const [refreshCountdown, setRefreshCountdown] = useState(30);
+  const [page, setPage] = useState(1);
 
   const {
     data: matches,
@@ -25,6 +57,12 @@ export default function ActiveMatches() {
 
   const { data: heroes, loading: heroesLoading } = useApi(getHeroes);
   const matchList = asArray(matches);
+  const totalPages = Math.ceil(matchList.length / MATCHES_PER_PAGE);
+  const currentPage = Math.min(page, Math.max(totalPages, 1));
+  const paginatedMatches = matchList.slice(
+    (currentPage - 1) * MATCHES_PER_PAGE,
+    currentPage * MATCHES_PER_PAGE
+  );
 
   const loading = matchesLoading || heroesLoading;
 
@@ -57,14 +95,16 @@ export default function ActiveMatches() {
 
   // Auto-refresh every 30 seconds
   useEffect(() => {
+    let nextRefreshAt = Date.now() + 30000;
     const interval = setInterval(() => {
-      setRefreshCountdown((prev) => {
-        if (prev <= 1) {
-          refetchMatches();
-          return 30;
-        }
-        return prev - 1;
-      });
+      const secondsRemaining = Math.ceil((nextRefreshAt - Date.now()) / 1000);
+      if (secondsRemaining <= 0) {
+        refetchMatches();
+        nextRefreshAt = Date.now() + 30000;
+        setRefreshCountdown(30);
+      } else {
+        setRefreshCountdown(secondsRemaining);
+      }
     }, 1000);
     return () => clearInterval(interval);
   }, [refetchMatches]);
@@ -120,19 +160,19 @@ export default function ActiveMatches() {
             </div>
             <div className="summary-stat">
               <span className="summary-value">
-                {matchList.filter((m) => getGamePhase(m.duration_seconds) === "early").length}
+                {matchList.filter((m) => getGamePhase(getMatchDuration(m)) === "early").length}
               </span>
               <span className="summary-label">Early Game</span>
             </div>
             <div className="summary-stat">
               <span className="summary-value">
-                {matchList.filter((m) => getGamePhase(m.duration_seconds) === "mid").length}
+                {matchList.filter((m) => getGamePhase(getMatchDuration(m)) === "mid").length}
               </span>
               <span className="summary-label">Mid Game</span>
             </div>
             <div className="summary-stat">
               <span className="summary-value">
-                {matchList.filter((m) => getGamePhase(m.duration_seconds) === "late").length}
+                {matchList.filter((m) => getGamePhase(getMatchDuration(m)) === "late").length}
               </span>
               <span className="summary-label">Late Game</span>
             </div>
@@ -143,14 +183,24 @@ export default function ActiveMatches() {
       {/* Matches List */}
       <div className="matches-list">
         {matchList.length > 0 ? (
-          matchList.map((match) => {
-            const phase = getGamePhase(match.duration_seconds);
+          paginatedMatches.map((match, matchIndex) => {
+            const duration = getMatchDuration(match);
+            const phase = getGamePhase(duration);
             const isExpanded = expandedMatch === match.match_id;
 
             return (
-              <div key={match.match_id} className={`glass-card match-card ${getPhaseClass(phase)}`}>
+              <div
+                key={match.match_id ?? `${currentPage}-${matchIndex}`}
+                className={`glass-card match-card ${getPhaseClass(phase)}`}
+              >
                 {/* Match Header */}
-                <div className="match-header-row" onClick={() => toggleExpand(match.match_id)}>
+                <button
+                  className="match-header-row"
+                  onClick={() => toggleExpand(match.match_id)}
+                  type="button"
+                  aria-expanded={isExpanded}
+                  aria-label={`${isExpanded ? "Ocultar" : "Mostrar"} detalles de la partida ${match.match_id}`}
+                >
                   <div className="match-info">
                     <span className="live-indicator">
                       <span className="pulse"></span>
@@ -164,11 +214,13 @@ export default function ActiveMatches() {
 
                   <div className="match-timer">
                     <span className="timer-icon">⏱️</span>
-                    <span className="timer-value">{formatDuration(match.duration_seconds)}</span>
+                    <span className="timer-value">{formatDuration(duration)}</span>
                   </div>
 
-                  <button className="expand-btn">{isExpanded ? "▼" : "▶"}</button>
-                </div>
+                  <span className="expand-btn" aria-hidden="true">
+                    {isExpanded ? "▼" : "▶"}
+                  </span>
+                </button>
 
                 {/* Quick Team Preview */}
                 <div className="match-teams-preview">
@@ -287,6 +339,15 @@ export default function ActiveMatches() {
           </div>
         )}
       </div>
+
+      <Pagination
+        currentPage={currentPage}
+        totalPages={totalPages}
+        onPageChange={(nextPage) => {
+          setPage(nextPage);
+          setExpandedMatch(null);
+        }}
+      />
 
       {/* Auto-refresh hint */}
       {matchList.length > 0 && (

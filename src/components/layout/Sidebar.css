@@ -248,7 +248,8 @@ html.reduce-motion .settings-dropdown {
   transition: none;
 }
 
-.settings-dropdown h4 {
+.settings-dropdown h4,
+.settings-dropdown .settings-title {
   font-size: 0.9rem;
   color: var(--text-primary);
   margin-bottom: var(--space-md);

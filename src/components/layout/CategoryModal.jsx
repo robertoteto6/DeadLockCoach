@@ -55,7 +55,6 @@ export default function CategoryModal({
             placeholder="Ej: Meta, Para probar, Favoritos..."
             value={categoryName}
             onChange={(e) => setCategoryName(e.target.value)}
-            autoFocus
             list="existing-categories"
           />
           <datalist id="existing-categories">

@@ -39,7 +39,7 @@ export default function IdleLiveHub({
         <div>
           <h2>{steamId ? "Esperando tu partida activa" : "Configura tu cuenta para empezar"}</h2>
           <p>
-            El coach se activara cuando detecte una partida en vivo y priorizara tu heroe, linea,
+            El coach se activará cuando detecte una partida en vivo y priorizará tu héroe, línea,
             compras y amenazas inmediatas.
           </p>
         </div>
@@ -79,16 +79,38 @@ export default function IdleLiveHub({
 
 function SpectatorMatchCard({ match, heroMap, onSpectate }) {
   const players = Array.isArray(match.players) ? match.players : [];
-  const amber = players.filter((player) => player.team === 2 || player.team === "amber" || player.team_id === 2);
+  const amber = players.filter(
+    (player) =>
+      player.team === 0 ||
+      player.team === "0" ||
+      player.team === 2 ||
+      player.team === "amber" ||
+      player.team === "Team0" ||
+      player.team_parsed === "Team0" ||
+      player.team_id === 0 ||
+      player.team_id === 2
+  );
   const sapphire = players.filter(
-    (player) => player.team === 3 || player.team === "sapphire" || player.team_id === 3
+    (player) =>
+      player.team === 1 ||
+      player.team === "1" ||
+      player.team === 3 ||
+      player.team === "sapphire" ||
+      player.team === "Team1" ||
+      player.team_parsed === "Team1" ||
+      player.team_id === 1 ||
+      player.team_id === 3
   );
 
   return (
     <article className="spectator-match-card">
       <div className="spectator-match-meta">
         <span>Partida #{match.match_id}</span>
-        <strong>MMR {match.average_mmr || match.mmr || "pro"}</strong>
+        <strong>
+          {match.average_mmr || match.mmr
+            ? `MMR ${match.average_mmr || match.mmr}`
+            : match.match_mode_parsed || "Partida profesional"}
+        </strong>
       </div>
       <div className="spectator-teams">
         <HeroStrip players={amber} heroMap={heroMap} />

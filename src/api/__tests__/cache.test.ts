@@ -68,6 +68,29 @@ describe("api cache", () => {
     expect(localStorage.getItem(key)).toBeNull();
   });
 
+  it("removes expired orphan entries even when the registry is missing", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-05-13T09:00:00.000Z"));
+    const url = "https://api.deadlock-api.com/v1/orphan";
+    const key = getCacheKey(url);
+    writeCache(key, { old: true }, { url, ttlMs: 10 });
+    localStorage.removeItem("deadlockcoach_cache_registry");
+
+    vi.setSystemTime(new Date("2026-05-13T09:00:01.000Z"));
+    clearExpiredCache();
+
+    expect(localStorage.getItem(key)).toBeNull();
+  });
+
+  it("ignores empty invalidation patterns instead of clearing unrelated data", () => {
+    const url = "https://api.deadlock-api.com/v1/patches";
+    const key = getCacheKey(url);
+    writeCache(key, [{ id: 1 }], { url, tags: ["patches"] });
+
+    expect(invalidateCache("   ")).toBe(0);
+    expect(localStorage.getItem(key)).not.toBeNull();
+  });
+
   it("invalidates entries by endpoint, tag, or url pattern", () => {
     const heroUrl = "https://assets.deadlock-api.com/v2/heroes?language=english";
     const itemUrl = "https://assets.deadlock-api.com/v2/items?language=english";

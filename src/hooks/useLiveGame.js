@@ -4,7 +4,6 @@ import {
   getHeroCounterStats,
   getAbilityOrderStats,
   getItemStats,
-  getPlayerMatchHistory,
   getMatchMetadata,
   searchSteamPlayer,
   getActiveMatches,
@@ -19,7 +18,7 @@ const STEAM_ID_KEY = 'deadlockcoach_steam_id';
 const RESOLVED_STEAM_ID_KEY = 'deadlockcoach_resolved_steam_id';
 const LAST_MATCH_KEY = 'deadlockcoach_last_match';
 
-const isAbortError = (err) => err?.name === 'AbortError';
+const isAbortError = (err) => err?.name === 'AbortError' || err?.kind === 'abort';
 
 const normalizeMatchHistory = (value) => (
   Array.isArray(value)
@@ -28,7 +27,7 @@ const normalizeMatchHistory = (value) => (
       .map((entry) => ({
         matchId: entry.matchId,
         startTime: entry.startTime || null,
-        duration: Number(entry.duration) || 0,
+        duration: Number(entry.duration ?? entry.duration_s ?? entry.duration_seconds) || 0,
         heroId: entry.heroId,
         timestamp: Number.isFinite(entry.timestamp) ? entry.timestamp : Date.now(),
       }))
@@ -38,24 +37,48 @@ const normalizeMatchHistory = (value) => (
 
 const normalizeMatchId = (match) => match?.match_id ?? match?.matchId ?? null;
 const normalizeStartTime = (match) => match?.start_time ?? match?.startTime ?? null;
-const normalizeDuration = (match) => match?.duration_seconds ?? match?.duration ?? 0;
+const normalizeDuration = (match) =>
+  Number(match?.duration_s ?? match?.duration_seconds ?? match?.duration) || 0;
 const normalizeEndTime = (match) => match?.end_time ?? match?.endTime ?? null;
 const normalizeOutcome = (match) => match?.match_outcome ?? match?.outcome ?? null;
-const normalizeTeam = (team) => (team === 'amber' || team === 2 || team === '2' ? 'amber' : 'sapphire');
-const isNumericId = (value) => /^\d+$/.test(String(value || '').trim());
-const getLocalPlayer = (players, resolvedId) => players?.find((player) => String(player.account_id) === String(resolvedId) || String(player.steam_id) === String(resolvedId)) || null;
-const isLiveMatch = (match) => {
-  const startTime = normalizeStartTime(match);
-  if (!startTime) return false;
-
-  const hoursSinceMatch = (Date.now() - startTime * 1000) / (1000 * 60 * 60);
-  return hoursSinceMatch < 2 && (
-    !normalizeEndTime(match) ||
-    normalizeDuration(match) === 0 ||
-    normalizeOutcome(match) === 'UNKNOWN' ||
-    normalizeOutcome(match) === 'ONGOING'
-  );
+const normalizeTeam = (team) => {
+  if (
+    team === 'amber' ||
+    team === 0 ||
+    team === '0' ||
+    team === 2 ||
+    team === '2' ||
+    team === 'Team0'
+  ) {
+    return 'amber';
+  }
+  if (
+    team === 'sapphire' ||
+    team === 1 ||
+    team === '1' ||
+    team === 3 ||
+    team === '3' ||
+    team === 'Team1'
+  ) {
+    return 'sapphire';
+  }
+  return null;
 };
+const isNumericId = (value) => /^\d+$/.test(String(value || '').trim());
+const normalizeNumericAccountId = (value) => {
+  try {
+    const numeric = BigInt(String(value).trim());
+    if (numeric <= 0n) return null;
+    const accountId = numeric > 0xffffffffn ? numeric & 0xffffffffn : numeric;
+    return accountId > 0n && accountId <= 0xffffffffn ? accountId.toString() : null;
+  } catch {
+    return null;
+  }
+};
+const unwrapMatchMetadata = (value) => value?.match_info ?? value?.matchInfo ?? value;
+const asMatchArray = (value) =>
+  Array.isArray(value) ? value : Array.isArray(value?.matches) ? value.matches : [];
+const getLocalPlayer = (players, resolvedId) => players?.find((player) => String(player.account_id) === String(resolvedId) || String(player.steam_id) === String(resolvedId)) || null;
 
 /**
  * Hook para detectar y monitorear partidas en vivo de Deadlock
@@ -80,9 +103,14 @@ export function useLiveGame() {
   const [loadingActiveMatches, setLoadingActiveMatches] = useState(false);
 
   const abortRef = useRef(null);
+  const activeMatchesAbortRef = useRef(null);
+  const steamResolutionAbortRef = useRef(null);
+  const steamResolutionIdRef = useRef(0);
   const notificationTimersRef = useRef([]);
   const previousPhaseRef = useRef(null);
   const previousGameStateRef = useRef('idle');
+  const activeMatchesRef = useRef(activeMatches);
+  const activeMatchesLoadedRef = useRef(false);
   const matchDataRef = useRef(matchData);
   const gameStateRef = useRef(gameState);
   const resolvedSteamIdRef = useRef(resolvedSteamId);
@@ -104,19 +132,34 @@ export function useLiveGame() {
 
   // Carga de partidas activas del servidor (High-MMR)
   const fetchActiveMatches = useCallback(async () => {
+    activeMatchesAbortRef.current?.abort();
+    const controller = new AbortController();
+    activeMatchesAbortRef.current = controller;
     setLoadingActiveMatches(true);
     try {
-      const data = await getActiveMatches();
-      if (Array.isArray(data)) {
-        setActiveMatches(data);
-      } else {
+      const data = await getActiveMatches(
+        {},
+        { signal: controller.signal, skipCache: true, retries: 0 }
+      );
+      if (activeMatchesAbortRef.current !== controller || controller.signal.aborted) return [];
+      const matches = asMatchArray(data);
+      activeMatchesLoadedRef.current = true;
+      activeMatchesRef.current = matches;
+      setActiveMatches(matches);
+      return matches;
+    } catch (err) {
+      if (isAbortError(err)) return [];
+      console.error("Error al cargar partidas activas:", err);
+      if (!activeMatchesLoadedRef.current) {
+        activeMatchesRef.current = [];
         setActiveMatches([]);
       }
-    } catch (err) {
-      console.error("Error al cargar partidas activas:", err);
-      setActiveMatches([]);
+      return [];
     } finally {
-      setLoadingActiveMatches(false);
+      if (activeMatchesAbortRef.current === controller) {
+        activeMatchesAbortRef.current = null;
+        setLoadingActiveMatches(false);
+      }
     }
   }, []);
 
@@ -124,7 +167,10 @@ export function useLiveGame() {
   useEffect(() => {
     fetchActiveMatches();
     const timer = setInterval(fetchActiveMatches, 30000);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      activeMatchesAbortRef.current?.abort();
+    };
   }, [fetchActiveMatches]);
 
   // Limpiar analíticas cuando cambia el héroe entrenado o la partida espectada
@@ -133,16 +179,18 @@ export function useLiveGame() {
   }, [spectatingMatchId, coachedHeroId, clearMatchAnalytics]);
 
   // Resolve Steam username to numeric account ID via API
-  const resolveSteamId = useCallback(async (input) => {
-    const cleaned = input.trim();
+  const resolveSteamId = useCallback(async (input, signal) => {
+    const cleaned = String(input ?? '').trim();
     if (!cleaned) return null;
 
     if (isNumericId(cleaned)) {
-      return cleaned;
+      const accountId = normalizeNumericAccountId(cleaned);
+      if (!accountId) throw new Error(`El Steam ID "${cleaned}" no es válido`);
+      return accountId;
     }
 
     try {
-      const result = await searchSteamPlayer(cleaned, { skipCache: true });
+      const result = await searchSteamPlayer(cleaned, { skipCache: true, signal });
       const player = Array.isArray(result) ? result[0] : result;
       const accountId = player?.account_id || player?.steam_account_id;
       if (accountId) {
@@ -150,54 +198,74 @@ export function useLiveGame() {
       }
       throw new Error(`No se encontró el jugador "${cleaned}"`);
     } catch (err) {
-      throw new Error(`Error al buscar "${cleaned}": ${err.message}`, { cause: err });
+      if (isAbortError(err)) throw err;
+      throw new Error(`Error al buscar "${cleaned}": ${err?.message || 'error desconocido'}`, {
+        cause: err,
+      });
     }
   }, []);
 
   // Auto-resolve saved non-numeric steamId on mount (e.g. from previous sessions)
   useEffect(() => {
-    let cancelled = false;
     if (steamId && !resolvedSteamId) {
-      resolveSteamId(steamId)
+      const controller = new AbortController();
+      steamResolutionAbortRef.current = controller;
+      resolveSteamId(steamId, controller.signal)
         .then((resolved) => {
-          if (!cancelled && resolved) {
+          if (!controller.signal.aborted && resolved) {
             writeStorage(RESOLVED_STEAM_ID_KEY, resolved);
             setResolvedSteamId(resolved);
           }
         })
         .catch((err) => {
-          if (!cancelled) {
+          if (!controller.signal.aborted && !isAbortError(err)) {
             setError(err.message);
             setGameState('error');
           }
         });
+      return () => controller.abort();
     }
-    return () => { cancelled = true; };
+    return undefined;
   }, [steamId, resolvedSteamId, resolveSteamId]);
 
   // Save Steam ID to localStorage
   const saveSteamId = useCallback(async (id) => {
-    const cleanedId = id.trim();
+    const cleanedId = String(id ?? '').trim();
     if (cleanedId) {
-      writeStorage(STEAM_ID_KEY, cleanedId);
-      setSteamId(cleanedId);
+      steamResolutionAbortRef.current?.abort();
+      const controller = new AbortController();
+      steamResolutionAbortRef.current = controller;
+      const requestId = steamResolutionIdRef.current + 1;
+      steamResolutionIdRef.current = requestId;
 
       try {
-        const resolved = await resolveSteamId(cleanedId);
-        if (resolved) {
-          writeStorage(RESOLVED_STEAM_ID_KEY, resolved);
-          setResolvedSteamId(resolved);
-          setError(null);
-          setGameState('idle');
-          setSpectatingMatchId(null); // Quitar modo espectador si introduce su Steam ID
+        const resolved = await resolveSteamId(cleanedId, controller.signal);
+        if (!resolved || controller.signal.aborted || steamResolutionIdRef.current !== requestId) {
+          return false;
         }
+
+        writeStorage(STEAM_ID_KEY, cleanedId);
+        writeStorage(RESOLVED_STEAM_ID_KEY, resolved);
+        setSteamId(cleanedId);
+        setResolvedSteamId(resolved);
+        setError(null);
+        setGameState('idle');
+        setSpectatingMatchId(null); // Quitar modo espectador si introduce su Steam ID
+        return true;
       } catch (err) {
-        setError(err.message);
+        if (controller.signal.aborted || isAbortError(err)) return false;
+        setError(err?.message || 'No se pudo resolver el Steam ID');
         setGameState('error');
-        setResolvedSteamId('');
         clearMatchAnalytics();
+        return false;
+      } finally {
+        if (steamResolutionAbortRef.current === controller) {
+          steamResolutionAbortRef.current = null;
+        }
       }
     } else {
+      steamResolutionAbortRef.current?.abort();
+      steamResolutionIdRef.current += 1;
       writeStorage(STEAM_ID_KEY, null);
       writeStorage(RESOLVED_STEAM_ID_KEY, null);
       writeStorage(LAST_MATCH_KEY, null);
@@ -210,6 +278,7 @@ export function useLiveGame() {
       setCoachedHeroId(null);
       clearMatchAnalytics();
       setNotifications([]);
+      return true;
     }
   }, [resolveSteamId, clearMatchAnalytics]);
 
@@ -234,190 +303,218 @@ export function useLiveGame() {
   // Check for active match
   const checkActiveMatch = useCallback(async () => {
     const currentResolvedId = resolvedSteamIdRef.current;
-    
-    // Si no hay cuenta vinculada ni se está espectando, no buscar
     if (!currentResolvedId && !spectatingMatchId) {
       setGameState('idle');
       setMatchData(null);
       clearMatchAnalytics();
       setLastUpdated(null);
-      return;
+      return null;
     }
 
-    // Cancel previous request if still pending
-    if (abortRef.current) {
-      abortRef.current.abort();
-    }
-    abortRef.current = new AbortController();
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const isCurrent = () => abortRef.current === controller && !controller.signal.aborted;
 
-    setGameState(prev => (prev === 'idle' || prev === 'error') ? 'searching' : prev);
-    setError(null);
-
-    try {
-      let latestMatchId = null;
-      let latestStartTime = null;
-      let latestDuration = 0;
-      let isLive = false;
-      let latestMatch = null;
-
-      if (spectatingMatchId) {
-        latestMatchId = spectatingMatchId;
-        isLive = true;
-      } else {
-        const matches = await getPlayerMatchHistory(currentResolvedId, {
-          signal: abortRef.current.signal,
-          skipCache: true,
-          params: { limit: 3 },
-        });
-
-        if (!Array.isArray(matches) || matches.length === 0) {
-          const currentMatch = matchDataRef.current;
-          const currentState = gameStateRef.current;
-          if (currentMatch && currentState === 'in_game') {
-            setGameState('game_ended');
-            addNotification({
-              type: 'info',
-              title: 'Partida finalizada',
-              message: `Partida #${currentMatch.matchId} ha terminado`,
-            });
-
-            try {
-              const history = normalizeMatchHistory(readStorageJSON(LAST_MATCH_KEY, []));
-              history.unshift({
-                matchId: currentMatch.matchId,
-                startTime: currentMatch.startTime,
-                duration: currentMatch.duration,
-                heroId: currentMatch.playerHeroId,
-                timestamp: Date.now(),
-              });
-              writeStorageJSON(LAST_MATCH_KEY, history.slice(0, 10));
-            } catch {
-              // Ignore history persistence issues.
-            }
-
-            clearMatchAnalytics();
-            if (gameEndTimeoutRef.current) clearTimeout(gameEndTimeoutRef.current);
-            gameEndTimeoutRef.current = setTimeout(() => {
-              setGameState('idle');
-              setMatchData(null);
-            }, 3000);
-            return;
-          }
-
-          setGameState('idle');
-          setMatchData(null);
-          clearMatchAnalytics();
-          return;
-        }
-
-        latestMatch = matches.find((match) => normalizeMatchId(match)) || null;
-        latestMatchId = normalizeMatchId(latestMatch);
-        latestStartTime = normalizeStartTime(latestMatch);
-        if (!latestMatchId || !latestStartTime) {
-          setGameState('idle');
-          setMatchData(null);
-          clearMatchAnalytics();
-          return;
-        }
-
-        isLive = isLiveMatch(latestMatch);
-        latestDuration = normalizeDuration(latestMatch);
-      }
-
-      const isNewMatch = matchDataRef.current?.matchId !== latestMatchId;
-
-      if (isLive) {
-        if (gameEndTimeoutRef.current) {
-          clearTimeout(gameEndTimeoutRef.current);
-          gameEndTimeoutRef.current = null;
-        }
-
-        const matchDetails = await getMatchMetadata(latestMatchId, {
-          signal: abortRef.current.signal,
-          skipCache: true,
-        });
-
-        const players = Array.isArray(matchDetails?.players) ? matchDetails.players : [];
-        
-        let localPlayer = null;
-        if (spectatingMatchId) {
-          // Si espectamos y hay un coachedHeroId, enfocar ahí. Si no, elegir al primer jugador.
-          if (coachedHeroId) {
-            localPlayer = players.find(p => p.hero_id === coachedHeroId) || null;
-          }
-          if (!localPlayer) {
-            localPlayer = players[0] || null;
-          }
-        } else {
-          localPlayer = getLocalPlayer(players, currentResolvedId);
-        }
-
-        const playerHeroId = localPlayer?.hero_id ?? null;
-        const playerSlot = localPlayer?.player_slot;
-        const playerTeam = normalizeTeam(localPlayer?.team);
-
-        // Si se está espectando, el coachedHeroId por defecto es el del héroe analizado si no se ha configurado uno manual
-        const resolvedCoachedHeroId = coachedHeroId || playerHeroId;
-
-        const playersWithLocal = players.map((player) => ({
-          ...player,
-          is_local: spectatingMatchId
-            ? player.hero_id === resolvedCoachedHeroId
-            : String(player.account_id) === String(currentResolvedId) || String(player.steam_id) === String(currentResolvedId),
-        }));
-
-        setMatchData({
-          matchId: latestMatchId,
-          startTime: latestStartTime || matchDetails?.start_time || Math.floor(Date.now() / 1000) - (matchDetails?.duration_seconds || 0),
-          duration: latestDuration || matchDetails?.duration_seconds || 0,
-          teams: Array.isArray(matchDetails?.teams) ? matchDetails.teams : [],
-          players: playersWithLocal,
-          playerTeam,
-          playerHeroId: resolvedCoachedHeroId,
-          playerSlot,
-          isLive: true,
-          isSpectating: !!spectatingMatchId,
-        });
-        setGameState('in_game');
-
-        if (isNewMatch && gameStateRef.current !== 'in_game') {
-          addNotification({
-            type: 'success',
-            title: spectatingMatchId ? '¡Espectando Partida!' : '¡Partida detectada!',
-            message: `Analizando partida #${latestMatchId}`,
-          });
-        }
-
-        const targetHeroId = resolvedCoachedHeroId;
-        if (targetHeroId && targetHeroId !== lastAnalyzedHeroRef.current) {
-          lastAnalyzedHeroRef.current = targetHeroId;
-          try {
-            const analyticsSignal = abortRef.current?.signal;
-            const [counters, abilities, items] = await Promise.allSettled([
-              getHeroCounterStats({ hero_id: targetHeroId }, { signal: analyticsSignal }),
-              getAbilityOrderStats(targetHeroId, {}, { signal: analyticsSignal }),
-              getItemStats({ hero_id: targetHeroId }, { signal: analyticsSignal }),
-            ]);
-            if (counters.status === 'fulfilled') setCounterStats(counters.value);
-            if (abilities.status === 'fulfilled') setAbilityOrderStats(abilities.value);
-            if (items.status === 'fulfilled') setHeroItemStats(items.value);
-          } catch {
-            // Analytics is optional.
-          }
-        }
-      } else {
+    const finishCurrentMatch = () => {
+      const currentMatch = matchDataRef.current;
+      if (!currentMatch || gameStateRef.current !== 'in_game') {
         setGameState('idle');
         setMatchData(null);
         clearMatchAnalytics();
+        return;
       }
 
+      setGameState('game_ended');
+      addNotification({
+        type: 'info',
+        title: 'Partida finalizada',
+        message: `Partida #${currentMatch.matchId} ha terminado`,
+      });
+      const history = normalizeMatchHistory(readStorageJSON(LAST_MATCH_KEY, []));
+      const withoutDuplicate = history.filter(
+        (entry) => String(entry.matchId) !== String(currentMatch.matchId)
+      );
+      writeStorageJSON(LAST_MATCH_KEY, [
+        {
+          matchId: currentMatch.matchId,
+          startTime: currentMatch.startTime,
+          duration: currentMatch.duration,
+          heroId: currentMatch.playerHeroId,
+          timestamp: Date.now(),
+        },
+        ...withoutDuplicate,
+      ].slice(0, 10));
+      clearMatchAnalytics();
+      if (gameEndTimeoutRef.current) clearTimeout(gameEndTimeoutRef.current);
+      gameEndTimeoutRef.current = setTimeout(() => {
+        setGameState('idle');
+        setMatchData(null);
+      }, 3000);
+    };
+
+    setGameState((prev) => (prev === 'idle' || prev === 'error' ? 'searching' : prev));
+    setError(null);
+
+    try {
+      let activeMatch = null;
+      if (spectatingMatchId) {
+        activeMatch = activeMatchesRef.current.find(
+          (match) => String(normalizeMatchId(match)) === String(spectatingMatchId)
+        );
+        if (!activeMatch && !activeMatchesLoadedRef.current) {
+          activeMatch = { match_id: spectatingMatchId };
+        }
+      } else {
+        const response = await getActiveMatches(
+          { account_id: Number(currentResolvedId) },
+          { signal: controller.signal, skipCache: true, retries: 0 }
+        );
+        if (!isCurrent()) return null;
+        activeMatch = asMatchArray(response)[0] || null;
+      }
+
+      const latestMatchId = normalizeMatchId(activeMatch);
+      if (!latestMatchId) {
+        finishCurrentMatch();
+        setLastUpdated(new Date());
+        return null;
+      }
+
+      if (gameEndTimeoutRef.current) {
+        clearTimeout(gameEndTimeoutRef.current);
+        gameEndTimeoutRef.current = null;
+      }
+
+      const previousMatch =
+        String(matchDataRef.current?.matchId) === String(latestMatchId)
+          ? matchDataRef.current
+          : null;
+      let matchDetails = activeMatch || {};
+      if (!previousMatch) {
+        try {
+          const metadataResponse = await getMatchMetadata(latestMatchId, {
+            signal: controller.signal,
+            skipCache: true,
+            retries: 0,
+          });
+          if (!isCurrent()) return null;
+          matchDetails = unwrapMatchMetadata(metadataResponse) || activeMatch || {};
+        } catch (metadataError) {
+          if (isAbortError(metadataError) || !isCurrent()) return null;
+          if (metadataError?.status !== 429) throw metadataError;
+          addNotification({
+            type: 'info',
+            title: 'Datos en vivo limitados',
+            message: 'La API ha limitado los detalles; continuamos con los datos básicos.',
+          });
+        }
+      }
+      const outcome = normalizeOutcome(matchDetails);
+      if (normalizeEndTime(matchDetails) || (outcome && !['UNKNOWN', 'ONGOING', '0'].includes(String(outcome)))) {
+        finishCurrentMatch();
+        setLastUpdated(new Date());
+        return null;
+      }
+
+      const players = Array.isArray(matchDetails.players)
+        ? matchDetails.players
+        : Array.isArray(previousMatch?.players)
+          ? previousMatch.players
+        : Array.isArray(activeMatch?.players)
+          ? activeMatch.players
+          : [];
+      let localPlayer = null;
+      if (spectatingMatchId) {
+        if (coachedHeroId !== null && coachedHeroId !== undefined) {
+          localPlayer =
+            players.find((player) => String(player.hero_id) === String(coachedHeroId)) || null;
+        }
+        localPlayer ??= players[0] || null;
+      } else {
+        localPlayer = getLocalPlayer(players, currentResolvedId);
+      }
+
+      const resolvedCoachedHeroId = coachedHeroId ?? localPlayer?.hero_id ?? null;
+      const playerTeam = normalizeTeam(localPlayer?.team);
+      const playersWithLocal = players.map((player) => ({
+        ...player,
+        is_local: spectatingMatchId
+          ? String(player.hero_id) === String(resolvedCoachedHeroId)
+          : String(player.account_id) === String(currentResolvedId) ||
+            String(player.steam_id) === String(currentResolvedId),
+      }));
+      const duration =
+        normalizeDuration(matchDetails) ||
+        normalizeDuration(activeMatch) ||
+        normalizeDuration(previousMatch);
+      const startTime =
+        normalizeStartTime(matchDetails) ||
+        normalizeStartTime(activeMatch) ||
+        Math.floor(Date.now() / 1000) - duration;
+      const isNewMatch = !previousMatch;
+      const nextMatchData = {
+        matchId: latestMatchId,
+        startTime,
+        duration,
+        teams: Array.isArray(matchDetails.teams) ? matchDetails.teams : [],
+        players: playersWithLocal,
+        playerTeam,
+        playerHeroId: resolvedCoachedHeroId,
+        playerSlot: localPlayer?.player_slot,
+        isLive: true,
+        isSpectating: Boolean(spectatingMatchId),
+      };
+
+      setMatchData(nextMatchData);
+      matchDataRef.current = nextMatchData;
+      setGameState('in_game');
+      gameStateRef.current = 'in_game';
       setLastUpdated(new Date());
+
+      if (isNewMatch) {
+        addNotification({
+          type: 'success',
+          title: spectatingMatchId ? '¡Espectando Partida!' : '¡Partida detectada!',
+          message: `Analizando partida #${latestMatchId}`,
+        });
+      }
+
+      const targetHeroId = resolvedCoachedHeroId;
+      if (
+        targetHeroId !== null &&
+        targetHeroId !== undefined &&
+        String(targetHeroId) !== String(lastAnalyzedHeroRef.current)
+      ) {
+        const [counters, abilities, items] = await Promise.allSettled([
+          getHeroCounterStats({ hero_id: targetHeroId }, { signal: controller.signal }),
+          getAbilityOrderStats(targetHeroId, {}, { signal: controller.signal }),
+          getItemStats({ hero_id: targetHeroId }, { signal: controller.signal }),
+        ]);
+        if (!isCurrent()) return nextMatchData;
+        if (counters.status === 'fulfilled') setCounterStats(counters.value);
+        if (abilities.status === 'fulfilled') setAbilityOrderStats(abilities.value);
+        if (items.status === 'fulfilled') setHeroItemStats(items.value);
+        if ([counters, abilities, items].some((result) => result.status === 'fulfilled')) {
+          lastAnalyzedHeroRef.current = targetHeroId;
+        }
+      }
+
+      return nextMatchData;
     } catch (err) {
-      if (isAbortError(err)) return;
+      if (isAbortError(err) || !isCurrent()) return null;
       setError(err?.message || 'Error desconocido');
       setGameState('error');
+      return {
+        retryAfterMs:
+          err?.status === 429
+            ? String(err?.url || '').includes('/metadata')
+              ? 15 * 60 * 1000
+              : 60 * 1000
+            : 30 * 1000,
+      };
     }
-  }, [clearMatchAnalytics, addNotification, spectatingMatchId, coachedHeroId]);
+  }, [addNotification, clearMatchAnalytics, coachedHeroId, spectatingMatchId]);
 
   // Start/stop polling with dynamic interval (recursive setTimeout)
   useEffect(() => {
@@ -427,10 +524,15 @@ export function useLiveGame() {
 
       const runLoop = async () => {
         if (cancelled) return;
-        await checkActiveMatch();
+        const result = await checkActiveMatch();
         if (cancelled) return;
-        const duration = matchDataRef.current?.duration || 0;
-        const nextDelay = duration < EARLY_GAME_THRESHOLD ? POLLING_INTERVAL_FAST : POLLING_INTERVAL_SLOW;
+        const startTime = Number(matchDataRef.current?.startTime) || 0;
+        const elapsed = startTime
+          ? Math.max(0, Math.floor(Date.now() / 1000 - startTime))
+          : normalizeDuration(matchDataRef.current);
+        const nextDelay =
+          result?.retryAfterMs ||
+          (elapsed < EARLY_GAME_THRESHOLD ? POLLING_INTERVAL_FAST : POLLING_INTERVAL_SLOW);
         timeoutId = setTimeout(runLoop, nextDelay);
       };
 
@@ -513,6 +615,8 @@ export function useLiveGame() {
       notificationTimersRef.current = [];
       if (gameEndTimeoutRef.current) clearTimeout(gameEndTimeoutRef.current);
       if (abortRef.current) abortRef.current.abort();
+      activeMatchesAbortRef.current?.abort();
+      steamResolutionAbortRef.current?.abort();
     };
   }, []);
 

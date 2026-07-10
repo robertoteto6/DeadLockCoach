@@ -8,14 +8,31 @@ import tseslint from "typescript-eslint";
 import { defineConfig, globalIgnores } from "eslint/config";
 
 export default defineConfig([
-  globalIgnores(["dist", "build", "coverage"]),
+  globalIgnores([
+    "dist",
+    "dist-electron",
+    "build",
+    "coverage",
+    ".husky/_",
+    ".kilo",
+    ".playwright-mcp",
+  ]),
   js.configs.recommended,
-  ...tseslint.configs.recommended,
-  reactHooks.configs.flat.recommended,
-  reactRefresh.configs.vite,
+  ...tseslint.configs.recommended.map((config) => ({
+    ...config,
+    files: config.files ?? ["**/*.{ts,tsx,mts,cts}"],
+  })),
+  {
+    ...reactHooks.configs.flat.recommended,
+    files: ["src/**/*.{js,jsx,ts,tsx}"],
+  },
+  {
+    ...reactRefresh.configs.vite,
+    files: ["src/**/*.{js,jsx,ts,tsx}"],
+  },
   eslintConfigPrettier,
   {
-    files: ["**/*.{js,jsx,tsx}"],
+    files: ["src/**/*.{js,jsx}"],
     plugins: {
       "jsx-a11y": jsxA11y,
     },
@@ -40,7 +57,7 @@ export default defineConfig([
     },
   },
   {
-    files: ["**/*.{ts,tsx}"],
+    files: ["src/**/*.{ts,tsx}"],
     plugins: {
       "jsx-a11y": jsxA11y,
     },

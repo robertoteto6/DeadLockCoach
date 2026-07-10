@@ -1,6 +1,6 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { readStorageJSON, writeStorageJSON } from '../utils/shared';
+import { useCallback } from 'react';
 import { useAchievements } from './useAchievements';
+import { useSharedStorageState } from './useSharedStorageState';
 
 const FAVORITES_KEY = 'deadlockcoach_favorites';
 const NOTES_KEY = 'deadlockcoach_notes';
@@ -12,10 +12,14 @@ const defaultCategories = { heroes: {}, builds: {}, items: {} };
 
 function normalizeFavorites(value) {
   const source = value && typeof value === "object" ? value : {};
+  const normalizeIds = (ids) =>
+    Array.isArray(ids)
+      ? [...new Set(ids.filter((id) => ["string", "number"].includes(typeof id)))]
+      : [];
   return {
-    heroes: Array.isArray(source.heroes) ? source.heroes : [],
-    builds: Array.isArray(source.builds) ? source.builds : [],
-    items: Array.isArray(source.items) ? source.items : [],
+    heroes: normalizeIds(source.heroes),
+    builds: normalizeIds(source.builds),
+    items: normalizeIds(source.items),
   };
 }
 
@@ -30,44 +34,36 @@ function normalizePlayerProfiles(value) {
     : [];
 }
 
-function useSyncStorage(key, state) {
-  const isFirstRender = useRef(true);
-  useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      return;
-    }
-    writeStorageJSON(key, state);
-  }, [key, state]);
-}
-
 export function useFavorites() {
-  const [favorites, setFavorites] = useState(() =>
-    normalizeFavorites(readStorageJSON(FAVORITES_KEY, defaultFavorites))
+  const [favorites, setFavorites] = useSharedStorageState(
+    FAVORITES_KEY,
+    defaultFavorites,
+    normalizeFavorites
   );
-  const [notes, setNotes] = useState(() => normalizeObjectMap(readStorageJSON(NOTES_KEY, {}), {}));
-  const [categories, setCategories] = useState(() =>
-    normalizeObjectMap(readStorageJSON(CATEGORIES_KEY, defaultCategories), defaultCategories)
+  const [notes, setNotes] = useSharedStorageState(NOTES_KEY, {}, (value) =>
+    normalizeObjectMap(value, {})
   );
-  const [playerProfiles, setPlayerProfiles] = useState(() =>
-    normalizePlayerProfiles(readStorageJSON(PLAYER_PROFILES_KEY, []))
+  const [categories, setCategories] = useSharedStorageState(
+    CATEGORIES_KEY,
+    defaultCategories,
+    (value) => normalizeObjectMap(value, defaultCategories)
+  );
+  const [playerProfiles, setPlayerProfiles] = useSharedStorageState(
+    PLAYER_PROFILES_KEY,
+    [],
+    normalizePlayerProfiles
   );
   const { trackFavorite } = useAchievements();
-
-  useSyncStorage(FAVORITES_KEY, favorites);
-  useSyncStorage(NOTES_KEY, notes);
-  useSyncStorage(CATEGORIES_KEY, categories);
-  useSyncStorage(PLAYER_PROFILES_KEY, playerProfiles);
 
   const toggleGeneric = useCallback((field, id, trackOnAdd = false) => {
     let isAdded = false;
     setFavorites((prev) => {
       const list = prev[field];
-      const exists = list.includes(id);
+      const exists = list.some((item) => String(item) === String(id));
       isAdded = !exists;
       return {
         ...prev,
-        [field]: exists ? list.filter((item) => item !== id) : [...list, id],
+        [field]: exists ? list.filter((item) => String(item) !== String(id)) : [...list, id],
       };
     });
     if (isAdded && trackOnAdd) {
@@ -79,7 +75,10 @@ export function useFavorites() {
   const toggleBuild = useCallback((buildId) => toggleGeneric("builds", buildId, true), [toggleGeneric]);
   const toggleItem = useCallback((itemId) => toggleGeneric("items", itemId, true), [toggleGeneric]);
 
-  const isFavorite = useCallback((field, id) => favorites[field]?.includes(id) ?? false, [favorites]);
+  const isFavorite = useCallback(
+    (field, id) => favorites[field]?.some((item) => String(item) === String(id)) ?? false,
+    [favorites]
+  );
   const isHeroFavorite = useCallback((heroId) => isFavorite("heroes", heroId), [isFavorite]);
   const isBuildFavorite = useCallback((buildId) => isFavorite("builds", buildId), [isFavorite]);
   const isItemFavorite = useCallback((itemId) => isFavorite("items", itemId), [isFavorite]);
@@ -144,7 +143,7 @@ export function useFavorites() {
   const addPlayerProfile = useCallback((accountId, playerName, avatarUrl) => {
     let isAdded = false;
     setPlayerProfiles((prev) => {
-      if (prev.some((profile) => profile.accountId === accountId)) return prev;
+      if (prev.some((profile) => String(profile.accountId) === String(accountId))) return prev;
       isAdded = true;
       return [
         ...prev,
@@ -162,10 +161,16 @@ export function useFavorites() {
   }, [trackFavorite]);
 
   const removePlayerProfile = useCallback((accountId) => {
-    setPlayerProfiles((prev) => prev.filter((profile) => profile.accountId !== accountId));
+    setPlayerProfiles((prev) =>
+      prev.filter((profile) => String(profile.accountId) !== String(accountId))
+    );
   }, []);
 
-  const isPlayerFavorite = useCallback((accountId) => playerProfiles.some((profile) => profile.accountId === accountId), [playerProfiles]);
+  const isPlayerFavorite = useCallback(
+    (accountId) =>
+      playerProfiles.some((profile) => String(profile.accountId) === String(accountId)),
+    [playerProfiles]
+  );
 
   const getPlayerProfiles = useCallback(() => playerProfiles, [playerProfiles]);
 

@@ -7,6 +7,21 @@
   flex-direction: column;
 }
 
+.hero-card-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: inherit;
+}
+
 .hero-card:hover {
   transform: translateY(-4px);
   box-shadow: var(--shadow-glow-amber);
@@ -284,8 +299,7 @@
 }
 
 /* Accessibility improvements */
-.hero-card:focus-visible,
-.hero-card-compact:focus-visible,
+.hero-card-main:focus-visible,
 .hero-favorite-btn:focus-visible,
 .hero-favorite-btn-compact:focus-visible {
   outline: 2px solid var(--accent-amber);

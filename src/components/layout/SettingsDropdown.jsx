@@ -23,10 +23,11 @@ export default function SettingsDropdown({
       aria-modal="true"
       aria-label="Configuración de accesibilidad"
     >
-      <h4>Accesibilidad</h4>
+      <h2 className="settings-title">Accesibilidad</h2>
       <div className="settings-section">
-        <label>Modo daltónico:</label>
+        <label htmlFor="colorblind-mode-select">Modo daltónico:</label>
         <select
+          id="colorblind-mode-select"
           className="input settings-select"
           value={colorblindMode}
           onChange={(e) => setColorblind(e.target.value)}
@@ -46,6 +47,15 @@ export default function SettingsDropdown({
               key={size}
               className={`btn btn-ghost btn-sm ${fontSize === size ? "active" : ""}`}
               onClick={() => onFontSizeChange(size)}
+              type="button"
+              aria-pressed={fontSize === size}
+              aria-label={
+                size === "small"
+                  ? "Usar fuente pequeña"
+                  : size === "large"
+                    ? "Usar fuente grande"
+                    : "Usar fuente normal"
+              }
             >
               {size === "small" ? "A-" : size === "large" ? "A+" : "A"}
             </button>
@@ -71,7 +81,12 @@ export default function SettingsDropdown({
         </label>
       </div>
       <div className="settings-section">
-        <button className="btn btn-primary btn-sm" onClick={onStartTour} disabled={!tourEnabled}>
+        <button
+          className="btn btn-primary btn-sm"
+          onClick={onStartTour}
+          disabled={!tourEnabled}
+          type="button"
+        >
           🎯 Iniciar tour
         </button>
       </div>

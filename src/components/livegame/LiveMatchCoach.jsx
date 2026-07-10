@@ -15,7 +15,7 @@ export default function LiveMatchCoach({
   onStopSpectating,
 }) {
   return (
-    <main className="live-match-coach">
+    <section className="live-match-coach" aria-label="Asistente de partida en directo">
       {matchData?.isSpectating && (
         <div className="spectator-warning-banner">
           <span>Modo espectador activo. La experiencia principal sigue optimizada para tu partida.</span>
@@ -37,11 +37,11 @@ export default function LiveMatchCoach({
         )}
         <div>
           <span className="live-eyebrow">Coach activo</span>
-          <h2>{model.playerHero?.name || "Heroe detectado"}</h2>
+          <h2>{model.playerHero?.name || "Héroe detectado"}</h2>
           <p>
             {model.playerHero
               ? `Rol estimado: ${model.players.find((player) => player.is_local)?.heroRole || "unknown"}`
-              : "Esperando datos completos del heroe."}
+              : "Esperando datos completos del héroe."}
           </p>
         </div>
       </section>
@@ -63,6 +63,6 @@ export default function LiveMatchCoach({
         </div>
         <CoachActionPanel model={model} />
       </div>
-    </main>
+    </section>
   );
 }

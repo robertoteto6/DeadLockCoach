@@ -53,8 +53,14 @@ export default function ImageWithFallback({
 
   if (hasError || !src) {
     return (
-      <div className={`image-fallback ${className || ""}`} {...props}>
-        <span className="fallback-icon">{fallbackIcon}</span>
+      <div
+        className={`image-fallback ${className || ""}`}
+        role={alt ? "img" : undefined}
+        aria-label={alt || undefined}
+        aria-hidden={alt ? undefined : "true"}
+        {...props}
+      >
+        <span className="fallback-icon" aria-hidden="true">{fallbackIcon}</span>
       </div>
     );
   }
@@ -63,7 +69,7 @@ export default function ImageWithFallback({
     <div ref={imgRef} className={`image-wrapper ${className || ""}`} {...props}>
       {!isLoaded && (
         <div className={`image-placeholder ${className || ""}`}>
-          <span className="placeholder-icon">{fallbackIcon}</span>
+          <span className="placeholder-icon" aria-hidden="true">{fallbackIcon}</span>
         </div>
       )}
       {shouldRenderImage && (

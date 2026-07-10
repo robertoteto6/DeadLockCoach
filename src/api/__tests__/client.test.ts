@@ -67,6 +67,40 @@ describe("requestJson", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it("does not deduplicate GET requests with different headers", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(okJson({ caller: "one" }))
+      .mockResolvedValueOnce(okJson({ caller: "two" }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const url = "https://api.deadlock-api.com/v1/private";
+    const [first, second] = await Promise.all([
+      requestJson(url, { headers: new Headers({ Authorization: "Bearer one" }) }),
+      requestJson(url, { headers: new Headers({ Authorization: "Bearer two" }) }),
+    ]);
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(first).toEqual({ caller: "one" });
+    expect(second).toEqual({ caller: "two" });
+    expect(fetchMock.mock.calls[0][1]?.headers).toBeInstanceOf(Headers);
+    expect(fetchMock.mock.calls[0][1]?.headers.get("Authorization")).toBe("Bearer one");
+  });
+
+  it("does not let HEAD responses populate the GET cache", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 200 }))
+      .mockResolvedValueOnce(okJson({ method: "GET" }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const url = "https://api.deadlock-api.com/v1/info";
+    await requestJson(url, { method: "HEAD" });
+    await expect(requestJson(url)).resolves.toEqual({ method: "GET" });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("retries 429 and 5xx responses but not 404 responses", async () => {
     const fetchMock = vi
       .fn()
@@ -212,6 +246,29 @@ describe("requestJson", () => {
     await vi.advanceTimersByTimeAsync(1100);
     await expect(promise).resolves.toEqual({ ok: true });
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("aborts immediately while waiting for Retry-After", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response("{}", {
+        status: 429,
+        headers: { "Retry-After": "120" },
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const controller = new AbortController();
+
+    const promise = requestJson("https://api.deadlock-api.com/v1/patches", {
+      signal: controller.signal,
+      retries: 2,
+      skipCache: true,
+    });
+    await vi.advanceTimersByTimeAsync(1);
+    controller.abort();
+
+    await expect(promise).rejects.toMatchObject({ kind: "abort" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("saves apiVersion to localStorage on setApiVersion", () => {

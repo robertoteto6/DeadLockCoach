@@ -37,6 +37,7 @@ dist-electron/
 build/*
 !build/icon.ico
 !build/icon.png
+!build/icon.svg
 
 # TypeScript
 *.tsbuildinfo

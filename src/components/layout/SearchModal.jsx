@@ -3,6 +3,7 @@ import ImageWithFallback from "../common/ImageWithFallback";
 import { getHeroImageUrl, getItemImageUrl } from "../../api/deadlockApi";
 import { getHeroRole } from "../../utils/coachingEngine";
 import useModalTransition from "../../hooks/useModalTransition";
+import useFocusTrap from "../../hooks/useFocusTrap";
 
 export default function SearchModal({
   isOpen,
@@ -22,11 +23,11 @@ export default function SearchModal({
   onItemSelect,
   onPageSelect,
   onClose,
-  modalRef,
   clearHistory,
   removeFromHistory,
 }) {
   const { visible, animating } = useModalTransition(isOpen, 200);
+  const modalRef = useFocusTrap(visible);
 
   if (!visible) return null;
   const handleResultAction = (result) => {
@@ -120,7 +121,6 @@ export default function SearchModal({
           placeholder="Buscar héroes, ítems o páginas..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          autoFocus
           aria-label="Buscar héroes, ítems o páginas"
           list="search-suggestions"
         />
@@ -129,7 +129,7 @@ export default function SearchModal({
             <option key={i} value={typeof suggestion === "string" ? suggestion : suggestion.text}>
               {typeof suggestion === "string"
                 ? suggestion
-                : `${suggestion.icon} ${suggestion.text}${suggestion.winRate ? ` (${suggestion.winRate.toFixed(1)}%)` : ""}`}
+                : `${suggestion.icon} ${suggestion.text}${Number.isFinite(Number(suggestion.winRate)) ? ` (${Number(suggestion.winRate).toFixed(1)}%)` : ""}`}
             </option>
           ))}
         </datalist>
@@ -316,7 +316,7 @@ function SearchResultPreview({ result, statsMap }) {
                 </div>
                 <div className="preview-stat">
                   <span className="preview-stat-label">Partidas</span>
-                  <span className="preview-stat-value">{stats.matches.toLocaleString()}</span>
+                  <span className="preview-stat-value">{matches.toLocaleString("es-ES")}</span>
                 </div>
               </>
             );

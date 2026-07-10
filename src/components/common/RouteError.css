@@ -1,0 +1,45 @@
+.route-error {
+  display: grid;
+  min-height: 100vh;
+  padding: var(--space-xl);
+  place-items: center;
+}
+
+.route-error-card {
+  width: min(100%, 620px);
+  padding: var(--space-xl);
+  text-align: center;
+}
+
+.route-error-icon {
+  display: block;
+  margin-bottom: var(--space-md);
+  font-size: 3rem;
+}
+
+.route-error-card p {
+  margin: var(--space-md) auto var(--space-lg);
+  color: var(--text-secondary);
+}
+
+.route-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  justify-content: center;
+}
+
+.route-error-card details {
+  margin-top: var(--space-lg);
+  text-align: left;
+}
+
+.route-error-card pre {
+  max-height: 240px;
+  padding: var(--space-md);
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: var(--bg-primary);
+  border-radius: var(--radius-sm);
+}

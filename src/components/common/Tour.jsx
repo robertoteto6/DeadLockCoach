@@ -1,11 +1,14 @@
-import { useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { writeStorage } from "../../utils/shared";
+import useFocusTrap from "../../hooks/useFocusTrap";
 import "./Tour.css";
 
 export default function Tour({ steps, onComplete, onSkip, isActive: externalActive }) {
   const [currentStep, setCurrentStep] = useState(0);
   const [internalActive, setInternalActive] = useState(false);
   const isActive = externalActive ?? internalActive;
+  const dialogRef = useFocusTrap(isActive);
+  const titleId = useId();
 
   const handleNext = () => {
     if (currentStep < steps.length - 1) {
@@ -33,13 +36,34 @@ export default function Tour({ steps, onComplete, onSkip, isActive: externalActi
     onSkip?.();
   };
 
-  if (!isActive) return null;
+  useEffect(() => {
+    if (!isActive) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setInternalActive(false);
+        writeStorage("deadlock_tour_seen", "true");
+        onSkip?.();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isActive, onSkip]);
+
+  if (!isActive || !Array.isArray(steps) || steps.length === 0) return null;
 
   const step = steps[currentStep];
 
   return (
     <div className="tour-overlay" onClick={handleSkip}>
-      <div className="tour-tooltip" onClick={(e) => e.stopPropagation()} style={step?.position}>
+      <div
+        className="tour-tooltip"
+        onClick={(e) => e.stopPropagation()}
+        style={step?.position}
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+      >
         <div className="tour-tooltip-header">
           <span className="tour-step-indicator">
             {currentStep + 1} / {steps.length}
@@ -49,7 +73,9 @@ export default function Tour({ steps, onComplete, onSkip, isActive: externalActi
           </button>
         </div>
         <div className="tour-tooltip-content">
-          <h3 className="tour-title">{step?.title}</h3>
+          <h2 className="tour-title" id={titleId}>
+            {step?.title}
+          </h2>
           <p className="tour-description">{step?.content}</p>
         </div>
         <div className="tour-tooltip-footer">

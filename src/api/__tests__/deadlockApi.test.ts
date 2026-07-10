@@ -39,16 +39,17 @@ describe("deadlockApi compatibility exports", () => {
   });
 
   it("builds asset URLs with default language", async () => {
-    const fetchMock = vi.fn(async () => okJson([]));
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => okJson([]));
     vi.stubGlobal("fetch", fetchMock);
 
     await deadlockApi.getHeroes({ skipCache: true });
 
     expect(fetchMock).toHaveBeenCalledWith(
       "https://assets.deadlock-api.com/v2/heroes?language=english",
-      expect.objectContaining({
-        headers: expect.objectContaining({ Accept: "application/json" }),
-      })
+      expect.objectContaining({ headers: expect.any(Headers) })
+    );
+    expect(new Headers(fetchMock.mock.calls[0][1]?.headers).get("Accept")).toBe(
+      "application/json"
     );
   });
 

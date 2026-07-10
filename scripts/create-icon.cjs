@@ -1,49 +1,44 @@
-const sharp = require('sharp');
-const fs = require('fs');
-const path = require('path');
-const toIco = require('png-to-ico').default;
+const { promises: fs } = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const sharp = require("sharp");
+const toIco = require("png-to-ico").default;
 
-const svgPath = path.join(__dirname, '..', 'public', 'favicon.svg');
-const buildDir = path.join(__dirname, '..', 'build');
+const projectDir = path.join(__dirname, "..");
+const svgPath = path.join(projectDir, "public", "favicon.svg");
+const buildDir = path.join(projectDir, "build");
+const iconSizes = [16, 24, 32, 48, 64, 128, 256];
 
 async function createIcons() {
-  const svgBuffer = fs.readFileSync(svgPath);
+  await fs.mkdir(buildDir, { recursive: true });
 
-  // Create PNG at multiple sizes
-  const sizes = [16, 24, 32, 48, 64, 128, 256];
+  const svgBuffer = await fs.readFile(svgPath);
+  const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "deadlockcoach-icons-"));
 
-  // Save the 256x256 PNG for macOS/Linux use
-  await sharp(svgBuffer)
-    .resize(256, 256)
-    .png()
-    .toFile(path.join(buildDir, 'icon.png'));
+  try {
+    const tempFiles = await Promise.all(
+      iconSizes.map(async (size) => {
+        const tempFile = path.join(tempDir, `icon-${size}.png`);
+        await sharp(svgBuffer).resize(size, size).png().toFile(tempFile);
+        return tempFile;
+      })
+    );
 
-  console.log('Created icon.png (256x256)');
+    const icoBuffer = await toIco(tempFiles);
 
-  // For Windows .ico, we need to save temp files first
-  const tempDir = path.join(__dirname, '..', 'temp-icons');
-  if (!fs.existsSync(tempDir)) fs.mkdirSync(tempDir);
+    await Promise.all([
+      sharp(svgBuffer).resize(1024, 1024).png().toFile(path.join(buildDir, "icon.png")),
+      fs.writeFile(path.join(buildDir, "icon.ico"), icoBuffer),
+      fs.copyFile(svgPath, path.join(buildDir, "icon.svg")),
+    ]);
 
-  const tempFiles = [];
-  for (const size of sizes) {
-    const tempFile = path.join(tempDir, `icon-${size}.png`);
-    await sharp(svgBuffer)
-      .resize(size, size)
-      .png()
-      .toFile(tempFile);
-    tempFiles.push(tempFile);
+    console.info("Iconos creados en build/ (SVG, PNG 1024×1024 e ICO multirresolución).");
+  } finally {
+    await fs.rm(tempDir, { recursive: true, force: true });
   }
-
-  const icoBuffer = await toIco(tempFiles);
-  fs.writeFileSync(path.join(buildDir, 'icon.ico'), icoBuffer);
-  console.info('Created icon.ico');
-
-  // Clean up temp files
-  tempFiles.forEach(f => fs.unlinkSync(f));
-  fs.rmdirSync(tempDir);
 }
 
-createIcons().catch(err => {
-  console.error('Error creating icons:', err);
-  process.exit(1);
+createIcons().catch((error) => {
+  console.error("No se pudieron crear los iconos:", error);
+  process.exitCode = 1;
 });

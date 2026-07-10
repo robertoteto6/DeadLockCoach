@@ -105,6 +105,59 @@ describe("buildItemRecommendations", () => {
     expect(recommendations.every((entry) => entry.category === "weapon")).toBe(true);
     expect(recommendations[0].item.id).toBe(12);
   });
+
+  it("handles current asset descriptions and string slot categories", () => {
+    const recommendations = buildItemRecommendations({
+      heroItemStats: [
+        { item_id: 20, wins: 60, matches: 100 },
+        { item_id: 21, wins: 55, matches: 100 },
+        { item_id: 22, wins: 52, matches: 100 },
+      ],
+      itemMap: {
+        20: {
+          id: 20,
+          name: "Healbane",
+          description: { desc: "Applies healing reduction" },
+          item_slot_type: "spirit",
+        },
+        21: {
+          id: 21,
+          name: "Extra Health",
+          description: null,
+          item_slot_type: "vitality",
+        },
+        22: {
+          id: 22,
+          name: "Monster Rounds",
+          description: ["Bonus", "damage"],
+          item_slot_type: "weapon",
+        },
+      },
+      laneOpponents: ["Abrams"],
+    });
+
+    expect(recommendations).toHaveLength(3);
+    expect(recommendations.find((entry) => entry.item.id === 20)).toMatchObject({
+      category: "spirit",
+      reactiveTag: "Anti-curacion",
+    });
+    expect(recommendations.find((entry) => entry.item.id === 21)?.category).toBe("vitality");
+    expect(recommendations.find((entry) => entry.item.id === 22)?.category).toBe("weapon");
+  });
+
+  it("normalizes current API team ids", () => {
+    const players = normalizeLivePlayers(
+      [
+        { hero_id: 1, team: 0 },
+        { hero_id: 2, team: 1 },
+      ],
+      heroMap,
+      0
+    );
+
+    expect(players[0]).toMatchObject({ team: "amber", isEnemy: false });
+    expect(players[1]).toMatchObject({ team: "sapphire", isEnemy: true });
+  });
 });
 
 describe("buildLiveGameCoachModel", () => {

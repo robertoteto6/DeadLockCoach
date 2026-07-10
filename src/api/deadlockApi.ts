@@ -271,8 +271,8 @@ export async function getLeaderboardByHero(
   );
 }
 
-export async function getActiveMatches(opts: RequestOpts = {}) {
-  return endpoint(API_BASE, "matches.active", "/v1/matches/active", undefined, opts);
+export async function getActiveMatches(params: QueryParams = {}, opts: RequestOpts = {}) {
+  return endpoint(API_BASE, "matches.active", "/v1/matches/active", params, opts);
 }
 
 export async function getMatchLiveUrl(matchId: string | number, opts: RequestOpts = {}) {
@@ -382,4 +382,3 @@ export async function getHeroMMRDistribution(heroId: string | number, params: Qu
 export async function getPatchesBigDays(opts: RequestOpts = {}) {
   return endpoint(API_BASE, "patches.bigDays", "/v1/patches/big-days", undefined, opts);
 }
-

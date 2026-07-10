@@ -11,6 +11,27 @@
   gap: var(--space-sm);
 }
 
+.item-card-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-sm);
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.item-card-compact .item-card-main {
+  flex-direction: row;
+  align-items: center;
+}
+
 .item-card:hover {
   border-color: var(--accent-amber);
   background: rgba(255, 255, 255, 0.04);
@@ -18,7 +39,7 @@
   box-shadow: var(--shadow-md);
 }
 
-.item-card:focus-visible {
+.item-card-main:focus-visible {
   outline: 2px solid var(--accent-amber);
   outline-offset: 2px;
 }
@@ -78,6 +99,9 @@
 }
 
 .item-card-favorite {
+  position: absolute;
+  top: var(--space-md);
+  right: var(--space-md);
   background: none;
   border: none;
   font-size: 1.2rem;

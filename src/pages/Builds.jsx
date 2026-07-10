@@ -10,6 +10,7 @@ import ErrorMessage from "../components/common/ErrorMessage";
 import Breadcrumb from "../components/common/Breadcrumb";
 import useKeyboardShortcuts from "../hooks/useKeyboardShortcuts";
 import { asArray } from "../utils/shared";
+import { getBuildItems } from "../components/common/buildHelpers";
 import "./Builds.css";
 
 const ROLE_MAP = {
@@ -111,8 +112,17 @@ function CompareIcon() {
 }
 
 export default function Builds() {
-  const { heroes, heroMap, items, heroesLoading, itemsLoading, heroesError, refetchHeroes } =
-    useData();
+  const {
+    heroes,
+    heroMap,
+    items,
+    heroesLoading,
+    itemsLoading,
+    heroesError,
+    itemsError,
+    refetchHeroes,
+    refetchItems,
+  } = useData();
   const [selectedHero, setSelectedHero] = useState("");
   const [sortBy, setSortBy] = useState("weekly_favorites");
   const [compareMode, setCompareMode] = useState(false);
@@ -140,7 +150,12 @@ export default function Builds() {
     [selectedHero, sortBy]
   );
 
-  const { data: builds, loading: buildsLoading } = useApi(fetchBuilds, [fetchBuilds]);
+  const {
+    data: builds,
+    loading: buildsLoading,
+    error: buildsError,
+    refetch: refetchBuilds,
+  } = useApi(fetchBuilds, [fetchBuilds]);
   const buildList = asArray(builds);
 
   const heroList = useMemo(() => {
@@ -165,11 +180,8 @@ export default function Builds() {
         const build = buildList[index];
         if (!build) return null;
         const hero = heroMap[build.hero_build?.hero_id];
-        const slots = build.hero_build?.slots || [];
-        const buildItems = slots
-          .map((s) => itemMap[s.item_id])
-          .filter(Boolean);
-        const totalCost = buildItems.reduce((sum, item) => sum + (item.cost || 0), 0);
+        const buildItems = getBuildItems(build, itemMap);
+        const totalCost = buildItems.reduce((sum, item) => sum + (Number(item.cost) || 0), 0);
 
         return {
           build,
@@ -206,10 +218,17 @@ export default function Builds() {
 
   const loading = heroesLoading || itemsLoading;
   if (loading) return <PageLoader />;
-  if (heroesError)
+  const pageError = heroesError || itemsError;
+  if (pageError)
     return (
       <div className="page-content animate-in">
-        <ErrorMessage error={heroesError} onRetry={refetchHeroes} />
+        <ErrorMessage
+          error={pageError}
+          onRetry={() => {
+            refetchHeroes();
+            refetchItems();
+          }}
+        />
       </div>
     );
 
@@ -234,6 +253,7 @@ export default function Builds() {
             value={selectedHero}
             onChange={(e) => setSelectedHero(e.target.value)}
             id="build-hero-select"
+            aria-label="Filtrar builds por héroe"
           >
             <option value="">Todos los héroes</option>
             {heroList.map((h) => (
@@ -325,10 +345,12 @@ export default function Builds() {
         </div>
       )}
 
+      {buildsError && <ErrorMessage error={buildsError} onRetry={refetchBuilds} />}
+
       {/* Builds List */}
       {buildsLoading ? (
         <PageLoader />
-      ) : (
+      ) : !buildsError ? (
         <div
           className={`builds-container ${viewMode === "grid" ? "builds-grid" : "builds-list"} stagger-children`}
         >
@@ -338,16 +360,16 @@ export default function Builds() {
               const isSelected = selectedBuilds.includes(i);
               const heroRole = hero ? getHeroRole(hero.name) : null;
               const roleInfo = heroRole ? ROLE_MAP[heroRole] : null;
-              const buildSlots = build.hero_build?.slots || [];
-              const buildItems = buildSlots
-                .map((s) => itemMap[s.item_id])
-                .filter(Boolean)
-                .slice(0, 6);
+              const buildItems = getBuildItems(build, itemMap, 6);
+              const buildKey =
+                build.hero_build?.hero_build_id ??
+                build.hero_build?.origin_build_id ??
+                `${build.hero_build?.hero_id || "hero"}-${i}`;
 
               if (viewMode === "grid") {
                 return (
                   <div
-                    key={i}
+                    key={buildKey}
                     className={`glass-card build-card ${isSelected ? "build-card-selected" : ""} ${compareMode ? "build-card-compare" : ""}`}
                   >
                     {compareMode && (
@@ -451,7 +473,7 @@ export default function Builds() {
               // List view
               return (
                 <div
-                  key={i}
+                  key={buildKey}
                   className={`glass-card build-list-item ${isSelected ? "build-card-selected" : ""} ${compareMode ? "build-card-compare" : ""}`}
                 >
                   {compareMode && (
@@ -551,7 +573,7 @@ export default function Builds() {
             </div>
           )}
         </div>
-      )}
+      ) : null}
 
       {/* Build Comparison Modal */}
       {isComparisonModalOpen && (
