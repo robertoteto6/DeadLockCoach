@@ -28,17 +28,23 @@
 - **Styling:** Plain CSS with custom properties (dark theme). Co-located `.css` files per page/component. No CSS-in-JS.
 - **UI locale:** Spanish (ES) — all UI text, errors, toasts, breadcrumbs.
 
+## Runtime / tooling
+
+- **Recommended Node:** `24` (Active LTS). Also supported: `22.13+` (Maintenance LTS).
+- **Pinned files:** `.nvmrc` and `.node-version` → `24`. `package.json` → `engines.node` + `packageManager` (`npm@11.6.2`).
+- **`.npmrc`:** `engine-strict=true` (install fails outside engines), `fund=false`.
+- **CI:** matrix `22.x` + `24.x` with plain `npm ci` (no `--legacy-peer-deps`).
+
 ## Project quirks
 
 - **Module system:** `package.json` has `"type": "module"` (ESM). Electron files (`electron/*.cjs`) and `scripts/create-icon.cjs` use `.cjs` (CommonJS).
 - **Vite + Vitest configs are separate files** (`vite.config.js` / `vitest.config.js`). Vitest duplicates the React plugin.
 - **TypeScript only in `src/api/`** — all pages/components are JSX. `checkJs: false`, `allowJs: true`.
-- **`npm ci --legacy-peer-deps`** in CI. Local install may need the same flag.
 - **Vite proxy in dev:** `/deadlock-api` → `https://api.deadlock-api.com`, `/deadlock-assets` → `https://assets.deadlock-api.com`. In production calls go direct.
 - **Env vars** (see `.env.example`): `VITE_API_BASE_URL`, `VITE_ASSETS_BASE_URL`, `VITE_STEAM_API_KEY`. Empty = uses Vite proxy in dev.
 - **Test mocks** (`src/test/setup.js`): stubs `localStorage`, `IntersectionObserver`, `matchMedia`.
 - **Tests co-located** in `__tests__/` dir next to source files.
-- **ESLint allows** `console.warn` and `console.error` only; disallows `console.log`.
+- **ESLint allows** `console.warn` and `console.error` only; disallows `console.log`. ESLint uses `react/jsx-uses-vars` so JSX identifiers count as used.
 - **Husky hooks** are auto-generated on `npm install`. The `.husky/_/` dir is gitignored.
 - **Plans dir** (`plans/`) is versioned but currently empty.
 

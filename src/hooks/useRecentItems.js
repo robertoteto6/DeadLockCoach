@@ -21,11 +21,11 @@ export function useRecentItems() {
       const filtered = prev.filter((entry) => String(entry.id) !== String(item.id));
       return [{ ...item }, ...filtered].slice(0, MAX_RECENT_ITEMS);
     });
-  }, []);
+  }, [setRecentItems]);
 
   const removeRecentItem = useCallback((itemId) => {
     setRecentItems((prev) => prev.filter((entry) => String(entry.id) !== String(itemId)));
-  }, []);
+  }, [setRecentItems]);
 
   return { recentItems, addRecentItem, removeRecentItem };
 }

@@ -1,5 +1,6 @@
 import js from "@eslint/js";
 import globals from "globals";
+import react from "eslint-plugin-react";
 import reactHooks from "eslint-plugin-react-hooks";
 import reactRefresh from "eslint-plugin-react-refresh";
 import jsxA11y from "eslint-plugin-jsx-a11y";
@@ -34,13 +35,20 @@ export default defineConfig([
   {
     files: ["src/**/*.{js,jsx}"],
     plugins: {
+      react,
       "jsx-a11y": jsxA11y,
     },
     languageOptions: {
       globals: globals.browser,
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
+    settings: {
+      react: { version: "detect" },
+    },
     rules: {
+      // Mark identifiers used only in JSX as "used" (React 17+ automatic runtime).
+      "react/jsx-uses-vars": "error",
+      "react/jsx-uses-react": "off",
       "no-unused-vars": ["warn", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
       "no-console": ["warn", { allow: ["warn", "error"] }],
       eqeqeq: ["warn", "smart"],
@@ -59,13 +67,19 @@ export default defineConfig([
   {
     files: ["src/**/*.{ts,tsx}"],
     plugins: {
+      react,
       "jsx-a11y": jsxA11y,
     },
     languageOptions: {
       globals: globals.browser,
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
+    settings: {
+      react: { version: "detect" },
+    },
     rules: {
+      "react/jsx-uses-vars": "error",
+      "react/jsx-uses-react": "off",
       "@typescript-eslint/no-explicit-any": "off",
       "@typescript-eslint/no-unused-vars": [
         "warn",

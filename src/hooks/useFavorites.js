@@ -69,7 +69,7 @@ export function useFavorites() {
     if (isAdded && trackOnAdd) {
       trackFavorite();
     }
-  }, [trackFavorite]);
+  }, [setFavorites, trackFavorite]);
 
   const toggleHero = useCallback((heroId) => toggleGeneric("heroes", heroId, true), [toggleGeneric]);
   const toggleBuild = useCallback((buildId) => toggleGeneric("builds", buildId, true), [toggleGeneric]);
@@ -92,7 +92,7 @@ export function useFavorites() {
         [id]: note,
       },
     }));
-  }, []);
+  }, [setNotes]);
 
   const getNote = useCallback((type, id) => notes[type]?.[id] || '', [notes]);
 
@@ -103,7 +103,7 @@ export function useFavorites() {
         Object.entries(prev[type] || {}).filter(([k]) => k !== String(id))
       ),
     }));
-  }, []);
+  }, [setNotes]);
 
   // Categories functionality
   const setCategory = useCallback((type, id, category) => {
@@ -114,7 +114,7 @@ export function useFavorites() {
         [id]: category,
       },
     }));
-  }, []);
+  }, [setCategories]);
 
   const getCategory = useCallback((type, id) => categories[type]?.[id] || null, [categories]);
 
@@ -125,7 +125,7 @@ export function useFavorites() {
         Object.entries(prev[type] || {}).filter(([k]) => k !== String(id))
       ),
     }));
-  }, []);
+  }, [setCategories]);
 
   const getAllCategories = useCallback((type) => {
     const cats = new Set();
@@ -158,13 +158,13 @@ export function useFavorites() {
     if (isAdded) {
       trackFavorite();
     }
-  }, [trackFavorite]);
+  }, [setPlayerProfiles, trackFavorite]);
 
   const removePlayerProfile = useCallback((accountId) => {
     setPlayerProfiles((prev) =>
       prev.filter((profile) => String(profile.accountId) !== String(accountId))
     );
-  }, []);
+  }, [setPlayerProfiles]);
 
   const isPlayerFavorite = useCallback(
     (accountId) =>

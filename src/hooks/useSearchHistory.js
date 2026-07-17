@@ -28,16 +28,16 @@ export function useSearchHistory() {
       { query: normalizedQuery, result, timestamp: Date.now() },
       ...normalizeHistory(prev).filter((item) => item.query.toLowerCase() !== normalizedQuery.toLowerCase()),
     ].slice(0, MAX_HISTORY));
-  }, []);
+  }, [setHistory]);
 
   const clearHistory = useCallback(() => {
     setHistory([]);
-  }, []);
+  }, [setHistory]);
 
   const removeFromHistory = useCallback((query) => {
     if (typeof query !== 'string') return;
     setHistory((prev) => normalizeHistory(prev).filter((item) => item.query.toLowerCase() !== query.toLowerCase()));
-  }, []);
+  }, [setHistory]);
 
   return { history, addToHistory, clearHistory, removeFromHistory };
 }

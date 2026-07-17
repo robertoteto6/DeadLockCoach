@@ -21,15 +21,15 @@ export function useRecentHeroes() {
       const filtered = prev.filter((item) => String(item.id) !== String(hero.id));
       return [{ ...hero }, ...filtered].slice(0, MAX_RECENT);
     });
-  }, []);
+  }, [setRecentHeroes]);
 
   const clearRecentHeroes = useCallback(() => {
     setRecentHeroes([]);
-  }, []);
+  }, [setRecentHeroes]);
 
   const removeRecentHero = useCallback((heroId) => {
     setRecentHeroes((prev) => prev.filter((item) => String(item.id) !== String(heroId)));
-  }, []);
+  }, [setRecentHeroes]);
 
   return {
     recentHeroes,

@@ -1,8 +1,2 @@
-# Run linting
-npm run lint
-
-# Run typecheck
-npm run typecheck
-
-# Run tests
-npm run test:run
+# Full quality gate (lint + typecheck + tests)
+npm run check

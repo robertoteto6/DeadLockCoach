@@ -55,11 +55,12 @@ describe("HeroCard", () => {
   it("opens the hero in normal mode", () => {
     const onClick = vi.fn();
     const onCompareToggle = vi.fn();
-    const { container } = render(
+    render(
       <HeroCard hero={hero} stats={stats} onClick={onClick} onCompareToggle={onCompareToggle} />
     );
 
-    fireEvent.click(container.querySelector(".hero-card"));
+    // Activation lives on the inner main button (article is not the interactive target).
+    fireEvent.click(screen.getByRole("button", { name: "Ver detalles de Haze" }));
 
     expect(onClick).toHaveBeenCalledTimes(1);
     expect(onCompareToggle).not.toHaveBeenCalled();
@@ -79,9 +80,7 @@ describe("HeroCard", () => {
       />
     );
 
-    fireEvent.keyDown(screen.getByRole("button", { name: "Deseleccionar Haze para comparar" }), {
-      key: "Enter",
-    });
+    fireEvent.click(screen.getByRole("button", { name: "Deseleccionar Haze para comparar" }));
 
     expect(onCompareToggle).toHaveBeenCalledTimes(1);
     expect(onClick).not.toHaveBeenCalled();

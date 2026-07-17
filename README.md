@@ -82,7 +82,17 @@ electron/
 
 ## Instalación
 
-Requiere Node.js `20.19+` (rama 20), `22.13+` (rama 22) o `24+`, y npm `10+`.
+**Recomendado:** Node.js **24** (Active LTS) y npm **11+**.
+
+También soportado: Node.js **22.13+** (Maintenance LTS) con npm **10.9+**.
+
+Las versiones se fijan en `.nvmrc` / `.node-version` (`24`). Con [nvm](https://github.com/nvm-sh/nvm), [fnm](https://github.com/Schniz/fnm) o [nvm-windows](https://github.com/coreybutler/nvm-windows):
+
+```bash
+nvm install
+nvm use
+# o: fnm use
+```
 
 ```bash
 npm install
