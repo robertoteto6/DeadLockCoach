@@ -14,7 +14,7 @@ const statValue = (stat, primary, fallback) => stat?.[primary] ?? stat?.[fallbac
 
 export function exportToCSV(data, filename, headers) {
   if (!data || data.length === 0) {
-    console.warn("No data to export");
+    console.warn("No hay datos para exportar");
     return;
   }
 

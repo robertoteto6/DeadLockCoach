@@ -1,9 +1,42 @@
+const ARRAY_WRAPPER_KEYS = [
+  "data",
+  "items",
+  "heroes",
+  "stats",
+  "patches",
+  "matches",
+  "leaderboard",
+  "results",
+];
+
+/**
+ * Normalize API payloads that wrap lists or use id-keyed maps into a plain array.
+ * @param {*} value
+ * @returns {Array}
+ */
 export function asArray(value) {
   if (Array.isArray(value)) return value;
   if (!value || typeof value !== "object") return [];
-  for (const key of ["data", "items", "heroes", "stats", "patches", "matches", "leaderboard", "results"]) {
+
+  for (const key of ARRAY_WRAPPER_KEYS) {
     if (Array.isArray(value[key])) return value[key];
   }
+
+  // Id/name-keyed entity maps (e.g. { "1": { id: 1, name: "Haze" }, ... })
+  const values = Object.values(value);
+  if (
+    values.length > 0 &&
+    values.every(
+      (entry) =>
+        entry &&
+        typeof entry === "object" &&
+        !Array.isArray(entry) &&
+        ("id" in entry || "name" in entry || "hero_id" in entry || "item_id" in entry)
+    )
+  ) {
+    return values;
+  }
+
   return [];
 }
 
@@ -73,6 +106,36 @@ export function writeStorageJSON(key, value) {
   } catch {
     // Ignore storage failures
   }
+}
+
+/**
+ * Read JSON from the canonical key, migrating a legacy key once if present.
+ * Keeps user preferences when storage keys are renamed/prefixed.
+ * @param {string} key - preferred key (usually `deadlockcoach_*`)
+ * @param {string|string[]} legacyKeys - previous key(s) to migrate from
+ * @param {*} fallback
+ * @returns {*}
+ */
+export function readStorageJSONMigrated(key, legacyKeys = [], fallback = null) {
+  const primary = readStorageJSON(key, null);
+  if (primary !== null && primary !== undefined) return primary;
+
+  const candidates = Array.isArray(legacyKeys) ? legacyKeys : [legacyKeys];
+  for (const legacyKey of candidates) {
+    if (!legacyKey || legacyKey === key) continue;
+    const legacyValue = readStorageJSON(legacyKey, null);
+    if (legacyValue !== null && legacyValue !== undefined) {
+      writeStorageJSON(key, legacyValue);
+      try {
+        if (typeof window !== "undefined") window.localStorage.removeItem(legacyKey);
+      } catch {
+        /* ignore */
+      }
+      return legacyValue;
+    }
+  }
+
+  return fallback;
 }
 
 const URL_OBJECTS_TO_REVOKE = new Set();

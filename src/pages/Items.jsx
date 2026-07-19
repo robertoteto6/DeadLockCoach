@@ -14,9 +14,23 @@ import Breadcrumb from "../components/common/Breadcrumb";
 import Pagination from "../components/common/Pagination";
 import ItemCard from "../components/common/ItemCard";
 import { exportItems, exportItemsJSON } from "../utils/exportItemsData";
-import { asArray, readStorageJSON, writeStorageJSON } from "../utils/shared";
+import {
+  asArray,
+  readStorageJSONMigrated,
+  writeStorageJSON,
+} from "../utils/shared";
 import useKeyboardShortcuts from "../hooks/useKeyboardShortcuts";
 import "./Items.css";
+
+const ITEMS_FILTERS_KEY = "deadlockcoach_itemsFilters";
+const ITEMS_FILTERS_LEGACY_KEY = "itemsFilters";
+const ITEM_FILTER_PRESETS_KEY = "deadlockcoach_itemFilterPresets";
+const ITEM_FILTER_PRESETS_LEGACY_KEY = "itemFilterPresets";
+
+const readItemFilters = () =>
+  readStorageJSONMigrated(ITEMS_FILTERS_KEY, ITEMS_FILTERS_LEGACY_KEY, {}) || {};
+const readItemFilterPresets = () =>
+  asArray(readStorageJSONMigrated(ITEM_FILTER_PRESETS_KEY, ITEM_FILTER_PRESETS_LEGACY_KEY, []));
 
 const parsePositivePage = (value) => {
   const page = Number.parseInt(value || "1", 10);
@@ -72,7 +86,7 @@ export default function Items() {
     }
     const hasUrlParams = searchParams.toString().length > 0;
     if (!hasUrlParams) {
-      const filters = readStorageJSON("itemsFilters", {});
+      const filters = readItemFilters();
       if (filters[filterKey] !== undefined) return filters[filterKey];
     }
     return defaultValue;
@@ -117,9 +131,7 @@ export default function Items() {
   const [minMatches, setMinMatches] = useState(() =>
     normalizeNumericFilter(getInitialValue("minMatches", "minMatches", ""))
   );
-  const [filterPresets, setFilterPresets] = useState(() =>
-    asArray(readStorageJSON("itemFilterPresets", []))
-  );
+  const [filterPresets, setFilterPresets] = useState(() => readItemFilterPresets());
   const [selectedPreset, setSelectedPreset] = useState(null);
   const PAGE_SIZE = viewMode === "grid" ? 24 : 50;
 
@@ -150,7 +162,7 @@ export default function Items() {
   // Build sorted item list
   const itemList = useMemo(() => {
     if (!items) return [];
-    let list = Object.values(items).filter(
+    let list = asArray(items).filter(
       (i) =>
         i?.name &&
         i.id &&
@@ -282,7 +294,7 @@ export default function Items() {
       maxCost,
       minMatches,
     };
-    writeStorageJSON("itemsFilters", filters);
+    writeStorageJSON(ITEMS_FILTERS_KEY, filters);
   }, [
     search,
     categoryFilter,
@@ -343,9 +355,9 @@ export default function Items() {
       minMatches,
     };
 
-    const savedPresets = asArray(readStorageJSON("itemFilterPresets", []));
+    const savedPresets = readItemFilterPresets();
     savedPresets.push(preset);
-    writeStorageJSON("itemFilterPresets", savedPresets);
+    writeStorageJSON(ITEM_FILTER_PRESETS_KEY, savedPresets);
     setFilterPresets(savedPresets);
     success(`Preset "${presetName}" guardado`);
   }, [
@@ -381,9 +393,9 @@ export default function Items() {
   const deleteFilterPreset = useCallback(
     (presetId) => {
       if (window.confirm("¿Estás seguro de que deseas eliminar este preset de filtros?")) {
-        const savedPresets = asArray(readStorageJSON("itemFilterPresets", []));
+        const savedPresets = readItemFilterPresets();
         const filtered = savedPresets.filter((p) => p.id !== presetId);
-        writeStorageJSON("itemFilterPresets", filtered);
+        writeStorageJSON(ITEM_FILTER_PRESETS_KEY, filtered);
         setFilterPresets(filtered);
         if (selectedPreset === presetId) setSelectedPreset(null);
         info("Preset eliminado");

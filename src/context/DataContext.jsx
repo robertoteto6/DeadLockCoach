@@ -7,6 +7,7 @@ import {
   invalidateCache,
   getApiVersion,
 } from "../api/deadlockApi";
+import { asArray } from "../utils/shared";
 
 const DataContext = createContext(null);
 
@@ -41,19 +42,17 @@ export function DataProvider({ children }) {
   } = useApi(fetchHeroStats, []);
 
   const heroMap = useMemo(() => {
-    if (!heroes) return {};
     const map = {};
-    Object.values(heroes).forEach((h) => {
-      if (h?.id) map[h.id] = h;
+    asArray(heroes).forEach((h) => {
+      if (h?.id != null) map[h.id] = h;
     });
     return map;
   }, [heroes]);
 
   const itemMap = useMemo(() => {
-    if (!items) return {};
     const map = {};
-    Object.values(items).forEach((i) => {
-      if (i?.id) map[i.id] = i;
+    asArray(items).forEach((i) => {
+      if (i?.id != null) map[i.id] = i;
     });
     return map;
   }, [items]);
@@ -74,11 +73,11 @@ export function DataProvider({ children }) {
       refreshAll();
     };
     const handleOffline = () => setIsOffline(true);
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
     return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
     };
   }, [refreshAll]);
 

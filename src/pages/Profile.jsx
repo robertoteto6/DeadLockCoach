@@ -1,13 +1,12 @@
 import { useState, useMemo, useEffect, useRef } from "react";
-import { useApi } from "../hooks/useApi";
 import { useLazyApi } from "../hooks/useApi";
 import { useFavorites } from "../hooks/useFavorites";
 import { useAchievements } from "../hooks/useAchievements";
+import { useData } from "../context/DataContext";
 import {
   searchSteamPlayer,
   getPlayerMatchHistory,
   getPlayerHeroStats,
-  getHeroes,
   getSteamProfiles,
   getPlayerMMRHistory,
   getMMRDistribution,
@@ -30,7 +29,7 @@ import { useToast } from "../components/common/Toast";
 import "./Profile.css";
 
 export default function Profile() {
-  const { data: heroes } = useApi(getHeroes);
+  const { heroMap } = useData();
   const { success, info } = useToast();
   const { addPlayerProfile, removePlayerProfile, isPlayerFavorite } = useFavorites();
   const { trackProfileView, trackComparison } = useAchievements();
@@ -167,15 +166,6 @@ export default function Profile() {
     }, 500);
     return () => clearTimeout(debounceRef.current);
   }, [searchQuery, doSearch]);
-
-  const heroMap = useMemo(() => {
-    if (!heroes) return {};
-    const map = {};
-    Object.values(heroes).forEach((h) => {
-      map[h.id] = h;
-    });
-    return map;
-  }, [heroes]);
 
   const handleSearch = async () => {
     if (!searchQuery.trim()) return;

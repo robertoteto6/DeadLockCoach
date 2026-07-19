@@ -88,7 +88,9 @@ function executeFetch({
       if (isStale() || (!isTimeout && (controller.signal.aborted || isManualAbort))) return;
       if (!isCurrentController() || !mountedRef.current) return;
       setError(
-        err instanceof ApiError ? err.toUserMessage() : err.message || "Failed to fetch data"
+        err instanceof ApiError
+          ? err.toUserMessage()
+          : err.message || "Error al cargar los datos"
       );
       setLoadingStage("Error al cargar");
       setLoading(false);
@@ -162,34 +164,41 @@ export function useApi(fetchFn, deps = [], optionsOrLoadingContext = "Cargando d
     }
   }, [enabled]);
 
-  const runFetch = useCallback(() => {
-    if (abortRef.current) {
-      abortRef.current.abort();
-    }
-    const controller = new AbortController();
-    abortRef.current = controller;
-    const staleRef = { current: false };
+  const runFetch = useCallback(
+    ({ isRetry = false } = {}) => {
+      if (abortRef.current) {
+        abortRef.current.abort();
+      }
+      const controller = new AbortController();
+      abortRef.current = controller;
+      const staleRef = { current: false };
 
-    setError(null);
-    setRetryCount(0);
-    setLoadingStage(loadingContextRef.current);
-    setLoadingProgress(10);
+      setError(null);
+      if (isRetry) {
+        setRetryCount((count) => count + 1);
+      } else {
+        setRetryCount(0);
+      }
+      setLoadingStage(loadingContextRef.current);
+      setLoadingProgress(10);
 
-    return executeFetch({
-      controller,
-      staleRef,
-      abortRef,
-      fetchFn: (opts) => fetchFnRef.current({ ...opts, skipCache }),
-      setError,
-      setLoading,
-      setLoadingStage,
-      setLoadingProgress,
-      setData,
-    });
-  }, [skipCache]);
+      return executeFetch({
+        controller,
+        staleRef,
+        abortRef,
+        fetchFn: (opts) => fetchFnRef.current({ ...opts, skipCache }),
+        setError,
+        setLoading,
+        setLoadingStage,
+        setLoadingProgress,
+        setData,
+      });
+    },
+    [skipCache]
+  );
 
   const refetch = useCallback(() => {
-    runFetch();
+    runFetch({ isRetry: true });
   }, [runFetch]);
 
   useEffect(() => {
@@ -197,7 +206,7 @@ export function useApi(fetchFn, deps = [], optionsOrLoadingContext = "Cargando d
       return;
     }
 
-    const { cleanup } = runFetch();
+    const { cleanup } = runFetch({ isRetry: false });
 
     return () => {
       cleanup();
@@ -205,7 +214,6 @@ export function useApi(fetchFn, deps = [], optionsOrLoadingContext = "Cargando d
         abortRef.current.abort();
       }
     };
-
   }, [enabled, runFetch, depsVersion]);
 
   return { data, loading, error, refetch, retryCount, loadingStage, loadingProgress };
@@ -275,7 +283,9 @@ export function useLazyApi(fetchFn, optionsOrLoadingContext = "Cargando...") {
         if (err instanceof ApiError && err.kind === "abort") return;
         if (mountedRef.current && requestIdRef.current === requestId) {
           setError(
-            err instanceof ApiError ? err.toUserMessage() : err.message || "Failed to fetch data"
+            err instanceof ApiError
+              ? err.toUserMessage()
+              : err.message || "Error al cargar los datos"
           );
           setLoadingStage("Error al cargar");
         }

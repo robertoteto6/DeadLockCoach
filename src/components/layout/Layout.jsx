@@ -29,21 +29,30 @@ export default function Layout() {
   const [customAnnouncement, setCustomAnnouncement] = useState(null);
   const { newAchievement, dismissNewAchievement } = useAchievements();
 
-  const defaultAnnouncement = useMemo(() => {
+  const pageTitle = useMemo(() => {
     const segments = location.pathname.split("/").filter(Boolean);
     const base = segments[0] || "";
     const path = `/${base}`;
-    const title =
-      base === "heroes" && segments.length > 1
-        ? "Detalle de héroe"
-        : pageTitles[path] || "Página";
-    return `Navegando a: ${title}`;
+    if (base === "heroes" && segments.length > 1) return "Detalle de héroe";
+    return pageTitles[path] || "Página";
   }, [location.pathname]);
+
+  const defaultAnnouncement = useMemo(() => `Navegando a: ${pageTitle}`, [pageTitle]);
 
   const announcement =
     customAnnouncement?.pathname === location.pathname
       ? customAnnouncement.message
       : defaultAnnouncement;
+
+  // Keep the browser tab title in sync with the current page / hero name
+  useEffect(() => {
+    const customTitle =
+      customAnnouncement?.pathname === location.pathname
+        ? customAnnouncement.message.replace(/^Navegando a:\s*/, "")
+        : null;
+    const title = customTitle || pageTitle;
+    document.title = title ? `${title} · DeadLockCoach` : "DeadLockCoach";
+  }, [customAnnouncement, location.pathname, pageTitle]);
 
   useEffect(() => {
     const handleUpdateTitle = (e) => {

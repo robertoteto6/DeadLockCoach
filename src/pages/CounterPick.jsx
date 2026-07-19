@@ -11,12 +11,20 @@ import Breadcrumb from "../components/common/Breadcrumb";
 import { useToast } from "../components/common/Toast";
 import ImageWithFallback from "../components/common/ImageWithFallback";
 import { useAchievements } from "../hooks/useAchievements";
-import { asArray, getMatchCount, clamp, readStorageJSON, writeStorageJSON } from "../utils/shared";
+import {
+  asArray,
+  getMatchCount,
+  clamp,
+  readStorageJSONMigrated,
+  writeStorageJSON,
+} from "../utils/shared";
 import "./CounterPick.css";
 
 const MAX_SELECTED_ENEMIES = 6;
 const MIN_COUNTER_MATCHES = 50;
 const MAX_RECOMMENDATIONS = 12;
+const COUNTER_PICK_HISTORY_KEY = "deadlockcoach_counterPickHistory";
+const COUNTER_PICK_HISTORY_LEGACY_KEY = "counterPickHistory";
 
 function getCounterWinRate(entry) {
   const matches = getMatchCount(entry);
@@ -109,12 +117,16 @@ export default function CounterPick() {
 
   const [selectedEnemies, setSelectedEnemies] = useState([]);
   const [search, setSearch] = useState("");
-  const [history, setHistory] = useState(() => normalizeHistory(readStorageJSON("counterPickHistory", [])));
+  const [history, setHistory] = useState(() =>
+    normalizeHistory(
+      readStorageJSONMigrated(COUNTER_PICK_HISTORY_KEY, COUNTER_PICK_HISTORY_LEGACY_KEY, [])
+    )
+  );
   const [showHistory, setShowHistory] = useState(false);
 
   // Save history to localStorage
   useEffect(() => {
-    writeStorageJSON("counterPickHistory", history);
+    writeStorageJSON(COUNTER_PICK_HISTORY_KEY, history);
   }, [history]);
 
   const heroList = useMemo(() => {

@@ -16,8 +16,19 @@ import Pagination from "../components/common/Pagination";
 import Confetti from "../components/common/Confetti";
 import { getHeroRole, analyzeWinRate } from "../utils/coachingEngine";
 import { exportHeroes, exportHeroesJSON } from "../utils/exportData";
-import { asArray, readStorageJSON, writeStorageJSON } from "../utils/shared";
+import {
+  asArray,
+  readStorageJSON,
+  readStorageJSONMigrated,
+  writeStorageJSON,
+} from "../utils/shared";
 import "./Heroes.css";
+
+const HERO_FILTER_PRESETS_KEY = "deadlockcoach_heroFilterPresets";
+const HERO_FILTER_PRESETS_LEGACY_KEY = "heroFilterPresets";
+
+const readHeroFilterPresets = () =>
+  asArray(readStorageJSONMigrated(HERO_FILTER_PRESETS_KEY, HERO_FILTER_PRESETS_LEGACY_KEY, []));
 
 const parsePositivePage = (value) => {
   const page = Number.parseInt(value || "1", 10);
@@ -87,9 +98,7 @@ export default function Heroes() {
   const [minPickRate, setMinPickRate] = useState(() =>
     getInitialValue("minPickRate", "minPickRate", "")
   );
-  const [filterPresets, setFilterPresets] = useState(() =>
-    asArray(readStorageJSON("heroFilterPresets", []))
-  );
+  const [filterPresets, setFilterPresets] = useState(() => readHeroFilterPresets());
   const [selectedPreset, setSelectedPreset] = useState(null);
   const [compareMode, setCompareMode] = useState(false);
   const [selectedHeroesForCompare, setSelectedHeroesForCompare] = useState([]);
@@ -115,18 +124,16 @@ export default function Heroes() {
   // Build stats map
   const statsMap = useMemo(() => {
     const map = {};
-    if (heroStats) {
-      heroStats.forEach((s) => {
-        map[s.hero_id] = s;
-      });
-    }
+    asArray(heroStats).forEach((s) => {
+      if (s?.hero_id != null) map[s.hero_id] = s;
+    });
     return map;
   }, [heroStats]);
 
   // Build sorted hero list
   const heroList = useMemo(() => {
     if (!heroes) return [];
-    let list = Object.values(heroes).filter((h) => h.name && h.id);
+    let list = asArray(heroes).filter((h) => h.name && h.id);
 
     // Filter by role
     if (roleFilter !== "all") {
@@ -289,10 +296,15 @@ export default function Heroes() {
 
   const shareCurrentView = useCallback(() => {
     const url = window.location.href;
-    navigator.clipboard.writeText(url).then(() => {
-      success("Enlace con filtros actuales copiado al portapapeles");
-    });
-  }, [success]);
+    navigator.clipboard
+      .writeText(url)
+      .then(() => {
+        success("Enlace con filtros actuales copiado al portapapeles");
+      })
+      .catch(() => {
+        showToast("No se pudo copiar el enlace al portapapeles");
+      });
+  }, [success, showToast]);
 
   const saveFilterPreset = useCallback(() => {
     const presetName = prompt("Nombre del preset de filtros:");
@@ -311,9 +323,9 @@ export default function Heroes() {
       minPickRate,
     };
 
-    const savedPresets = asArray(readStorageJSON("heroFilterPresets", []));
+    const savedPresets = readHeroFilterPresets();
     savedPresets.push(preset);
-    writeStorageJSON("heroFilterPresets", savedPresets);
+    writeStorageJSON(HERO_FILTER_PRESETS_KEY, savedPresets);
     setFilterPresets(savedPresets);
     setConfettiTrigger(true);
     setTimeout(() => setConfettiTrigger(false), 100);
@@ -371,9 +383,9 @@ export default function Heroes() {
           "¿Estás seguro de que deseas eliminar este preset de filtros? Esta acción no se puede deshacer."
         )
       ) {
-        const savedPresets = asArray(readStorageJSON("heroFilterPresets", []));
+        const savedPresets = readHeroFilterPresets();
         const filtered = savedPresets.filter((p) => p.id !== presetId);
-        writeStorageJSON("heroFilterPresets", filtered);
+        writeStorageJSON(HERO_FILTER_PRESETS_KEY, filtered);
         setFilterPresets(filtered);
         if (selectedPreset === presetId) setSelectedPreset(null);
         info("Preset eliminado");
@@ -533,7 +545,7 @@ export default function Heroes() {
   }, [heroList, statsMap, heroStats, success]);
 
   const exportPresets = useCallback(() => {
-    const presetsToExport = asArray(readStorageJSON("heroFilterPresets", []));
+    const presetsToExport = readHeroFilterPresets();
     const blob = new Blob([JSON.stringify(presetsToExport, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -561,9 +573,9 @@ export default function Heroes() {
             showToast("Formato de archivo inválido");
             return;
           }
-          const savedPresets = asArray(readStorageJSON("heroFilterPresets", []));
+          const savedPresets = readHeroFilterPresets();
           const merged = [...savedPresets, ...importedPresets.filter((p) => p.name && p.id)];
-          writeStorageJSON("heroFilterPresets", merged);
+          writeStorageJSON(HERO_FILTER_PRESETS_KEY, merged);
           setFilterPresets(merged);
           success(`${importedPresets.length} presets importados correctamente`);
         } catch {

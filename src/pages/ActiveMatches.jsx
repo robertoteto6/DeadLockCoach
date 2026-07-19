@@ -1,6 +1,7 @@
-import { useMemo, useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useApi } from "../hooks/useApi";
-import { getActiveMatches, getHeroes, getHeroImageUrl, getMatchLiveUrl } from "../api/deadlockApi";
+import { useData } from "../context/DataContext";
+import { getActiveMatches, getHeroImageUrl, getMatchLiveUrl } from "../api/deadlockApi";
 import { PageLoader } from "../components/common/LoadingSkeleton";
 import ErrorMessage from "../components/common/ErrorMessage";
 import Breadcrumb from "../components/common/Breadcrumb";
@@ -55,7 +56,7 @@ export default function ActiveMatches() {
     refetch: refetchMatches,
   } = useApi(getActiveMatches);
 
-  const { data: heroes, loading: heroesLoading } = useApi(getHeroes);
+  const { heroMap, heroesLoading } = useData();
   const matchList = asArray(matches);
   const totalPages = Math.ceil(matchList.length / MATCHES_PER_PAGE);
   const currentPage = Math.min(page, Math.max(totalPages, 1));
@@ -65,17 +66,6 @@ export default function ActiveMatches() {
   );
 
   const loading = matchesLoading || heroesLoading;
-
-  // Build hero map
-  const heroMap = useMemo(() => {
-    const map = {};
-    if (heroes) {
-      Object.values(heroes).forEach((h) => {
-        map[h.id] = h;
-      });
-    }
-    return map;
-  }, [heroes]);
 
   const handleWatchMatch = async (matchId) => {
     try {

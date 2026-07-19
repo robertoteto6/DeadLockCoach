@@ -27,8 +27,8 @@ export function UpdateNotifier() {
     };
 
     const handleUpdateError = (err) => {
-      console.error("Update error:", err);
-      setError(err.message || "Error checking for updates");
+      console.error("Error de actualización:", err);
+      setError(err.message || "Error al buscar actualizaciones");
     };
 
     const handleDownloadProgress = (progress) => {

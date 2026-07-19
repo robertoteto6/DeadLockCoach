@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
-import { isOnline } from '../../api/deadlockApi';
-import './OfflineIndicator.css';
+import { useState, useEffect } from "react";
+import { isOnline } from "../../api/deadlockApi";
+import "./OfflineIndicator.css";
 
 export default function OfflineIndicator() {
   const [online, setOnline] = useState(isOnline());
@@ -9,12 +9,12 @@ export default function OfflineIndicator() {
     const handleOnline = () => setOnline(true);
     const handleOffline = () => setOnline(false);
 
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
 
     return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
     };
   }, []);
 
@@ -22,8 +22,10 @@ export default function OfflineIndicator() {
 
   return (
     <div className="offline-indicator" role="status" aria-live="polite">
-      <span className="offline-icon">📡</span>
-      <span className="offline-text">Modo sin conexión - Mostrando datos en caché</span>
+      <span className="offline-icon" aria-hidden="true">
+        📡
+      </span>
+      <span className="offline-text">Modo sin conexión — mostrando datos en caché</span>
     </div>
   );
 }

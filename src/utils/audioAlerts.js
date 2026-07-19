@@ -35,14 +35,14 @@ class AudioAlertSystem {
     try {
       localStorage.setItem("deadlockcoach_sound_enabled", enabled.toString());
     } catch (e) {
-      console.warn("Failed to save sound preference:", e);
+      console.warn("No se pudo guardar la preferencia de sonido:", e);
     }
   }
 
   init() {
     const AudioContextConstructor = getAudioContext();
     if (!AudioContextConstructor) {
-      console.warn("Web Audio API not supported");
+      console.warn("Web Audio API no soportada en este navegador");
       return false;
     }
 
@@ -91,7 +91,7 @@ class AudioAlertSystem {
       oscillator.start(now);
       oscillator.stop(now + duration / 1000 + 0.05);
     } catch (e) {
-      console.warn("Failed to play beep:", e);
+      console.warn("No se pudo reproducir el sonido:", e);
     }
   }
 

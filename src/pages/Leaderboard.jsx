@@ -1,9 +1,9 @@
 import { useState, useMemo, useCallback } from "react";
 import { useApi } from "../hooks/useApi";
+import { useData } from "../context/DataContext";
 import {
   getLeaderboard,
   getLeaderboardByHero,
-  getHeroes,
   getHeroImageUrl,
 } from "../api/deadlockApi";
 import { PageLoader } from "../components/common/LoadingSkeleton";
@@ -30,7 +30,7 @@ export default function Leaderboard() {
   const [selectedHero, setSelectedHero] = useState("");
   const PAGE_SIZE = 25;
 
-  const { data: heroes, loading: heroesLoading } = useApi(getHeroes);
+  const { heroes, heroMap, heroesLoading } = useData();
 
   const fetchGlobalLeaderboard = useCallback((opts) => getLeaderboard(region, opts), [region]);
 
@@ -56,19 +56,10 @@ export default function Leaderboard() {
   });
 
   const heroList = useMemo(() => {
-    if (!heroes) return [];
-    return Object.values(heroes)
-      .filter((h) => h.name)
+    return asArray(heroes)
+      .filter((h) => h?.name)
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [heroes]);
-
-  const heroMap = useMemo(() => {
-    const map = {};
-    heroList.forEach((hero) => {
-      map[hero.id] = hero;
-    });
-    return map;
-  }, [heroList]);
 
   const currentLeaderboard = viewMode === "hero" ? heroLeaderboard : leaderboard;
   const currentLeaderboardData = asArray(currentLeaderboard);

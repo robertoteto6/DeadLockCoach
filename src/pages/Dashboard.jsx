@@ -11,7 +11,13 @@ import { useNavigate } from "react-router-dom";
 import { useState, useMemo, useCallback } from "react";
 import { useTourContext } from "../components/common/TourContext";
 import { useAchievements } from "../hooks/useAchievements";
-import { readStorage, readStorageJSON, writeStorage, writeStorageJSON } from "../utils/shared";
+import {
+  asArray,
+  readStorage,
+  readStorageJSON,
+  writeStorage,
+  writeStorageJSON,
+} from "../utils/shared";
 import "./Dashboard.css";
 
 const DASHBOARD_WIDGET_ORDER_KEY = "deadlockcoach_dashboardWidgetOrder";
@@ -43,11 +49,12 @@ const formatPatchDate = (value) => {
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const { heroes, heroStats, heroesLoading, statsLoading, heroesError, statsError } = useData();
+  const { heroes, heroMap, heroStats, heroesLoading, statsLoading, heroesError, statsError } =
+    useData();
   const { trackTourComplete } = useAchievements();
   const fetchPatches = useCallback((opts) => getPatches(opts), []);
   const { data: patches, error: patchesError, refetch: refetchPatches } = useApi(fetchPatches);
-  
+
   const fetchGameStats = useCallback((opts) => getGameStats(undefined, opts), []);
   const { data: gameStats, error: gameStatsError, loading: gameStatsLoading } = useApi(fetchGameStats);
 
@@ -68,35 +75,9 @@ export default function Dashboard() {
   const loading = heroesLoading || statsLoading;
   const error = heroesError || statsError || patchesError || gameStatsError || badgeDistError;
 
-  const heroesList = useMemo(() => {
-    if (Array.isArray(heroes)) return heroes;
-    if (heroes && Array.isArray(heroes.data)) return heroes.data;
-    if (heroes && Array.isArray(heroes.heroes)) return heroes.heroes;
-    if (heroes && typeof heroes === "object") return Object.values(heroes);
-    return [];
-  }, [heroes]);
-
-  const patchesList = useMemo(() => {
-    if (Array.isArray(patches)) return patches;
-    if (patches && Array.isArray(patches.data)) return patches.data;
-    if (patches && Array.isArray(patches.patches)) return patches.patches;
-    return [];
-  }, [patches]);
-
-  const heroMap = useMemo(() => {
-    const map = {};
-    heroesList.forEach((hero) => {
-      map[hero.id] = hero;
-    });
-    return map;
-  }, [heroesList]);
-
-  const heroStatsList = useMemo(() => {
-    if (Array.isArray(heroStats)) return heroStats;
-    if (heroStats && Array.isArray(heroStats.data)) return heroStats.data;
-    if (heroStats && Array.isArray(heroStats.stats)) return heroStats.stats;
-    return [];
-  }, [heroStats]);
+  const heroesList = useMemo(() => asArray(heroes), [heroes]);
+  const patchesList = useMemo(() => asArray(patches), [patches]);
+  const heroStatsList = useMemo(() => asArray(heroStats), [heroStats]);
 
   const tierList = useMemo(() => {
     const list = [];
