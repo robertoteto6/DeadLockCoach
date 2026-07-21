@@ -13,6 +13,13 @@
   max-width: 500px;
 }
 
+.profile-quick-access {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-top: var(--space-md);
+}
+
 .profile-search-results {
   margin-top: var(--space-lg);
 }

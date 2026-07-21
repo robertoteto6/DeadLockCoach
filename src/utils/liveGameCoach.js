@@ -7,6 +7,7 @@ import {
   getPhaseCounterTips,
 } from "./coachingEngine";
 import { predictWinChance } from "./predictWinChance";
+import { normalizeTeam as normalizeTeamShared } from "./shared";
 
 const TEAM_AMBER = "amber";
 const TEAM_SAPPHIRE = "sapphire";
@@ -29,19 +30,8 @@ const PHASE_GOALS = {
   ],
 };
 
-const normalizeTeam = (team) => {
-  if (
-    team === TEAM_AMBER ||
-    team === 0 ||
-    team === "0" ||
-    team === 2 ||
-    team === "2" ||
-    team === "Team0"
-  ) {
-    return TEAM_AMBER;
-  }
-  return TEAM_SAPPHIRE;
-};
+// Unknown team values fall back to sapphire to keep roster splits deterministic.
+const normalizeTeam = (team) => normalizeTeamShared(team) ?? TEAM_SAPPHIRE;
 
 const toText = (value) => {
   if (typeof value === "string" || typeof value === "number") return String(value);

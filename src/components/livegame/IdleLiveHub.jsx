@@ -1,4 +1,5 @@
 import { getHeroImageUrl } from "../../api/deadlockApi";
+import { isAmberPlayer, isSapphirePlayer } from "../../utils/shared";
 import { ActivityIcon, TrophyIcon } from "../common/Icon";
 import PlayerSetupPanel from "./PlayerSetupPanel";
 
@@ -79,28 +80,8 @@ export default function IdleLiveHub({
 
 function SpectatorMatchCard({ match, heroMap, onSpectate }) {
   const players = Array.isArray(match.players) ? match.players : [];
-  const amber = players.filter(
-    (player) =>
-      player.team === 0 ||
-      player.team === "0" ||
-      player.team === 2 ||
-      player.team === "amber" ||
-      player.team === "Team0" ||
-      player.team_parsed === "Team0" ||
-      player.team_id === 0 ||
-      player.team_id === 2
-  );
-  const sapphire = players.filter(
-    (player) =>
-      player.team === 1 ||
-      player.team === "1" ||
-      player.team === 3 ||
-      player.team === "sapphire" ||
-      player.team === "Team1" ||
-      player.team_parsed === "Team1" ||
-      player.team_id === 1 ||
-      player.team_id === 3
-  );
+  const amber = players.filter(isAmberPlayer);
+  const sapphire = players.filter(isSapphirePlayer);
 
   return (
     <article className="spectator-match-card">

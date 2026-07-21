@@ -27,17 +27,21 @@ import { LoadingSpinner } from "../components/common/LoadingSkeleton";
 import Breadcrumb from "../components/common/Breadcrumb";
 import { exportPlayerStats } from "../utils/exportData";
 import { useToast } from "../components/common/Toast";
-import { asArray, getMatchCount } from "../utils/shared";
+import { asArray, getMatchCount, readStorage, writeStorage } from "../utils/shared";
 import "./Profile.css";
+
+const LAST_PROFILE_KEY = "deadlockcoach_last_profile_id";
 
 export default function Profile() {
   const { heroMap } = useData();
   const { success, info } = useToast();
-  const { addPlayerProfile, removePlayerProfile, isPlayerFavorite } = useFavorites();
+  const { addPlayerProfile, removePlayerProfile, isPlayerFavorite, playerProfiles } =
+    useFavorites();
   const { trackProfileView, trackComparison } = useAchievements();
   const [searchParams, setSearchParams] = useSearchParams();
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get("id") || "");
   const [accountId, setAccountId] = useState("");
+  const [lastProfileId] = useState(() => readStorage(LAST_PROFILE_KEY, ""));
   const [activeTab, setActiveTab] = useState("stats");
   const [compareMode, setCompareMode] = useState(false);
   const [compareAccountId, setCompareAccountId] = useState("");
@@ -163,6 +167,7 @@ export default function Profile() {
       loadedAccountRef.current = normalizedId;
       setAccountId(normalizedId);
       setSearchParams({ id: normalizedId }, { replace: true });
+      writeStorage(LAST_PROFILE_KEY, normalizedId);
 
       await Promise.allSettled([
         fetchHistory(normalizedId),
@@ -325,11 +330,43 @@ export default function Profile() {
             onChange={(e) => setSearchQuery(e.target.value)}
             onKeyDown={handleKeyDown}
             id="player-search"
+            autoComplete="off"
+            aria-label="Buscar jugador por nombre de Steam o SteamID"
           />
-          <button className="btn btn-primary" onClick={handleSearch} disabled={searchLoading}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={handleSearch}
+            disabled={searchLoading}
+          >
             {searchLoading ? "..." : "Buscar"}
           </button>
         </div>
+
+        {!accountId && (lastProfileId || playerProfiles.length > 0) && (
+          <div className="profile-quick-access">
+            {lastProfileId && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => loadPlayerData(lastProfileId)}
+              >
+                ↩ Último perfil ({lastProfileId})
+              </button>
+            )}
+            {playerProfiles.slice(0, 4).map((profile) => (
+              <button
+                key={profile.accountId}
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => loadPlayerData(String(profile.accountId))}
+                title={profile.playerName || profile.accountId}
+              >
+                ⭐ {profile.playerName || profile.accountId}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Search Results */}
         {searchResultsList.length > 0 && !accountId && (

@@ -1,5 +1,5 @@
 import { getHeroRole } from "./coachingEngine";
-import { asArray, getMatchCount } from "./shared";
+import { asArray, getMatchCount, normalizeTeam } from "./shared";
 
 const DEFAULT_RESULT = {
   winChance: 50,
@@ -18,30 +18,6 @@ const DEFAULT_RESULT = {
     momentumFactor: 50,
   },
 };
-
-function normalizeTeam(team) {
-  if (
-    team === "amber" ||
-    team === 0 ||
-    team === "0" ||
-    team === 2 ||
-    team === "2" ||
-    team === "Team0"
-  ) {
-    return "amber";
-  }
-  if (
-    team === "sapphire" ||
-    team === 1 ||
-    team === "1" ||
-    team === 3 ||
-    team === "3" ||
-    team === "Team1"
-  ) {
-    return "sapphire";
-  }
-  return null;
-}
 
 function getElapsedSeconds(matchData) {
   if (Number.isFinite(Number(matchData?.duration)) && Number(matchData.duration) > 0) {

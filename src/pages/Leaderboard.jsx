@@ -1,5 +1,5 @@
-import { useState, useMemo, useCallback } from "react";
-import { Link } from "react-router-dom";
+import { useState, useMemo, useCallback, useEffect } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { useApi } from "../hooks/useApi";
 import { useData } from "../context/DataContext";
 import useDebounce from "../hooks/useDebounce";
@@ -26,6 +26,7 @@ const REGIONS = [
   { value: "Oceania", label: "🌏 Oceanía" },
 ];
 
+const REGION_VALUES = new Set(REGIONS.map((r) => r.value));
 const PAGE_SIZE = 25;
 
 function getEntryName(entry) {
@@ -43,17 +44,52 @@ function getEntryAccountId(entry) {
   return id != null && id !== "" ? String(id) : null;
 }
 
+function parseRegion(value) {
+  return REGION_VALUES.has(value) ? value : "Europe";
+}
+
+function parseViewMode(value) {
+  return value === "hero" ? "hero" : "global";
+}
+
+function parseHeroId(value) {
+  if (!value || !/^\d+$/.test(value)) return "";
+  return value;
+}
+
+function parsePage(value) {
+  const page = Number.parseInt(value || "1", 10);
+  return Number.isFinite(page) && page > 0 ? page : 1;
+}
+
 export default function Leaderboard() {
-  const [region, setRegion] = useState("Europe");
-  const [search, setSearch] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const [region, setRegion] = useState(() => parseRegion(searchParams.get("region")));
+  const [search, setSearch] = useState(() => searchParams.get("q") || "");
   const debouncedSearch = useDebounce(search, 250);
   const [heroSearch, setHeroSearch] = useState("");
   const debouncedHeroSearch = useDebounce(heroSearch, 200);
-  const [page, setPage] = useState(1);
-  const [viewMode, setViewMode] = useState("global"); // 'global' or 'hero'
-  const [selectedHero, setSelectedHero] = useState("");
+  const [page, setPage] = useState(() => parsePage(searchParams.get("page")));
+  const [viewMode, setViewMode] = useState(() => parseViewMode(searchParams.get("view")));
+  const [selectedHero, setSelectedHero] = useState(() => parseHeroId(searchParams.get("hero")));
 
   const { heroes, heroesList, heroMap, heroesLoading } = useData();
+
+  // Keep URL shareable for region / view / hero / page / search
+  useEffect(() => {
+    const next = new URLSearchParams();
+    if (region !== "Europe") next.set("region", region);
+    if (viewMode === "hero") next.set("view", "hero");
+    if (viewMode === "hero" && selectedHero) next.set("hero", String(selectedHero));
+    if (page > 1) next.set("page", String(page));
+    if (debouncedSearch.trim()) next.set("q", debouncedSearch.trim());
+
+    const nextStr = next.toString();
+    if (nextStr !== searchParams.toString()) {
+      setSearchParams(next, { replace: true });
+    }
+  }, [region, viewMode, selectedHero, page, debouncedSearch, searchParams, setSearchParams]);
 
   const fetchGlobalLeaderboard = useCallback((opts) => getLeaderboard(region, opts), [region]);
 
@@ -116,7 +152,7 @@ export default function Leaderboard() {
     [filteredLeaderboard, currentPage]
   );
 
-  const selectedHeroData = selectedHero ? heroMap[selectedHero] : null;
+  const selectedHeroData = selectedHero ? heroMap[selectedHero] || heroMap[Number(selectedHero)] : null;
 
   const setViewGlobal = () => {
     setViewMode("global");
@@ -131,7 +167,7 @@ export default function Leaderboard() {
   };
 
   const handleRegionChange = (value) => {
-    setRegion(value);
+    setRegion(parseRegion(value));
     setPage(1);
   };
 
@@ -141,7 +177,7 @@ export default function Leaderboard() {
   };
 
   const handleSelectHero = (heroId) => {
-    setSelectedHero(heroId);
+    setSelectedHero(heroId ? String(heroId) : "");
     setPage(1);
   };
 
@@ -153,9 +189,11 @@ export default function Leaderboard() {
         <p>Clasificación global de los mejores jugadores de Deadlock.</p>
       </div>
 
-      <div className="tabs leaderboard-view-tabs">
+      <div className="tabs leaderboard-view-tabs" role="tablist" aria-label="Tipo de leaderboard">
         <button
           type="button"
+          role="tab"
+          aria-selected={viewMode === "global"}
           className={`tab ${viewMode === "global" ? "active" : ""}`}
           onClick={setViewGlobal}
         >
@@ -163,6 +201,8 @@ export default function Leaderboard() {
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={viewMode === "hero"}
           className={`tab ${viewMode === "hero" ? "active" : ""}`}
           onClick={setViewHero}
         >
@@ -222,11 +262,13 @@ export default function Leaderboard() {
       )}
 
       <div className="leaderboard-controls">
-        <div className="tabs">
+        <div className="tabs" role="tablist" aria-label="Región">
           {REGIONS.map((r) => (
             <button
               key={r.value}
               type="button"
+              role="tab"
+              aria-selected={region === r.value}
               className={`tab ${region === r.value ? "active" : ""}`}
               onClick={() => handleRegionChange(r.value)}
             >
@@ -275,7 +317,7 @@ export default function Leaderboard() {
         </div>
       )}
 
-      {loading ? (
+      {loading && currentLeaderboardData.length === 0 ? (
         <PageLoader />
       ) : currentLeaderboardData.length > 0 && filteredLeaderboard.length === 0 ? (
         <div className="empty-state">
@@ -289,6 +331,11 @@ export default function Leaderboard() {
         </div>
       ) : currentLeaderboardData.length > 0 ? (
         <div className="glass-card">
+          {loading && (
+            <p className="leaderboard-refreshing" role="status">
+              Actualizando clasificación…
+            </p>
+          )}
           <table className="data-table">
             <thead>
               <tr>

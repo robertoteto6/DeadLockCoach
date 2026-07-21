@@ -9,7 +9,13 @@ import {
   getActiveMatches,
 } from '../api/deadlockApi';
 import { useAudioAlerts } from '../utils/audioAlerts';
-import { readStorage, readStorageJSON, writeStorage, writeStorageJSON } from '../utils/shared';
+import {
+  normalizeTeam,
+  readStorage,
+  readStorageJSON,
+  writeStorage,
+  writeStorageJSON,
+} from '../utils/shared';
 
 const POLLING_INTERVAL_FAST = 5000;
 const POLLING_INTERVAL_SLOW = 15000;
@@ -63,29 +69,6 @@ const normalizeDuration = (match) =>
   Number(match?.duration_s ?? match?.duration_seconds ?? match?.duration) || 0;
 const normalizeEndTime = (match) => match?.end_time ?? match?.endTime ?? null;
 const normalizeOutcome = (match) => match?.match_outcome ?? match?.outcome ?? null;
-const normalizeTeam = (team) => {
-  if (
-    team === 'amber' ||
-    team === 0 ||
-    team === '0' ||
-    team === 2 ||
-    team === '2' ||
-    team === 'Team0'
-  ) {
-    return 'amber';
-  }
-  if (
-    team === 'sapphire' ||
-    team === 1 ||
-    team === '1' ||
-    team === 3 ||
-    team === '3' ||
-    team === 'Team1'
-  ) {
-    return 'sapphire';
-  }
-  return null;
-};
 const isNumericId = (value) => /^\d+$/.test(String(value || '').trim());
 const normalizeNumericAccountId = (value) => {
   try {

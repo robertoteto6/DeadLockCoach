@@ -1,4 +1,5 @@
-import './Pagination.css';
+import { scrollToPosition } from "../../utils/shared";
+import "./Pagination.css";
 
 export default function Pagination({ currentPage, totalPages, onPageChange }) {
   const safeTotalPages = Math.max(0, Math.floor(Number(totalPages) || 0));
@@ -12,7 +13,7 @@ export default function Pagination({ currentPage, totalPages, onPageChange }) {
     const nextPage = Math.min(Math.max(1, p), safeTotalPages);
     onPageChange(nextPage);
     // Keep scroll restoration local to the list; don't overwrite document title.
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    scrollToPosition({ top: 0 });
   };
 
   const pages = [];

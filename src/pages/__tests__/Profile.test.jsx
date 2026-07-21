@@ -40,6 +40,7 @@ vi.mock("../../hooks/useFavorites", () => ({
     addPlayerProfile: vi.fn(),
     removePlayerProfile: vi.fn(),
     isPlayerFavorite: () => false,
+    playerProfiles: [],
   }),
 }));
 

@@ -194,3 +194,99 @@ export function phaseLabel(phase) {
   if (phase === "late") return "Final de partida";
   return "Inicio de partida";
 }
+
+/**
+ * Normalize Deadlock team identifiers from API payloads.
+ * @param {*} team
+ * @returns {"amber"|"sapphire"|null}
+ */
+export function normalizeTeam(team) {
+  if (
+    team === "amber" ||
+    team === 0 ||
+    team === "0" ||
+    team === 2 ||
+    team === "2" ||
+    team === "Team0"
+  ) {
+    return "amber";
+  }
+  if (
+    team === "sapphire" ||
+    team === 1 ||
+    team === "1" ||
+    team === 3 ||
+    team === "3" ||
+    team === "Team1"
+  ) {
+    return "sapphire";
+  }
+  return null;
+}
+
+/**
+ * Resolve a player's team from common API field shapes.
+ * @param {object|null|undefined} player
+ * @returns {"amber"|"sapphire"|null}
+ */
+export function resolvePlayerTeam(player) {
+  if (!player || typeof player !== "object") return null;
+  return (
+    normalizeTeam(player.team) ??
+    normalizeTeam(player.team_parsed) ??
+    normalizeTeam(player.team_id) ??
+    null
+  );
+}
+
+export function isAmberPlayer(player) {
+  return resolvePlayerTeam(player) === "amber";
+}
+
+export function isSapphirePlayer(player) {
+  return resolvePlayerTeam(player) === "sapphire";
+}
+
+/**
+ * Format match duration as m:ss (or h:mm:ss when over an hour).
+ * @param {number|string|null|undefined} seconds
+ * @returns {string}
+ */
+export function formatDuration(seconds) {
+  if (seconds === null || seconds === undefined || seconds === "") return "—";
+  const totalSeconds = Math.max(0, Math.floor(Number(seconds) || 0));
+  const hours = Math.floor(totalSeconds / 3600);
+  const mins = Math.floor((totalSeconds % 3600) / 60);
+  const secs = totalSeconds % 60;
+  if (hours > 0) {
+    return `${hours}:${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+  }
+  return `${mins}:${secs.toString().padStart(2, "0")}`;
+}
+
+/**
+ * @returns {boolean}
+ */
+export function prefersReducedMotion() {
+  try {
+    return (
+      typeof window !== "undefined" &&
+      (window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+        document.documentElement.classList.contains("reduce-motion"))
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Smooth scroll helper that falls back to instant when reduced motion is preferred.
+ * @param {ScrollToOptions & { top?: number, left?: number }} [options]
+ */
+export function scrollToPosition(options = {}) {
+  if (typeof window === "undefined") return;
+  const { top = 0, left = 0, behavior } = options;
+  const resolvedBehavior =
+    behavior || (prefersReducedMotion() ? "auto" : "smooth");
+  window.scrollTo({ top, left, behavior: resolvedBehavior });
+}

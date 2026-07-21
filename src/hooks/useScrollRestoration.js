@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
-import { useLocation, useNavigationType } from 'react-router-dom';
+import { useEffect, useRef } from "react";
+import { useLocation, useNavigationType } from "react-router-dom";
+import { scrollToPosition } from "../utils/shared";
 
 const scrollPositions = new Map();
 
@@ -16,15 +17,15 @@ export function useScrollRestoration() {
     const currentKey = location.pathname + location.search;
     const prevKey = prevPathRef.current;
 
-    if (navigationType === 'PUSH') {
+    if (navigationType === "PUSH" || navigationType === "REPLACE") {
       // Save scroll position of the previous page before navigating to new page
       scrollPositions.set(prevKey, window.scrollY);
-    } else if (navigationType === 'POP') {
+    } else if (navigationType === "POP") {
       // Restore scroll position when going back/forward
       const saved = scrollPositions.get(currentKey);
       if (saved !== undefined) {
         requestAnimationFrame(() => {
-          window.scrollTo({ top: saved, behavior: 'auto' });
+          scrollToPosition({ top: saved, behavior: "auto" });
         });
       }
     }
@@ -36,7 +37,7 @@ export function useScrollRestoration() {
   useEffect(() => {
     if (scrollPositions.size > 20) {
       const keys = Array.from(scrollPositions.keys()).slice(0, scrollPositions.size - 20);
-      keys.forEach(k => scrollPositions.delete(k));
+      keys.forEach((k) => scrollPositions.delete(k));
     }
   }, [location.pathname]);
 }
@@ -47,14 +48,9 @@ export function useScrollRestoration() {
 export function useScrollToTopOnNavigate() {
   const location = useLocation();
   const navigationType = useNavigationType();
-  const hasScrolledRef = useRef(false);
 
   useEffect(() => {
-    if (navigationType !== 'POP' && !hasScrolledRef.current) {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      hasScrolledRef.current = true;
-    } else if (navigationType === 'POP') {
-      hasScrolledRef.current = false;
-    }
+    if (navigationType === "POP") return;
+    scrollToPosition({ top: 0 });
   }, [location.pathname, navigationType]);
 }

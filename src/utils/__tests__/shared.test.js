@@ -3,7 +3,12 @@ import {
   asArray,
   asIdMap,
   asNamedEntityList,
+  formatDuration,
+  isAmberPlayer,
+  isSapphirePlayer,
+  normalizeTeam,
   readStorageJSONMigrated,
+  resolvePlayerTeam,
   writeStorageJSON,
 } from "../shared";
 
@@ -85,5 +90,35 @@ describe("readStorageJSONMigrated", () => {
 
   it("returns fallback when neither key exists", () => {
     expect(readStorageJSONMigrated("deadlockcoach_missing", "missing", [])).toEqual([]);
+  });
+});
+
+describe("normalizeTeam / resolvePlayerTeam", () => {
+  it("normalizes amber and sapphire identifiers", () => {
+    expect(normalizeTeam("amber")).toBe("amber");
+    expect(normalizeTeam(0)).toBe("amber");
+    expect(normalizeTeam("Team0")).toBe("amber");
+    expect(normalizeTeam("sapphire")).toBe("sapphire");
+    expect(normalizeTeam(3)).toBe("sapphire");
+    expect(normalizeTeam("Team1")).toBe("sapphire");
+    expect(normalizeTeam("unknown")).toBeNull();
+  });
+
+  it("resolves team from player field variants", () => {
+    expect(resolvePlayerTeam({ team: 0 })).toBe("amber");
+    expect(resolvePlayerTeam({ team_parsed: "Team1" })).toBe("sapphire");
+    expect(resolvePlayerTeam({ team_id: 2 })).toBe("amber");
+    expect(isAmberPlayer({ team: "amber" })).toBe(true);
+    expect(isSapphirePlayer({ team: 1 })).toBe(true);
+    expect(isAmberPlayer({ team: 1 })).toBe(false);
+  });
+});
+
+describe("formatDuration", () => {
+  it("formats seconds as m:ss and h:mm:ss", () => {
+    expect(formatDuration(0)).toBe("0:00");
+    expect(formatDuration(65)).toBe("1:05");
+    expect(formatDuration(3661)).toBe("1:01:01");
+    expect(formatDuration(null)).toBe("—");
   });
 });

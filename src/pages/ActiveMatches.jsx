@@ -7,30 +7,16 @@ import ErrorMessage from "../components/common/ErrorMessage";
 import Breadcrumb from "../components/common/Breadcrumb";
 import Pagination from "../components/common/Pagination";
 import { useToast } from "../components/common/Toast";
-import { asArray } from "../utils/shared";
+import {
+  asArray,
+  formatDuration,
+  isAmberPlayer,
+  isSapphirePlayer,
+  phaseLabel,
+} from "../utils/shared";
 import "./ActiveMatches.css";
 
 const MATCHES_PER_PAGE = 12;
-const isAmber = (p) =>
-  p &&
-  (p.team === 0 ||
-    p.team === "0" ||
-    p.team === 2 ||
-    p.team === "amber" ||
-    p.team === "Team0" ||
-    p.team_parsed === "Team0" ||
-    p.team_id === 0 ||
-    p.team_id === 2);
-const isSapphire = (p) =>
-  p &&
-  (p.team === 1 ||
-    p.team === "1" ||
-    p.team === 3 ||
-    p.team === "sapphire" ||
-    p.team === "Team1" ||
-    p.team_parsed === "Team1" ||
-    p.team_id === 1 ||
-    p.team_id === 3);
 
 const getMatchDuration = (match) => {
   const explicitDuration = match?.duration_s ?? match?.duration_seconds ?? match?.duration;
@@ -119,14 +105,6 @@ export default function ActiveMatches() {
     setExpandedMatch(expandedMatch === matchId ? null : matchId);
   };
 
-  const formatDuration = (seconds) => {
-    if (!seconds && seconds !== 0) return "—";
-    const totalSeconds = Math.max(0, Math.floor(Number(seconds) || 0));
-    const mins = Math.floor(totalSeconds / 60);
-    const secs = totalSeconds % 60;
-    return `${mins}:${secs.toString().padStart(2, "0")}`;
-  };
-
   const getGamePhase = (durationSeconds) => {
     if (!durationSeconds) return "early";
     if (durationSeconds < 300) return "early";
@@ -134,16 +112,15 @@ export default function ActiveMatches() {
     return "late";
   };
 
-  const getPhaseLabel = (phase) =>
-    ({
-      early: "🌅 Early Game",
-      mid: "☀️ Mid Game",
-      late: "🌙 Late Game",
-    })[phase];
+  const getPhaseLabel = (phase) => {
+    const icon = phase === "mid" ? "☀️" : phase === "late" ? "🌙" : "🌅";
+    return `${icon} ${phaseLabel(phase)}`;
+  };
 
   const getPhaseClass = (phase) => `phase-${phase}`;
 
-  if (loading) return <PageLoader />;
+  // Soft loading: keep list visible while refreshing if we already have matches
+  if (loading && matchList.length === 0) return <PageLoader />;
 
   return (
     <div className="page-content animate-in">
@@ -232,7 +209,7 @@ export default function ActiveMatches() {
                 <div className="match-teams-preview">
                   <div className="team-preview amber">
                     {match.players
-                      ?.filter(isAmber)
+                      ?.filter(isAmberPlayer)
                       .slice(0, 3)
                       .map((player, i) => (
                         <img
@@ -254,7 +231,7 @@ export default function ActiveMatches() {
                   <div className="team-preview sapphire">
                     <span className="team-name">Zafiro</span>
                     {match.players
-                      ?.filter(isSapphire)
+                      ?.filter(isSapphirePlayer)
                       .slice(0, 3)
                       .map((player, i) => (
                         <img
@@ -280,7 +257,7 @@ export default function ActiveMatches() {
                         <h4>🔶 Equipo Ámbar</h4>
                         <div className="players-list">
                           {match.players
-                            ?.filter(isAmber)
+                            ?.filter(isAmberPlayer)
                             .map((player, i) => (
                               <div key={i} className="player-row">
                                 <img
@@ -304,7 +281,7 @@ export default function ActiveMatches() {
                         <h4>🔷 Equipo Zafiro</h4>
                         <div className="players-list">
                           {match.players
-                            ?.filter(isSapphire)
+                            ?.filter(isSapphirePlayer)
                             .map((player, i) => (
                               <div key={i} className="player-row">
                                 <img
