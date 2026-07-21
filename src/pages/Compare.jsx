@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
 import html2canvas from "html2canvas";
 import { useSearchParams } from "react-router-dom";
 import { useData } from "../context/DataContext";
@@ -10,7 +10,13 @@ import { PageLoader } from "../components/common/LoadingSkeleton";
 import ErrorMessage from "../components/common/ErrorMessage";
 import Breadcrumb from "../components/common/Breadcrumb";
 import ImageWithFallback from "../components/common/ImageWithFallback";
+import { asIdMap, asNamedEntityList } from "../utils/shared";
+import { fuzzySearch } from "../utils/fuzzySearch";
+import VirtualList from "../components/common/VirtualList";
 import "./Compare.css";
+
+const COMPARE_GRID_COLS = 4;
+const COMPARE_ROW_HEIGHT = 118;
 
 export default function Compare() {
   const { success, error: showError } = useToast();
@@ -18,8 +24,10 @@ export default function Compare() {
   const { trackComparison } = useAchievements();
   const {
     heroes,
-    heroStats,
+    heroesList: contextHeroesList,
     heroMap,
+    heroStats,
+    statsMap: contextStatsMap,
     heroesLoading,
     statsLoading,
     heroesError,
@@ -34,8 +42,8 @@ export default function Compare() {
     if (heroesParam) {
       return heroesParam
         .split(",")
-        .map((id) => parseInt(id))
-        .filter((id) => !isNaN(id));
+        .map((id) => Number.parseInt(id, 10))
+        .filter((id) => Number.isFinite(id));
     }
     return [];
   }, [searchParams]);
@@ -52,42 +60,47 @@ export default function Compare() {
   const loading = heroesLoading || statsLoading;
   const error = heroesError || statsError;
 
-  const statsMap = useMemo(() => {
-    if (!heroStats) return {};
-    const map = {};
-    heroStats.forEach((s) => {
-      map[s.hero_id] = s;
-    });
-    return map;
-  }, [heroStats]);
+  const heroesList = useMemo(() => {
+    if (Array.isArray(contextHeroesList) && contextHeroesList.length > 0) return contextHeroesList;
+    return asNamedEntityList(heroes);
+  }, [contextHeroesList, heroes]);
 
-  const heroList = useMemo(() => {
-    if (!heroes) return [];
-    return Object.values(heroes)
-      .filter((h) => h.name)
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [heroes]);
+  const statsMap = useMemo(() => {
+    if (contextStatsMap && Object.keys(contextStatsMap).length > 0) return contextStatsMap;
+    return asIdMap(heroStats, "hero_id");
+  }, [contextStatsMap, heroStats]);
 
   const filteredHeroes = useMemo(() => {
-    if (!search) return heroList;
-    const q = search.toLowerCase();
-    return heroList.filter((h) => h.name.toLowerCase().includes(q));
-  }, [heroList, search]);
+    if (!search.trim()) return heroesList;
+    return fuzzySearch(search, heroesList, (h) => h.name);
+  }, [heroesList, search]);
 
-  const toggleHero = (heroId) => {
-    let nextHeroes;
-    if (urlHeroes.includes(heroId)) {
-      nextHeroes = urlHeroes.filter((id) => id !== heroId);
-    } else {
-      if (urlHeroes.length >= 4) return;
-      nextHeroes = [...urlHeroes, heroId];
+  // Chunk heroes into grid rows for virtualized rendering
+  const heroRows = useMemo(() => {
+    const rows = [];
+    for (let i = 0; i < filteredHeroes.length; i += COMPARE_GRID_COLS) {
+      rows.push(filteredHeroes.slice(i, i + COMPARE_GRID_COLS));
     }
-    if (nextHeroes.length > 0) {
-      setSearchParams({ heroes: nextHeroes.join(",") }, { replace: true });
-    } else {
-      setSearchParams({}, { replace: true });
-    }
-  };
+    return rows;
+  }, [filteredHeroes]);
+
+  const toggleHero = useCallback(
+    (heroId) => {
+      let nextHeroes;
+      if (urlHeroes.includes(heroId)) {
+        nextHeroes = urlHeroes.filter((id) => id !== heroId);
+      } else {
+        if (urlHeroes.length >= 4) return;
+        nextHeroes = [...urlHeroes, heroId];
+      }
+      if (nextHeroes.length > 0) {
+        setSearchParams({ heroes: nextHeroes.join(",") }, { replace: true });
+      } else {
+        setSearchParams({}, { replace: true });
+      }
+    },
+    [setSearchParams, urlHeroes]
+  );
 
   const shareComparison = () => {
     const url = window.location.href;
@@ -138,51 +151,77 @@ export default function Compare() {
     return higherIsBetter ? Math.min(...numericValues) : Math.max(...numericValues);
   };
 
-  const getHeroComparisonData = (heroId) => {
-    const hero = heroMap[heroId];
-    const stats = statsMap[heroId];
-    if (!hero || !stats) return null;
-    const matches = Number(stats.matches) || 0;
-    if (matches <= 0) return null;
+  const comparisonData = useMemo(() => {
+    return urlHeroes
+      .map((heroId) => {
+        const hero = heroMap[heroId];
+        const stats = statsMap[heroId];
+        if (!hero || !stats) return null;
+        const matches = Number(stats.matches) || 0;
+        if (matches <= 0) return null;
 
-    return {
-      hero,
-      winRate: (((Number(stats.wins) || 0) / matches) * 100).toFixed(1),
-      kda: (((Number(stats.total_kills) || 0) + (Number(stats.total_assists) || 0)) / Math.max(Number(stats.total_deaths) || 0, 1)).toFixed(2),
-      avgKills: ((Number(stats.total_kills) || 0) / matches).toFixed(1),
-      avgDeaths: ((Number(stats.total_deaths) || 0) / matches).toFixed(1),
-      avgAssists: ((Number(stats.total_assists) || 0) / matches).toFixed(1),
-      avgDamage: Math.round((Number(stats.total_player_damage) || 0) / matches),
-      avgLastHits: Math.round((Number(stats.total_last_hits) || 0) / matches),
-      matches,
-    };
-  };
-
-  const comparisonData = urlHeroes.map(getHeroComparisonData).filter(Boolean);
+        return {
+          hero,
+          winRate: (((Number(stats.wins) || 0) / matches) * 100).toFixed(1),
+          kda: (
+            ((Number(stats.total_kills) || 0) + (Number(stats.total_assists) || 0)) /
+            Math.max(Number(stats.total_deaths) || 0, 1)
+          ).toFixed(2),
+          avgKills: ((Number(stats.total_kills) || 0) / matches).toFixed(1),
+          avgDeaths: ((Number(stats.total_deaths) || 0) / matches).toFixed(1),
+          avgAssists: ((Number(stats.total_assists) || 0) / matches).toFixed(1),
+          avgDamage: Math.round((Number(stats.total_player_damage) || 0) / matches),
+          avgLastHits: Math.round((Number(stats.total_last_hits) || 0) / matches),
+          matches,
+        };
+      })
+      .filter(Boolean);
+  }, [urlHeroes, heroMap, statsMap]);
 
   // Calculate best/worst values for highlighting
-  const winRates = comparisonData.map((d) => parseFloat(d.winRate));
-  const kdas = comparisonData.map((d) => parseFloat(d.kda));
-  const kills = comparisonData.map((d) => parseFloat(d.avgKills));
-  const deaths = comparisonData.map((d) => parseFloat(d.avgDeaths));
-  const assists = comparisonData.map((d) => parseFloat(d.avgAssists));
-  const damage = comparisonData.map((d) => d.avgDamage);
-  const lastHits = comparisonData.map((d) => d.avgLastHits);
+  const highlights = useMemo(() => {
+    const winRates = comparisonData.map((d) => parseFloat(d.winRate));
+    const kdas = comparisonData.map((d) => parseFloat(d.kda));
+    const kills = comparisonData.map((d) => parseFloat(d.avgKills));
+    const deaths = comparisonData.map((d) => parseFloat(d.avgDeaths));
+    const assists = comparisonData.map((d) => parseFloat(d.avgAssists));
+    const damage = comparisonData.map((d) => d.avgDamage);
+    const lastHits = comparisonData.map((d) => d.avgLastHits);
 
-  const bestWinRate = getBestValue(winRates);
-  const worstWinRate = getWorstValue(winRates);
-  const bestKDA = getBestValue(kdas);
-  const worstKDA = getWorstValue(kdas);
-  const bestKills = getBestValue(kills);
-  const worstKills = getWorstValue(kills);
-  const bestDeaths = getBestValue(deaths, false);
-  const worstDeaths = getWorstValue(deaths, false);
-  const bestAssists = getBestValue(assists);
-  const worstAssists = getWorstValue(assists);
-  const bestDamage = getBestValue(damage);
-  const worstDamage = getWorstValue(damage);
-  const bestLastHits = getBestValue(lastHits);
-  const worstLastHits = getWorstValue(lastHits);
+    return {
+      bestWinRate: getBestValue(winRates),
+      worstWinRate: getWorstValue(winRates),
+      bestKDA: getBestValue(kdas),
+      worstKDA: getWorstValue(kdas),
+      bestKills: getBestValue(kills),
+      worstKills: getWorstValue(kills),
+      bestDeaths: getBestValue(deaths, false),
+      worstDeaths: getWorstValue(deaths, false),
+      bestAssists: getBestValue(assists),
+      worstAssists: getWorstValue(assists),
+      bestDamage: getBestValue(damage),
+      worstDamage: getWorstValue(damage),
+      bestLastHits: getBestValue(lastHits),
+      worstLastHits: getWorstValue(lastHits),
+    };
+  }, [comparisonData]);
+
+  const {
+    bestWinRate,
+    worstWinRate,
+    bestKDA,
+    worstKDA,
+    bestKills,
+    worstKills,
+    bestDeaths,
+    worstDeaths,
+    bestAssists,
+    worstAssists,
+    bestDamage,
+    worstDamage,
+    bestLastHits,
+    worstLastHits,
+  } = highlights;
 
   const showBest = (value, best, worst) => {
     return comparisonData.length > 1 && best !== worst && value === best;
@@ -192,23 +231,25 @@ export default function Compare() {
     return comparisonData.length > 1 && best !== worst && value === worst;
   };
 
-  if (loading) return <PageLoader />;
-  if (error)
+  const hasHeroData = heroesList.length > 0;
+  const retryCompare = () => {
+    refetchHeroes();
+    refetchStats();
+  };
+
+  if (error && !hasHeroData && !loading)
     return (
       <div className="page-content animate-in">
-        <ErrorMessage
-          error={error}
-          onRetry={() => {
-            refetchHeroes();
-            refetchStats();
-          }}
-        />
+        <ErrorMessage error={error} onRetry={retryCompare} />
       </div>
     );
+
+  if (loading && !hasHeroData) return <PageLoader />;
 
   return (
     <div className="page-content animate-in">
       <Breadcrumb items={[{ label: "Comparador" }]} />
+      {error && <ErrorMessage error={error} onRetry={retryCompare} />}
       <div className="page-header">
         <h1>⚖️ Comparador de Héroes</h1>
         <p>Selecciona hasta 4 héroes para comparar sus estadísticas lado a lado.</p>
@@ -219,38 +260,58 @@ export default function Compare() {
         <h3>Seleccionar Héroes ({urlHeroes.length}/4)</h3>
         <div className="compare-search">
           <input
-            type="text"
+            type="search"
             className="input"
             placeholder="🔍 Buscar héroe..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             id="compare-search"
+            aria-label="Buscar héroe para comparar"
           />
+          {search.trim() && (
+            <span className="compare-search-count">
+              {filteredHeroes.length} resultado{filteredHeroes.length === 1 ? "" : "s"}
+            </span>
+          )}
         </div>
-        <div className="compare-hero-grid">
-          {filteredHeroes.map((hero) => (
-            <div
-              key={hero.id}
-              className={`compare-hero-option ${urlHeroes.includes(hero.id) ? "selected" : ""}`}
-              onClick={() => toggleHero(hero.id)}
-              role="button"
-              tabIndex={0}
-              aria-pressed={urlHeroes.includes(hero.id)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") toggleHero(hero.id);
-              }}
-            >
-              <ImageWithFallback
-                src={getHeroImageUrl(hero)}
-                alt={hero.name}
-                fallbackIcon="⚔️"
-                className="compare-hero-img"
-              />
-              <span>{hero.name}</span>
-              {urlHeroes.includes(hero.id) && <span className="compare-check">✓</span>}
+        <VirtualList
+          className="compare-hero-virtual"
+          items={heroRows}
+          itemHeight={COMPARE_ROW_HEIGHT}
+          height={300}
+          emptyMessage="No hay héroes que coincidan con la búsqueda."
+          ariaLabel="Selección de héroes para comparar"
+          getItemKey={(row, index) => row.map((h) => h.id).join("-") || index}
+          renderItem={(row) => (
+            <div className="compare-hero-grid-row">
+              {row.map((hero) => (
+                <div
+                  key={hero.id}
+                  className={`compare-hero-option ${urlHeroes.includes(hero.id) ? "selected" : ""}`}
+                  onClick={() => toggleHero(hero.id)}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={urlHeroes.includes(hero.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      toggleHero(hero.id);
+                    }
+                  }}
+                >
+                  <ImageWithFallback
+                    src={getHeroImageUrl(hero)}
+                    alt={hero.name}
+                    fallbackIcon="⚔️"
+                    className="compare-hero-img"
+                  />
+                  <span>{hero.name}</span>
+                  {urlHeroes.includes(hero.id) && <span className="compare-check">✓</span>}
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          )}
+        />
         {urlHeroes.length > 0 && (
           <button className="btn btn-ghost btn-sm" onClick={() => setSearchParams({}, { replace: true })}>
             Limpiar selección
@@ -263,7 +324,7 @@ export default function Compare() {
         <div className="glass-card compare-table-container">
           <div className="compare-table-header">
             <h3>Comparación de Estadísticas</h3>
-            <div style={{ display: "flex", gap: "8px" }}>
+            <div className="compare-table-actions">
               <button className="btn btn-ghost btn-sm" onClick={exportComparisonAsImage}>
                 📷 Exportar Imagen
               </button>
@@ -310,8 +371,7 @@ export default function Compare() {
                 return (
                   <div
                     key={i}
-                    className={`compare-cell ${showBest(val, bestKDA, worstKDA) ? "compare-best" : ""} ${showWorst(val, bestKDA, worstKDA) ? "compare-worst" : ""}`}
-                    style={{ fontFamily: "var(--font-display)", fontWeight: 600 }}
+                    className={`compare-cell compare-metric-value ${showBest(val, bestKDA, worstKDA) ? "compare-best" : ""} ${showWorst(val, bestKDA, worstKDA) ? "compare-worst" : ""}`}
                   >
                     {data.kda}
                   </div>

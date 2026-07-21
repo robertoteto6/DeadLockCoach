@@ -1,0 +1,38 @@
+.lazy-mount {
+  width: 100%;
+}
+
+.lazy-mount-placeholder {
+  width: 100%;
+  min-height: inherit;
+  border-radius: var(--radius-lg, 16px);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.03);
+  overflow: hidden;
+  position: relative;
+}
+
+.lazy-mount-shimmer {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.06) 50%,
+    transparent 100%
+  );
+  transform: translateX(-100%);
+  animation: lazy-mount-shimmer 1.4s infinite;
+}
+
+@keyframes lazy-mount-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lazy-mount-shimmer {
+    animation: none;
+  }
+}

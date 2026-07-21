@@ -111,4 +111,33 @@ describe("useLiveGame", () => {
     expect(api.searchSteamPlayer).not.toHaveBeenCalled();
     unmount();
   });
+
+  it("does not poll active matches while the document is hidden", async () => {
+    vi.useFakeTimers();
+    api.getActiveMatches.mockClear();
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      get: () => true,
+    });
+
+    const { unmount } = renderHook(() => useLiveGame());
+
+    // Initial mount still fetches once
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const callsAfterMount = api.getActiveMatches.mock.calls.length;
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(90_000);
+    });
+
+    // Hidden scheduler skips network work on the interval ticks
+    expect(api.getActiveMatches.mock.calls.length).toBe(callsAfterMount);
+    unmount();
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      get: () => false,
+    });
+  });
 });

@@ -4,11 +4,19 @@ import "./ErrorBoundary.css";
 export default class ErrorBoundary extends Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false, error: null };
+    this.state = { hasError: false, error: null, resetKey: props.resetKey };
   }
 
   static getDerivedStateFromError(error) {
     return { hasError: true, error };
+  }
+
+  static getDerivedStateFromProps(props, state) {
+    // Auto-reset when the parent changes resetKey (e.g. route pathname)
+    if (props.resetKey !== undefined && props.resetKey !== state.resetKey) {
+      return { hasError: false, error: null, resetKey: props.resetKey };
+    }
+    return null;
   }
 
   componentDidCatch(error, errorInfo) {
@@ -21,48 +29,38 @@ export default class ErrorBoundary extends Component {
 
   render() {
     if (this.state.hasError) {
+      const compact = this.props.variant === "page";
       return (
-        <div className="error-boundary" role="alert">
+        <div
+          className={`error-boundary${compact ? " error-boundary-page" : ""}`}
+          role="alert"
+        >
           <div className="error-boundary-content">
             <span className="error-icon" aria-hidden="true">
               !
             </span>
             <h2>Algo salió mal</h2>
-            <p>Ha ocurrido un error inesperado. Intenta recargar la página.</p>
-            <button className="btn btn-primary" type="button" onClick={() => window.location.reload()}>
-              Recargar página
-            </button>
-            <button className="btn btn-ghost" type="button" onClick={this.handleRetry}>
+            <p>
+              {compact
+                ? "Ha ocurrido un error en esta página. Puedes reintentar o ir a otra sección."
+                : "Ha ocurrido un error inesperado. Intenta recargar la página."}
+            </p>
+            <button className="btn btn-primary" type="button" onClick={this.handleRetry}>
               Intentar de nuevo
             </button>
-            {import.meta.env.DEV && this.state.error && (
-              <details
-                className="error-boundary-details"
-                style={{ marginTop: "1.5rem", width: "100%", textAlign: "left" }}
+            {!compact && (
+              <button
+                className="btn btn-ghost"
+                type="button"
+                onClick={() => window.location.reload()}
               >
-                <summary
-                  style={{
-                    cursor: "pointer",
-                    fontWeight: 600,
-                    color: "var(--accent-red, #f44)",
-                  }}
-                >
-                  Detalles del error (solo desarrollo)
-                </summary>
-                <pre
-                  style={{
-                    marginTop: "0.5rem",
-                    padding: "1rem",
-                    background: "rgba(0,0,0,0.4)",
-                    borderRadius: "8px",
-                    fontSize: "0.75rem",
-                    overflow: "auto",
-                    maxHeight: "300px",
-                    whiteSpace: "pre-wrap",
-                    wordBreak: "break-word",
-                    color: "var(--text-secondary, #ccc)",
-                  }}
-                >
+                Recargar página
+              </button>
+            )}
+            {import.meta.env.DEV && this.state.error && (
+              <details className="error-boundary-details">
+                <summary>Detalles del error (solo desarrollo)</summary>
+                <pre>
                   {this.state.error.message}
                   {"\n\n"}
                   {this.state.error.stack}

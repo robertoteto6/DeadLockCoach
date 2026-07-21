@@ -7,7 +7,7 @@ import {
   invalidateCache,
   getApiVersion,
 } from "../api/deadlockApi";
-import { asArray } from "../utils/shared";
+import { asArray, asIdMap, asNamedEntityList } from "../utils/shared";
 
 const DataContext = createContext(null);
 
@@ -41,21 +41,13 @@ export function DataProvider({ children }) {
     refetch: refetchStats,
   } = useApi(fetchHeroStats, []);
 
-  const heroMap = useMemo(() => {
-    const map = {};
-    asArray(heroes).forEach((h) => {
-      if (h?.id != null) map[h.id] = h;
-    });
-    return map;
-  }, [heroes]);
+  const heroesList = useMemo(() => asNamedEntityList(heroes), [heroes]);
+  const itemsList = useMemo(() => asNamedEntityList(items), [items]);
+  const heroStatsList = useMemo(() => asArray(heroStats), [heroStats]);
 
-  const itemMap = useMemo(() => {
-    const map = {};
-    asArray(items).forEach((i) => {
-      if (i?.id != null) map[i.id] = i;
-    });
-    return map;
-  }, [items]);
+  const heroMap = useMemo(() => asIdMap(heroes), [heroes]);
+  const itemMap = useMemo(() => asIdMap(items), [items]);
+  const statsMap = useMemo(() => asIdMap(heroStats, "hero_id"), [heroStats]);
 
   const refreshAll = useCallback(() => {
     invalidateCache("heroes");
@@ -84,10 +76,14 @@ export function DataProvider({ children }) {
   const value = useMemo(
     () => ({
       heroes,
+      heroesList,
       heroMap,
       items,
+      itemsList,
       itemMap,
       heroStats,
+      heroStatsList,
+      statsMap,
       heroesLoading,
       itemsLoading,
       statsLoading,
@@ -104,10 +100,14 @@ export function DataProvider({ children }) {
     }),
     [
       heroes,
+      heroesList,
       heroMap,
       items,
+      itemsList,
       itemMap,
       heroStats,
+      heroStatsList,
+      statsMap,
       heroesLoading,
       itemsLoading,
       statsLoading,

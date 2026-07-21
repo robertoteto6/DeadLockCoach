@@ -165,5 +165,62 @@ describe('predictWinChance', () => {
     // Haze (carry) has dynamic power disadvantage in early game, but huge dynamic scaling advantage in late game!
     expect(earlyResult.details.scalingFactor).toBeLessThan(50); // support (Ivy) dominates early game
     expect(lateResult.details.scalingFactor).toBeGreaterThan(50); // carry (Haze) dominates late game
+    expect(earlyResult.phase).toBe('early');
+    expect(lateResult.phase).toBe('late');
+  });
+
+  it('should factor live momentum when kills/net worth are present', () => {
+    const testHeroMap = {
+      1: { id: 1, name: 'Haze', win_rate: 50 },
+      2: { id: 2, name: 'Abrams', win_rate: 50 },
+      3: { id: 3, name: 'Ivy', win_rate: 50 },
+      4: { id: 4, name: 'Seven', win_rate: 50 },
+    };
+
+    const balanced = {
+      playerTeam: 'amber',
+      duration: 600,
+      players: [
+        { hero_id: 1, team: 'amber', kills: 0, deaths: 0, net_worth: 10000 },
+        { hero_id: 3, team: 'amber', kills: 0, deaths: 0, net_worth: 10000 },
+        { hero_id: 2, team: 'sapphire', kills: 0, deaths: 0, net_worth: 10000 },
+        { hero_id: 4, team: 'sapphire', kills: 0, deaths: 0, net_worth: 10000 },
+      ],
+    };
+
+    const stomping = {
+      ...balanced,
+      players: [
+        { hero_id: 1, team: 'amber', kills: 20, deaths: 1, net_worth: 30000 },
+        { hero_id: 3, team: 'amber', kills: 10, deaths: 2, net_worth: 25000 },
+        { hero_id: 2, team: 'sapphire', kills: 1, deaths: 15, net_worth: 8000 },
+        { hero_id: 4, team: 'sapphire', kills: 0, deaths: 12, net_worth: 7000 },
+      ],
+    };
+
+    const even = predictWinChance(balanced, testHeroMap, []);
+    const lead = predictWinChance(stomping, testHeroMap, []);
+    expect(lead.details.momentumFactor).toBeGreaterThan(even.details.momentumFactor);
+    expect(lead.winChance).toBeGreaterThan(even.winChance);
+  });
+
+  it('should keep factors relative to the player team for sapphire', () => {
+    const testHeroMap = {
+      1: { id: 1, name: 'Haze', win_rate: 60 },
+      2: { id: 2, name: 'Abrams', win_rate: 40 },
+    };
+
+    const matchData = {
+      playerTeam: 'sapphire',
+      duration: 400,
+      players: [
+        { hero_id: 1, team: 'amber' },
+        { hero_id: 2, team: 'sapphire' },
+      ],
+    };
+
+    const result = predictWinChance(matchData, testHeroMap, []);
+    // Sapphire has lower hero WR, so overall should not be strongly favored
+    expect(result.details.winRateFactor).toBeLessThan(50);
   });
 });

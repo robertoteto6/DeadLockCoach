@@ -33,6 +33,7 @@ import { PageLoader, LoadingSpinner } from "../components/common/LoadingSkeleton
 import ErrorMessage from "../components/common/ErrorMessage";
 import Breadcrumb from "../components/common/Breadcrumb";
 import { asArray, formatPercent, formatCompactNumber, getMatchCount } from "../utils/shared";
+import { fuzzySearch } from "../utils/fuzzySearch";
 import { getBuildItems } from "../components/common/buildHelpers";
 import "./HeroDetail.css";
 
@@ -213,16 +214,20 @@ export default function HeroDetail() {
 
   const {
     heroes,
+    heroesList,
     heroMap,
     itemMap,
     heroStats,
+    statsMap,
     heroesLoading,
     heroesError,
     refetchHeroes,
   } = useData();
   const hero = isValidHeroId ? heroMap[numericHeroId] : null;
-  const stats = Array.isArray(heroStats)
-    ? heroStats.find((entry) => Number(entry.hero_id) === numericHeroId)
+  const stats = isValidHeroId
+    ? statsMap?.[numericHeroId] ||
+      asArray(heroStats).find((entry) => Number(entry.hero_id) === numericHeroId) ||
+      null
     : null;
 
   useEffect(() => {
@@ -384,13 +389,14 @@ export default function HeroDetail() {
   } = useApi(fetchWinRateHistory, [fetchWinRateHistory], { enabled: isValidHeroId });
 
   const filteredHeroes = useMemo(() => {
-    const heroList = heroes ? Object.values(heroes) : [];
-    if (!compareSearch) return heroList.filter((h) => h?.name && h.id !== numericHeroId);
-    const q = compareSearch.toLowerCase();
-    return heroList.filter(
-      (h) => h?.name && h.id !== numericHeroId && h.name.toLowerCase().includes(q)
-    );
-  }, [heroes, compareSearch, numericHeroId]);
+    const heroList =
+      Array.isArray(heroesList) && heroesList.length > 0
+        ? heroesList
+        : asArray(heroes).filter((h) => h?.name && h?.id != null);
+    const others = heroList.filter((h) => h.id !== numericHeroId);
+    if (!compareSearch.trim()) return others;
+    return fuzzySearch(compareSearch, others, (h) => h.name);
+  }, [heroes, heroesList, compareSearch, numericHeroId]);
 
   const sortedCombos = useMemo(() => {
     if (!combStats) return [];
@@ -675,12 +681,36 @@ export default function HeroDetail() {
       </div>
 
       {/* Tabs */}
-      <div className="tabs">
+      <div className="tabs" role="tablist" aria-label="Secciones del héroe">
         {HERO_TABS.map((tab) => (
           <button
             key={tab.id}
+            type="button"
+            role="tab"
+            id={`hero-tab-${tab.id}`}
+            aria-selected={activeTab === tab.id}
+            aria-controls={`hero-tab-panel-${tab.id}`}
+            tabIndex={activeTab === tab.id ? 0 : -1}
             className={`tab ${activeTab === tab.id ? "active" : ""}`}
             onClick={() => handleTabChange(tab.id)}
+            onKeyDown={(event) => {
+              const currentIndex = HERO_TABS.findIndex((entry) => entry.id === activeTab);
+              if (event.key === "ArrowRight") {
+                event.preventDefault();
+                const next = HERO_TABS[(currentIndex + 1) % HERO_TABS.length];
+                handleTabChange(next.id);
+              } else if (event.key === "ArrowLeft") {
+                event.preventDefault();
+                const prev = HERO_TABS[(currentIndex - 1 + HERO_TABS.length) % HERO_TABS.length];
+                handleTabChange(prev.id);
+              } else if (event.key === "Home") {
+                event.preventDefault();
+                handleTabChange(HERO_TABS[0].id);
+              } else if (event.key === "End") {
+                event.preventDefault();
+                handleTabChange(HERO_TABS[HERO_TABS.length - 1].id);
+              }
+            }}
             disabled={tabLoading}
             aria-label={`Ver ${tab.label}`}
           >
@@ -708,7 +738,12 @@ export default function HeroDetail() {
 
       {/* Tab Content */}
       {activeTab === "overview" && (
-        <div className="hero-tab-content">
+        <div
+          className="hero-tab-content"
+          role="tabpanel"
+          id={`hero-tab-panel-overview`}
+          aria-labelledby="hero-tab-overview"
+        >
           <div className="hero-playbook">
             <div className="hero-playbook-main">
               <span className="section-kicker">Lectura rápida</span>
@@ -905,7 +940,12 @@ export default function HeroDetail() {
       )}
 
       {activeTab === "counters" && (
-        <div className="hero-tab-content">
+        <div
+          className="hero-tab-content"
+          role="tabpanel"
+          id="hero-tab-panel-counters"
+          aria-labelledby="hero-tab-counters"
+        >
           <div className="counters-grid">
             <div className="glass-card">
               <h3>⚠️ Peores Matchups (Counter te)</h3>
@@ -987,7 +1027,12 @@ export default function HeroDetail() {
       )}
 
       {activeTab === "synergies" && (
-        <div className="hero-tab-content">
+        <div
+          className="hero-tab-content"
+          role="tabpanel"
+          id="hero-tab-panel-synergies"
+          aria-labelledby="hero-tab-synergies"
+        >
           <div className="counters-grid">
             <div className="glass-card">
               <h3>🤝 Sinergias Individuales</h3>
@@ -1092,7 +1137,12 @@ export default function HeroDetail() {
       )}
 
       {activeTab === "items" && (
-        <div className="hero-tab-content">
+        <div
+          className="hero-tab-content"
+          role="tabpanel"
+          id="hero-tab-panel-items"
+          aria-labelledby="hero-tab-items"
+        >
           <div className="counters-grid">
             <div className="glass-card">
               <h3>🛒 Mejores Ítems por Win Rate</h3>
@@ -1248,7 +1298,12 @@ export default function HeroDetail() {
       )}
 
       {activeTab === "abilities" && (
-        <div className="hero-tab-content">
+        <div
+          className="hero-tab-content"
+          role="tabpanel"
+          id="hero-tab-panel-abilities"
+          aria-labelledby="hero-tab-abilities"
+        >
           <div className="glass-card">
             <h3>🔮 Orden de Habilidades Óptimo</h3>
             <p style={{ marginBottom: "var(--space-md)", fontSize: "0.85rem" }}>
@@ -1348,7 +1403,12 @@ export default function HeroDetail() {
       )}
 
       {activeTab === "builds" && (
-        <div className="hero-tab-content">
+        <div
+          className="hero-tab-content"
+          role="tabpanel"
+          id="hero-tab-panel-builds"
+          aria-labelledby="hero-tab-builds"
+        >
           <div className="glass-card">
             <h3>📋 Builds Populares</h3>
             <p style={{ marginBottom: "var(--space-md)", fontSize: "0.85rem" }}>
@@ -1414,7 +1474,12 @@ export default function HeroDetail() {
 
       {/* Kill/Death Stats Tab */}
       {activeTab === "killdeath" && !tabLoading && (
-        <div className="hero-tab-content">
+        <div
+          className="hero-tab-content"
+          role="tabpanel"
+          id="hero-tab-panel-killdeath"
+          aria-labelledby="hero-tab-killdeath"
+        >
           <div className="glass-card">
             <h3>⚔️ Estadísticas de Kills/Deaths</h3>
             <p style={{ marginBottom: "var(--space-md)", fontSize: "0.85rem" }}>

@@ -19,8 +19,13 @@ import {
   readStorageJSONMigrated,
   writeStorageJSON,
 } from "../utils/shared";
+import { fuzzySearch } from "../utils/fuzzySearch";
 import useKeyboardShortcuts from "../hooks/useKeyboardShortcuts";
+import { useVirtualScroll } from "../hooks/useVirtualScroll";
 import "./Items.css";
+
+const TABLE_ROW_HEIGHT = 56;
+const TABLE_VIEWPORT_HEIGHT = 560;
 
 const ITEMS_FILTERS_KEY = "deadlockcoach_itemsFilters";
 const ITEMS_FILTERS_LEGACY_KEY = "itemsFilters";
@@ -171,10 +176,9 @@ export default function Items() {
         i.disabled !== true
     );
 
-    // Filter by search
-    if (debouncedSearch) {
-      const q = debouncedSearch.toLowerCase();
-      list = list.filter((i) => i.name.toLowerCase().includes(q));
+    // Filter by search (fuzzy: typos and partial matches)
+    if (debouncedSearch.trim()) {
+      list = fuzzySearch(debouncedSearch, list, (i) => i.name);
     }
 
     // Filter by category
@@ -262,6 +266,18 @@ export default function Items() {
     (currentPage - 1) * PAGE_SIZE,
     currentPage * PAGE_SIZE
   );
+
+  // Virtualize the full filtered table (grid view keeps classic pagination)
+  const {
+    containerRef: tableScrollRef,
+    visibleItems: virtualTableRows,
+    totalHeight: tableTotalHeight,
+    onScroll: onTableScroll,
+    scrollToIndex: scrollTableToIndex,
+  } = useVirtualScroll(viewMode === "table" ? itemList : [], {
+    itemHeight: TABLE_ROW_HEIGHT,
+    containerHeight: TABLE_VIEWPORT_HEIGHT,
+  });
 
   // Reset page when filters change (handled directly in render above)
 
@@ -413,8 +429,27 @@ export default function Items() {
   );
 
   useKeyboardShortcuts({
-    onNextPage: () => setPage((p) => Math.min(totalPages, p + 1)),
-    onPrevPage: () => setPage((p) => Math.max(1, p - 1)),
+    onNextPage: () => {
+      if (viewMode === "table") {
+        // Jump one viewport (~10 rows) down the virtual table
+        const node = tableScrollRef.current;
+        if (node) {
+          node.scrollBy({ top: TABLE_VIEWPORT_HEIGHT * 0.9, behavior: "smooth" });
+        }
+        return;
+      }
+      setPage((p) => Math.min(totalPages, p + 1));
+    },
+    onPrevPage: () => {
+      if (viewMode === "table") {
+        const node = tableScrollRef.current;
+        if (node) {
+          node.scrollBy({ top: -TABLE_VIEWPORT_HEIGHT * 0.9, behavior: "smooth" });
+        }
+        return;
+      }
+      setPage((p) => Math.max(1, p - 1));
+    },
     onCycleSort: () => {
       const fields = ["winrate", "pickrate", "cost", "name"];
       const nextIndex = (fields.indexOf(sortBy) + 1) % fields.length;
@@ -423,23 +458,64 @@ export default function Items() {
     onToggleView: () => setViewMode((v) => (v === "table" ? "grid" : "table")),
   });
 
-  if (loading) return <PageLoader />;
-  if (error)
+  // Home/End/PageUp/PageDown for virtual table when not typing
+  useEffect(() => {
+    if (viewMode !== "table") return undefined;
+
+    const onKeyDown = (event) => {
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName)) return;
+      const node = tableScrollRef.current;
+      if (event.key === "Home") {
+        event.preventDefault();
+        scrollTableToIndex(0);
+      } else if (event.key === "End") {
+        event.preventDefault();
+        scrollTableToIndex(Math.max(0, itemList.length - 1));
+      } else if (event.key === "PageDown" && node) {
+        event.preventDefault();
+        node.scrollBy({ top: TABLE_VIEWPORT_HEIGHT * 0.9, behavior: "smooth" });
+      } else if (event.key === "PageUp" && node) {
+        event.preventDefault();
+        node.scrollBy({ top: -TABLE_VIEWPORT_HEIGHT * 0.9, behavior: "smooth" });
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [viewMode, scrollTableToIndex, itemList.length, tableScrollRef]);
+
+  const clearAllFilters = useCallback(() => {
+    setSearch("");
+    setCategoryFilter("all");
+    setFavFilter(false);
+    setMinWinRate("");
+    setMaxWinRate("");
+    setMinCost("");
+    setMaxCost("");
+    setMinMatches("");
+    setSelectedPreset(null);
+  }, []);
+
+  const hasItemData = itemList.length > 0 || asArray(items).length > 0;
+  const retryItems = () => {
+    refetchItems();
+    refetchStats();
+  };
+
+  if (error && !hasItemData && !loading)
     return (
       <div className="page-content animate-in">
-        <ErrorMessage
-          error={error}
-          onRetry={() => {
-            refetchItems();
-            refetchStats();
-          }}
-        />
+        <ErrorMessage error={error} onRetry={retryItems} />
       </div>
     );
+
+  // Soft loading: only full-page loader when we have no data yet
+  if (loading && !hasItemData) return <PageLoader />;
 
   return (
     <div className="page-content animate-in">
       <Breadcrumb items={[{ label: "Ítems" }]} />
+      {error && <ErrorMessage error={error} onRetry={retryItems} />}
       <div className="page-header">
         <h1>🛒 Ítems</h1>
         <p>Explora todos los ítems de Deadlock con estadísticas de win rate.</p>
@@ -746,84 +822,107 @@ export default function Items() {
       {/* Items Display */}
       <h2 className="sr-only">Listado de ítems</h2>
       {viewMode === "table" ? (
-        <div className="glass-card">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Ítem</th>
-                <th>Categoría</th>
-                <th>Coste</th>
-                <th>Win Rate</th>
-                <th>Partidas</th>
-              </tr>
-            </thead>
-            <tbody>
-              {paginatedItems.map((item, i) => {
-                const stat = statsMap[item.id];
-                const wr = stat && getMatches(stat) > 0 ? getWinRate(stat) : null;
-                const cat = CATEGORY_MAP[item.item_slot_type] || {
-                  name: "Desconocida",
-                  badge: "badge-neutral",
-                };
-                const globalIndex = (currentPage - 1) * PAGE_SIZE + i;
-                return (
-                  <tr
-                    key={item.id}
-                    className="clickable-row"
-                    onClick={() => handleItemClick(item)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        handleItemClick(item);
-                      }
-                    }}
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`Ver ${item.name}`}
-                  >
-                    <td data-label="#" style={{ color: "var(--text-muted)" }}>
-                      #{globalIndex + 1}
-                    </td>
-                    <td data-label="Ítem">
-                      <div className="item-name-cell">
-                        <img
-                          src={getItemImageUrl(item)}
-                          alt={item.name}
-                          className="item-icon"
-                          loading="lazy"
-                          onError={(e) => {
-                            e.target.style.display = "none";
-                          }}
-                        />
-                        <span style={{ fontWeight: 500 }}>{item.name}</span>
+        <div className="glass-card items-virtual-table-card">
+          <div className="items-table-meta">
+            <span>
+              {itemList.length.toLocaleString("es-ES")} ítem
+              {itemList.length === 1 ? "" : "s"}
+            </span>
+            <span className="items-table-meta-hint">
+              Scroll virtual · <kbd className="items-kbd">PgUp</kbd>/
+              <kbd className="items-kbd">PgDn</kbd> · <kbd className="items-kbd">Home</kbd>/
+              <kbd className="items-kbd">End</kbd>
+            </span>
+          </div>
+          {itemList.length === 0 ? (
+            <div className="items-virtual-empty empty-state">
+              <span className="empty-icon" aria-hidden="true">
+                🔍
+              </span>
+              <p className="empty-title">No se encontraron ítems</p>
+              <p className="empty-description">
+                Prueba a limpiar filtros o cambiar la búsqueda.
+              </p>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={clearAllFilters}>
+                Ver todos los ítems
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="items-virtual-table-header" role="row">
+                <span className="items-col-rank">#</span>
+                <span className="items-col-name">Ítem</span>
+                <span className="items-col-cat">Categoría</span>
+                <span className="items-col-cost">Coste</span>
+                <span className="items-col-wr">Win Rate</span>
+                <span className="items-col-matches">Partidas</span>
+              </div>
+              <div
+                ref={tableScrollRef}
+                className="items-virtual-table-body"
+                style={{ height: TABLE_VIEWPORT_HEIGHT }}
+                onScroll={onTableScroll}
+                role="list"
+                aria-label="Tabla virtual de ítems"
+              >
+                <div className="items-virtual-table-spacer" style={{ height: tableTotalHeight }}>
+                  {virtualTableRows.map(({ item, index, offsetY }) => {
+                    const stat = statsMap[item.id];
+                    const wr = stat && getMatches(stat) > 0 ? getWinRate(stat) : null;
+                    const cat = CATEGORY_MAP[item.item_slot_type] || {
+                      name: "Desconocida",
+                      badge: "badge-neutral",
+                    };
+                    return (
+                      <div
+                        key={item.id}
+                        className="items-virtual-row clickable-row"
+                        role="listitem"
+                        tabIndex={0}
+                        aria-label={`Ver ${item.name}`}
+                        style={{
+                          height: TABLE_ROW_HEIGHT,
+                          transform: `translateY(${offsetY}px)`,
+                        }}
+                        onClick={() => handleItemClick(item)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            handleItemClick(item);
+                          }
+                        }}
+                      >
+                        <span className="items-col-rank">#{index + 1}</span>
+                        <span className="items-col-name">
+                          <span className="item-name-cell">
+                            <img
+                              src={getItemImageUrl(item)}
+                              alt=""
+                              className="item-icon"
+                              loading="lazy"
+                              onError={(e) => {
+                                e.target.style.display = "none";
+                              }}
+                            />
+                            <span className="item-name-text">{item.name}</span>
+                          </span>
+                        </span>
+                        <span className="items-col-cat">
+                          {cat && <span className={`badge ${cat.badge}`}>{cat.name}</span>}
+                        </span>
+                        <span className="items-col-cost">{item.cost ?? "—"}</span>
+                        <span className="items-col-wr">
+                          {wr !== null ? <WinRateIndicator winRate={wr} size="sm" /> : "—"}
+                        </span>
+                        <span className="items-col-matches">
+                          {stat?.matches?.toLocaleString() || "—"}
+                        </span>
                       </div>
-                    </td>
-                    <td data-label="Categoría">
-                      {cat && <span className={`badge ${cat.badge}`}>{cat.name}</span>}
-                    </td>
-                    <td
-                      data-label="Coste"
-                      style={{ fontFamily: "var(--font-display)", fontWeight: 600 }}
-                    >
-                      {item.cost ?? "—"}
-                    </td>
-                    <td data-label="Win Rate">
-                      {wr !== null ? <WinRateIndicator winRate={wr} size="sm" /> : "—"}
-                    </td>
-                    <td
-                      data-label="Partidas"
-                      style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}
-                    >
-                      {stat?.matches?.toLocaleString() || "—"}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          {totalPages > 1 && (
-            <Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={setPage} />
+                    );
+                  })}
+                </div>
+              </div>
+            </>
           )}
         </div>
       ) : (
@@ -845,7 +944,7 @@ export default function Items() {
         </div>
       )}
 
-      {itemList.length === 0 && (
+      {viewMode !== "table" && itemList.length === 0 && (
         <div className="empty-state">
           <span className="empty-icon">🔍</span>
           <p className="empty-title">No se encontraron ítems</p>
@@ -855,19 +954,7 @@ export default function Items() {
             <div className="quick-filters">
               <p className="quick-filters-title">Filtros rápidos:</p>
               <div className="quick-filter-buttons">
-                <button
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => {
-                    setSearch("");
-                    setCategoryFilter("all");
-                    setFavFilter(false);
-                    setMinWinRate("");
-                    setMaxWinRate("");
-                    setMinCost("");
-                    setMaxCost("");
-                    setMinMatches("");
-                  }}
-                >
+                <button type="button" className="btn btn-ghost btn-sm" onClick={clearAllFilters}>
                   Ver todos los ítems
                 </button>
                 <button

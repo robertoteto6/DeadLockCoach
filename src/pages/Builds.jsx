@@ -17,6 +17,8 @@ const ROLE_MAP = {
   carries: { label: "Carry", badge: "badge-weapon", color: "var(--color-weapon)", icon: "⚔️" },
   tanks: { label: "Tank", badge: "badge-vitality", color: "var(--color-vitality)", icon: "🛡️" },
   supports: { label: "Support", badge: "badge-spirit", color: "var(--color-spirit)", icon: "💚" },
+  assassins: { label: "Asesino", badge: "badge-weapon", color: "var(--accent-red)", icon: "🗡️" },
+  unknown: { label: "Flexible", badge: "badge-spirit", color: "var(--text-muted)", icon: "❔" },
 };
 
 function BuildIcon() {
@@ -114,8 +116,10 @@ function CompareIcon() {
 export default function Builds() {
   const {
     heroes,
+    heroesList,
     heroMap,
     items,
+    itemMap: contextItemMap,
     heroesLoading,
     itemsLoading,
     heroesError,
@@ -159,20 +163,20 @@ export default function Builds() {
   const buildList = asArray(builds);
 
   const heroList = useMemo(() => {
-    if (!heroes) return [];
-    return Object.values(heroes)
-      .filter((h) => h.name)
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [heroes]);
+    if (Array.isArray(heroesList) && heroesList.length > 0) return heroesList;
+    return asArray(heroes)
+      .filter((h) => h?.name && h?.id != null)
+      .sort((a, b) => String(a.name).localeCompare(String(b.name), "es"));
+  }, [heroesList, heroes]);
 
   const itemMap = useMemo(() => {
-    if (!items) return {};
+    if (contextItemMap && Object.keys(contextItemMap).length > 0) return contextItemMap;
     const map = {};
-    Object.values(items).forEach((i) => {
-      if (i.id) map[i.id] = i;
+    asArray(items).forEach((i) => {
+      if (i?.id != null) map[i.id] = i;
     });
     return map;
-  }, [items]);
+  }, [contextItemMap, items]);
 
   const selectedBuildData = useMemo(() => {
     return selectedBuilds
@@ -217,24 +221,29 @@ export default function Builds() {
   });
 
   const loading = heroesLoading || itemsLoading;
-  if (loading) return <PageLoader />;
   const pageError = heroesError || itemsError;
-  if (pageError)
+  const hasBaseData =
+    (Array.isArray(heroesList) && heroesList.length > 0) ||
+    asArray(heroes).length > 0;
+
+  const retryBuildsBase = () => {
+    refetchHeroes();
+    refetchItems();
+  };
+
+  if (pageError && !hasBaseData && !loading)
     return (
       <div className="page-content animate-in">
-        <ErrorMessage
-          error={pageError}
-          onRetry={() => {
-            refetchHeroes();
-            refetchItems();
-          }}
-        />
+        <ErrorMessage error={pageError} onRetry={retryBuildsBase} />
       </div>
     );
+
+  if (loading && !hasBaseData) return <PageLoader />;
 
   return (
     <div className="page-content animate-in">
       <Breadcrumb items={[{ label: "Builds" }]} />
+      {pageError && <ErrorMessage error={pageError} onRetry={retryBuildsBase} />}
       <div className="builds-page-header">
         <div className="builds-header-icon">
           <BuildIcon />

@@ -9,7 +9,32 @@ import LiveGameOverlay from "../components/livegame/LiveGameOverlay";
 import LiveMatchCoach from "../components/livegame/LiveMatchCoach";
 import ToastNotifications from "../components/livegame/ToastNotifications";
 import { buildLiveGameCoachModel } from "../utils/liveGameCoach";
+import { readStorageJSON, writeStorageJSON } from "../utils/shared";
 import "./LiveGame.css";
+
+const LIVE_COACH_SESSION_KEY = "deadlockcoach_live_coach_session";
+
+const LIVE_SESSION_MAX_AGE_MS = 4 * 60 * 60 * 1000; // 4 hours
+
+function readLiveCoachSession() {
+  const raw = readStorageJSON(LIVE_COACH_SESSION_KEY, null);
+  if (!raw || typeof raw !== "object") return null;
+  if (
+    Number.isFinite(raw.updatedAt) &&
+    Date.now() - Number(raw.updatedAt) > LIVE_SESSION_MAX_AGE_MS
+  ) {
+    writeStorageJSON(LIVE_COACH_SESSION_KEY, null);
+    return null;
+  }
+  return {
+    matchId: raw.matchId ?? null,
+    purchasedItemIds: Array.isArray(raw.purchasedItemIds) ? raw.purchasedItemIds : [],
+    laneOpponentNames: Array.isArray(raw.laneOpponentNames) ? raw.laneOpponentNames : [],
+    lanePartnerName: raw.lanePartnerName ?? null,
+    itemCategory: typeof raw.itemCategory === "string" ? raw.itemCategory : "all",
+    overlayMode: raw.overlayMode === true,
+  };
+}
 
 export default function LiveGame() {
   const {
@@ -47,13 +72,24 @@ export default function LiveGame() {
     isPlayerFavorite,
   } = useFavorites();
 
+  const savedSession = useMemo(() => readLiveCoachSession(), []);
+
   const [isEditing, setIsEditing] = useState(!steamId);
   const [isResolving, setIsResolving] = useState(false);
-  const [overlayMode, setOverlayMode] = useState(false);
-  const [itemCategory, setItemCategory] = useState("all");
-  const [purchasedItemsState, setPurchasedItemsState] = useState({ matchId: null, itemIds: [] });
-  const [laneOpponentsState, setLaneOpponentsState] = useState({ matchId: null, heroNames: [] });
-  const [lanePartnerState, setLanePartnerState] = useState({ matchId: null, heroName: null });
+  const [overlayMode, setOverlayMode] = useState(() => savedSession?.overlayMode === true);
+  const [itemCategory, setItemCategory] = useState(() => savedSession?.itemCategory || "all");
+  const [purchasedItemsState, setPurchasedItemsState] = useState(() => ({
+    matchId: savedSession?.matchId ?? null,
+    itemIds: savedSession?.purchasedItemIds ?? [],
+  }));
+  const [laneOpponentsState, setLaneOpponentsState] = useState(() => ({
+    matchId: savedSession?.matchId ?? null,
+    heroNames: savedSession?.laneOpponentNames ?? [],
+  }));
+  const [lanePartnerState, setLanePartnerState] = useState(() => ({
+    matchId: savedSession?.matchId ?? null,
+    heroName: savedSession?.lanePartnerName ?? null,
+  }));
 
   const currentMatchId = matchData?.matchId ?? null;
   const purchasedItems = useMemo(
@@ -68,6 +104,27 @@ export default function LiveGame() {
     () => (lanePartnerState.matchId === currentMatchId ? lanePartnerState.heroName : null),
     [currentMatchId, lanePartnerState]
   );
+
+  // Persist coach checklist / lane marks for the current match across reloads
+  useEffect(() => {
+    if (!currentMatchId) return;
+    writeStorageJSON(LIVE_COACH_SESSION_KEY, {
+      matchId: currentMatchId,
+      purchasedItemIds: purchasedItems,
+      laneOpponentNames: laneOpponents,
+      lanePartnerName: lanePartner,
+      itemCategory,
+      overlayMode,
+      updatedAt: Date.now(),
+    });
+  }, [currentMatchId, purchasedItems, laneOpponents, lanePartner, itemCategory, overlayMode]);
+
+  // Drop persisted coach session when the match ends (no React state writes here)
+  useEffect(() => {
+    if (gameState === "game_ended") {
+      writeStorageJSON(LIVE_COACH_SESSION_KEY, null);
+    }
+  }, [gameState]);
 
   const model = useMemo(
     () =>

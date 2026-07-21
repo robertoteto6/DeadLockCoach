@@ -7,14 +7,24 @@
   align-items: center;
   gap: var(--space-sm);
   padding: var(--space-sm) var(--space-lg);
-  background: rgba(255, 71, 87, 0.9);
-  border: 1px solid var(--accent-red);
   border-radius: var(--radius-full);
   color: #fff;
   font-size: 0.85rem;
   font-weight: 500;
   z-index: 1000;
   box-shadow: var(--shadow-lg);
+  max-width: min(520px, calc(100vw - 2rem));
+}
+
+.offline-indicator.offline {
+  background: rgba(255, 71, 87, 0.92);
+  border: 1px solid var(--accent-red, #ff4757);
+}
+
+.offline-indicator.online {
+  background: rgba(46, 213, 115, 0.92);
+  border: 1px solid var(--accent-green, #2ed573);
+  color: #0a0a0f;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -25,10 +35,11 @@
 
 .offline-icon {
   font-size: 1.1rem;
+  flex-shrink: 0;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  html:not(.reduce-motion) .offline-icon {
+  html:not(.reduce-motion) .offline-indicator.offline .offline-icon {
     animation: pulse-glow 2s ease-in-out infinite;
   }
 }

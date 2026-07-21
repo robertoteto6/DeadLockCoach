@@ -39,8 +39,21 @@ export default function WinPrediction({ prediction }) {
     return "neutral";
   };
 
+  const phaseHint =
+    prediction.phase === "early"
+      ? "Fase: Early"
+      : prediction.phase === "late"
+        ? "Fase: Late"
+        : prediction.phase === "mid"
+          ? "Fase: Mid"
+          : null;
+
   return (
-    <div className={`win-prediction ${getTrendColor()} ${prediction.confidence === 'high' ? 'high-confidence' : ''}`}>
+    <div
+      className={`win-prediction ${getTrendColor()} ${prediction.confidence === "high" ? "high-confidence" : ""}`}
+      role="region"
+      aria-label="Predicción de victoria"
+    >
       <div className="prediction-header">
         <TargetIcon size={20} />
         <h3>Predicción de Victoria</h3>
@@ -53,21 +66,30 @@ export default function WinPrediction({ prediction }) {
         >
           {getConfidenceText(prediction.confidence)}
         </span>
+        {phaseHint && <span className="prediction-phase-badge">{phaseHint}</span>}
       </div>
 
       <div className="prediction-main">
-        <div className={`trend-icon ${getTrendColor()}`}>{getTrendIcon()}</div>
+        <div className={`trend-icon ${getTrendColor()}`} aria-hidden="true">
+          {getTrendIcon()}
+        </div>
         <div className="win-chance">
-          <span className="percentage">{prediction.winChance}%</span>
+          <span className="percentage" aria-live="polite">
+            {prediction.winChance}%
+          </span>
           <span className="label">Probabilidad de victoria</span>
         </div>
       </div>
 
       {/* Progress Bar */}
-      <div className="prediction-bar">
+      <div
+        className="prediction-bar"
+        role="img"
+        aria-label={`Tu equipo ${prediction.winChance} por ciento, enemigo ${prediction.enemyWinChance} por ciento`}
+      >
         <div className="winrate-bar-container live-prediction-bar">
           <div
-            className={`winrate-bar team-mine ${getTrendColor()} ${prediction.confidence === 'high' ? 'high-confidence' : ''}`}
+            className={`winrate-bar team-mine ${getTrendColor()} ${prediction.confidence === "high" ? "high-confidence" : ""}`}
             style={{
               width: `${prediction.winChance}%`,
             }}
@@ -157,6 +179,47 @@ export default function WinPrediction({ prediction }) {
               />
             </div>
           </div>
+          {prediction.details.scalingFactor != null && (
+            <div className="factor-progress-item">
+              <div className="factor-info">
+                <span className="factor-label">📈 Escalado de fase</span>
+                <span className="factor-value">{prediction.details.scalingFactor}%</span>
+              </div>
+              <div className="factor-progress-bar">
+                <div
+                  className="factor-progress-fill"
+                  style={{
+                    width: `${prediction.details.scalingFactor}%`,
+                    background:
+                      prediction.details.scalingFactor >= 50
+                        ? "linear-gradient(90deg, #38bdf8, #0284c7)"
+                        : "linear-gradient(90deg, #475569, #64748b)",
+                  }}
+                />
+              </div>
+            </div>
+          )}
+          {prediction.details.momentumFactor != null &&
+            prediction.details.momentumFactor !== 50 && (
+              <div className="factor-progress-item">
+                <div className="factor-info">
+                  <span className="factor-label">⚡ Momentum en vivo</span>
+                  <span className="factor-value">{prediction.details.momentumFactor}%</span>
+                </div>
+                <div className="factor-progress-bar">
+                  <div
+                    className="factor-progress-fill"
+                    style={{
+                      width: `${prediction.details.momentumFactor}%`,
+                      background:
+                        prediction.details.momentumFactor >= 50
+                          ? "linear-gradient(90deg, #f97316, #ea580c)"
+                          : "linear-gradient(90deg, #475569, #64748b)",
+                    }}
+                  />
+                </div>
+              </div>
+            )}
         </div>
       )}
 

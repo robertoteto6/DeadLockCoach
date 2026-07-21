@@ -137,6 +137,55 @@
   gap: var(--space-md);
 }
 
+.empty-role-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  justify-content: center;
+  margin: var(--space-sm) 0 var(--space-md);
+}
+
+.heroes-compact-virtual-wrap {
+  margin-bottom: var(--space-lg);
+}
+
+.heroes-compact-meta {
+  margin-bottom: var(--space-sm);
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.heroes-compact-virtual {
+  border-color: rgba(255, 255, 255, 0.06);
+  background: rgba(0, 0, 0, 0.12);
+}
+
+.heroes-compact-virtual .virtual-list-row {
+  padding: 0 var(--space-xs);
+}
+
+.heroes-compact-row {
+  display: grid !important;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  gap: var(--space-md);
+  height: 100%;
+  align-content: center;
+  box-sizing: border-box;
+  padding: 4px 0;
+}
+
+@media (max-width: 1100px) {
+  .heroes-compact-row {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 700px) {
+  .heroes-compact-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
 .grid-compact .hero-card-compact {
   padding: 0;
 }

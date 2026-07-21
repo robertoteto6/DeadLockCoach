@@ -13,7 +13,29 @@ import { readStorage, readStorageJSON, writeStorage, writeStorageJSON } from '..
 
 const POLLING_INTERVAL_FAST = 5000;
 const POLLING_INTERVAL_SLOW = 15000;
+const POLLING_INTERVAL_IDLE = 20000;
+const POLLING_INTERVAL_HIDDEN = 60000;
+const ACTIVE_MATCHES_INTERVAL = 30000;
+const ACTIVE_MATCHES_INTERVAL_HIDDEN = 90000;
 const EARLY_GAME_THRESHOLD = 120;
+
+function isDocumentHidden() {
+  return typeof document !== "undefined" && document.hidden === true;
+}
+
+function getMatchPollDelay({ result, matchData, gameState }) {
+  if (result?.retryAfterMs) return result.retryAfterMs;
+  if (isDocumentHidden()) return POLLING_INTERVAL_HIDDEN;
+
+  const inGame = gameState === "in_game" || Boolean(matchData);
+  if (!inGame) return POLLING_INTERVAL_IDLE;
+
+  const startTime = Number(matchData?.startTime) || 0;
+  const elapsed = startTime
+    ? Math.max(0, Math.floor(Date.now() / 1000 - startTime))
+    : Number(matchData?.duration) || 0;
+  return elapsed < EARLY_GAME_THRESHOLD ? POLLING_INTERVAL_FAST : POLLING_INTERVAL_SLOW;
+}
 const STEAM_ID_KEY = 'deadlockcoach_steam_id';
 const RESOLVED_STEAM_ID_KEY = 'deadlockcoach_resolved_steam_id';
 const LAST_MATCH_KEY = 'deadlockcoach_last_match';
@@ -163,12 +185,38 @@ export function useLiveGame() {
     }
   }, []);
 
-  // Cargar partidas activas al montar e intervalo
+  // Cargar partidas activas al montar; más lento si la pestaña está oculta
   useEffect(() => {
+    let timerId = null;
+    let cancelled = false;
+
+    const scheduleNext = () => {
+      if (cancelled) return;
+      const delay = isDocumentHidden() ? ACTIVE_MATCHES_INTERVAL_HIDDEN : ACTIVE_MATCHES_INTERVAL;
+      timerId = setTimeout(async () => {
+        if (cancelled) return;
+        if (!isDocumentHidden()) {
+          await fetchActiveMatches();
+        }
+        scheduleNext();
+      }, delay);
+    };
+
     fetchActiveMatches();
-    const timer = setInterval(fetchActiveMatches, 30000);
+    scheduleNext();
+
+    const onVisibility = () => {
+      if (!document.hidden) {
+        // Refresco inmediato al volver a la pestaña
+        fetchActiveMatches();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
     return () => {
-      clearInterval(timer);
+      cancelled = true;
+      if (timerId) clearTimeout(timerId);
+      document.removeEventListener("visibilitychange", onVisibility);
       activeMatchesAbortRef.current?.abort();
     };
   }, [fetchActiveMatches]);
@@ -516,7 +564,7 @@ export function useLiveGame() {
     }
   }, [addNotification, clearMatchAnalytics, coachedHeroId, spectatingMatchId]);
 
-  // Start/stop polling with dynamic interval (recursive setTimeout)
+  // Start/stop polling with dynamic interval (slower when idle/hidden)
   useEffect(() => {
     if (resolvedSteamId || spectatingMatchId) {
       let timeoutId = null;
@@ -524,22 +572,36 @@ export function useLiveGame() {
 
       const runLoop = async () => {
         if (cancelled) return;
+
+        // Skip network work while the tab is hidden; just reschedule
+        if (isDocumentHidden()) {
+          timeoutId = setTimeout(runLoop, POLLING_INTERVAL_HIDDEN);
+          return;
+        }
+
         const result = await checkActiveMatch();
         if (cancelled) return;
-        const startTime = Number(matchDataRef.current?.startTime) || 0;
-        const elapsed = startTime
-          ? Math.max(0, Math.floor(Date.now() / 1000 - startTime))
-          : normalizeDuration(matchDataRef.current);
-        const nextDelay =
-          result?.retryAfterMs ||
-          (elapsed < EARLY_GAME_THRESHOLD ? POLLING_INTERVAL_FAST : POLLING_INTERVAL_SLOW);
+        const nextDelay = getMatchPollDelay({
+          result,
+          matchData: matchDataRef.current,
+          gameState: gameStateRef.current,
+        });
         timeoutId = setTimeout(runLoop, nextDelay);
       };
 
+      const onVisibility = () => {
+        if (cancelled || document.hidden) return;
+        // Wake up immediately when the user returns to the tab
+        if (timeoutId) clearTimeout(timeoutId);
+        timeoutId = setTimeout(runLoop, 0);
+      };
+
+      document.addEventListener("visibilitychange", onVisibility);
       runLoop();
 
       return () => {
         cancelled = true;
+        document.removeEventListener("visibilitychange", onVisibility);
         if (timeoutId) clearTimeout(timeoutId);
         if (gameEndTimeoutRef.current) clearTimeout(gameEndTimeoutRef.current);
         if (abortRef.current) abortRef.current.abort();

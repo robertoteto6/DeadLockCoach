@@ -43,13 +43,20 @@ function executeFetch({
   setLoadingStage,
   setLoadingProgress,
   setData,
+  hasExistingData = false,
 }) {
   const timers = { loading: null, progress: null };
   const mountedRef = { current: true };
 
   const clearTimers = () => {
-    if (timers.loading !== null) { clearTimeout(timers.loading); timers.loading = null; }
-    if (timers.progress !== null) { clearTimeout(timers.progress); timers.progress = null; }
+    if (timers.loading !== null) {
+      clearTimeout(timers.loading);
+      timers.loading = null;
+    }
+    if (timers.progress !== null) {
+      clearTimeout(timers.progress);
+      timers.progress = null;
+    }
   };
 
   const cleanup = () => {
@@ -62,12 +69,17 @@ function executeFetch({
 
   const promise = (async () => {
     try {
-      timers.loading = setTimeout(() => {
-        if (!isStale() && mountedRef.current) {
-          setLoading(true);
-          setLoadingProgress(30);
-        }
-      }, LOADING_DEBOUNCE_MS);
+      // Soft refresh: skip the loading spinner when we already have data to show
+      if (!hasExistingData) {
+        timers.loading = setTimeout(() => {
+          if (!isStale() && mountedRef.current) {
+            setLoading(true);
+            setLoadingProgress(30);
+          }
+        }, LOADING_DEBOUNCE_MS);
+      } else {
+        setLoadingProgress(30);
+      }
 
       const result = await fetchFn({ signal: controller.signal });
       clearTimers();
@@ -77,14 +89,18 @@ function executeFetch({
 
       const normalized = normalizeApiData(result);
       if (mountedRef.current) setData(normalized);
-      if (mountedRef.current) { setLoading(false); setLoadingProgress(100); }
+      if (mountedRef.current) {
+        setLoading(false);
+        setLoadingProgress(100);
+      }
       timers.progress = setTimeout(() => {
         if (mountedRef.current) setLoadingProgress(0);
       }, 500);
     } catch (err) {
       clearTimers();
       const isTimeout = err instanceof ApiError && err.kind === "timeout";
-      const isManualAbort = err.name === "AbortError" || (err instanceof ApiError && err.kind === "abort");
+      const isManualAbort =
+        err.name === "AbortError" || (err instanceof ApiError && err.kind === "abort");
       if (isStale() || (!isTimeout && (controller.signal.aborted || isManualAbort))) return;
       if (!isCurrentController() || !mountedRef.current) return;
       setError(
@@ -127,8 +143,13 @@ export function useApi(fetchFn, deps = [], optionsOrLoadingContext = "Cargando d
   const [loadingProgress, setLoadingProgress] = useState(0);
   const fetchFnRef = useRef(fetchFn);
   const loadingContextRef = useRef(loadingContext);
+  const dataRef = useRef(data);
   const prevFetchFnRef = useRef(fetchFn);
   const prevDepsRef = useRef(deps);
+
+  useEffect(() => {
+    dataRef.current = data;
+  }, [data]);
 
   useEffect(() => {
     fetchFnRef.current = fetchFn;
@@ -192,6 +213,7 @@ export function useApi(fetchFn, deps = [], optionsOrLoadingContext = "Cargando d
         setLoadingStage,
         setLoadingProgress,
         setData,
+        hasExistingData: dataRef.current != null,
       });
     },
     [skipCache]

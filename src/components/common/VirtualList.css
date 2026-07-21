@@ -1,0 +1,30 @@
+.virtual-list {
+  position: relative;
+  overflow: auto;
+  width: 100%;
+  border-radius: var(--radius-md, 10px);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+  background: rgba(0, 0, 0, 0.15);
+  overscroll-behavior: contain;
+}
+
+.virtual-list-spacer {
+  position: relative;
+  width: 100%;
+}
+
+.virtual-list-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.virtual-list-empty {
+  padding: var(--space-lg, 1.25rem);
+  text-align: center;
+  color: var(--text-muted, #94a3b8);
+  font-size: 0.95rem;
+}

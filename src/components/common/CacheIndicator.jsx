@@ -20,17 +20,21 @@ export default function CacheIndicator({ isCached, lastUpdated, size }) {
 
   const formatTime = (timestamp) => {
     const seconds = Math.floor((now - timestamp) / 1000);
-    if (seconds < 60) return `${seconds}s ago`;
-    if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-    return `${Math.floor(seconds / 3600)}h ago`;
+    if (seconds < 60) return `hace ${seconds}s`;
+    if (seconds < 3600) return `hace ${Math.floor(seconds / 60)} min`;
+    return `hace ${Math.floor(seconds / 3600)} h`;
   };
 
   return (
-    <div className="cache-indicator" title="Data loaded from cache">
-      <span className="cache-icon">💾</span>
+    <div className="cache-indicator" title="Datos cargados desde caché local">
+      <span className="cache-icon" aria-hidden="true">
+        💾
+      </span>
       <span className="cache-info">
         {lastUpdated && <span className="cache-time">{formatTime(lastUpdated)}</span>}
-        {size && <span className="cache-size">{formatBytes(size)}</span>}
+        {size != null && size > 0 && (
+          <span className="cache-size">{formatBytes(size)}</span>
+        )}
       </span>
     </div>
   );

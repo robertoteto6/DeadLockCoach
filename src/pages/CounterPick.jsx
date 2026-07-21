@@ -18,6 +18,8 @@ import {
   readStorageJSONMigrated,
   writeStorageJSON,
 } from "../utils/shared";
+import { fuzzySearch } from "../utils/fuzzySearch";
+import VirtualList from "../components/common/VirtualList";
 import "./CounterPick.css";
 
 const MAX_SELECTED_ENEMIES = 6;
@@ -77,7 +79,16 @@ function getPresenceLabel(presenceRate) {
 export default function CounterPick() {
   const navigate = useNavigate();
   const { success } = useToast();
-  const { heroes, heroMap, heroesLoading, heroesError, refetchHeroes, heroStats } = useData();
+  const {
+    heroes,
+    heroesList,
+    heroMap,
+    heroesLoading,
+    heroesError,
+    refetchHeroes,
+    heroStats,
+    heroStatsList,
+  } = useData();
   const { trackCounterPickUse } = useAchievements();
   const trackedCompositionsRef = useRef(new Set());
 
@@ -123,6 +134,7 @@ export default function CounterPick() {
     )
   );
   const [showHistory, setShowHistory] = useState(false);
+  const [historySearch, setHistorySearch] = useState("");
 
   // Save history to localStorage
   useEffect(() => {
@@ -130,11 +142,16 @@ export default function CounterPick() {
   }, [history]);
 
   const heroList = useMemo(() => {
-    if (!heroes) return [];
-    return Object.values(heroes)
-      .filter((h) => h.name)
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [heroes]);
+    if (Array.isArray(heroesList) && heroesList.length > 0) return heroesList;
+    return asArray(heroes)
+      .filter((h) => h?.name && h?.id != null)
+      .sort((a, b) => String(a.name).localeCompare(String(b.name), "es"));
+  }, [heroesList, heroes]);
+
+  const statsList = useMemo(() => {
+    if (Array.isArray(heroStatsList) && heroStatsList.length > 0) return heroStatsList;
+    return asArray(heroStats);
+  }, [heroStatsList, heroStats]);
 
   // Calculate best counter-picks against selected enemies
   const recommendations = useMemo(() => {
@@ -220,11 +237,11 @@ export default function CounterPick() {
   }, [banStats]);
 
   const recWithStats = useMemo(() => {
-    const totalMatchesSum = heroStats ? heroStats.reduce((acc, s) => acc + s.matches, 0) : 0;
+    const totalMatchesSum = statsList.reduce((acc, s) => acc + (Number(s.matches) || 0), 0);
     const approxTotalGames = totalMatchesSum / 12 || 1;
 
     return recommendations.map((rec) => {
-      const hStats = heroStats?.find((s) => s.hero_id === rec.heroId);
+      const hStats = statsList.find((s) => s.hero_id === rec.heroId);
       const hBans = banMap[rec.heroId];
       const pickRate = hStats ? clamp((hStats.matches / approxTotalGames) * 100, 0, 100) : 0;
       const banRate = clamp(getBanRate(hBans), 0, 100);
@@ -238,7 +255,7 @@ export default function CounterPick() {
         presenceLabel: getPresenceLabel(presenceRate),
       };
     });
-  }, [recommendations, heroStats, banMap]);
+  }, [recommendations, statsList, banMap]);
 
   // Track a completed analysis once per enemy composition and Elo filter.
   useEffect(() => {
@@ -302,11 +319,29 @@ export default function CounterPick() {
     setHistory((prev) => normalizeHistory(prev).filter((h) => h.id !== entryId));
   }, []);
 
+  const clearHistory = useCallback(() => {
+    setHistory([]);
+    setHistorySearch("");
+    success("Historial de composiciones borrado");
+  }, [success]);
+
   const filteredHeroes = useMemo(() => {
-    if (!search) return heroList;
-    const q = search.toLowerCase();
-    return heroList.filter((h) => h.name.toLowerCase().includes(q));
+    if (!search.trim()) return heroList;
+    return fuzzySearch(search, heroList, (h) => h.name);
   }, [heroList, search]);
+
+  const filteredHistory = useMemo(() => {
+    const list = normalizeHistory(history);
+    if (!historySearch.trim()) return list;
+    const q = historySearch.trim().toLowerCase();
+    return list.filter((entry) => {
+      const enemyNames = entry.enemies.map((e) => String(e.name || "").toLowerCase()).join(" ");
+      const recNames = entry.recommendations
+        .map((r) => String(r.name || "").toLowerCase())
+        .join(" ");
+      return enemyNames.includes(q) || recNames.includes(q);
+    });
+  }, [history, historySearch]);
 
   if (heroesLoading) return <PageLoader />;
   if (heroesError)
@@ -409,57 +444,83 @@ export default function CounterPick() {
 
       {/* History Panel */}
       {showHistory && history.length > 0 && (
-        <div className="glass-card cp-history-panel">
-          <h3>📜 Historial de Composiciones</h3>
-          <div className="cp-history-list">
-            {history.map((entry) => (
-              <div key={entry.id} className="cp-history-entry">
-                <div className="cp-history-header">
-                  <span className="cp-history-date">
-                    {new Date(entry.savedAt).toLocaleDateString("es-ES", {
-                      day: "2-digit",
-                      month: "short",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                  </span>
-                  <button
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => deleteFromHistory(entry.id)}
-                    aria-label="Eliminar del historial"
-                  >
-                    🗑️
-                  </button>
-                </div>
-                <div className="cp-history-enemies">
-                  {entry.enemies.map((e) => (
-                    <ImageWithFallback
-                      key={e.id}
-                      src={getHeroImageUrl(heroMap[e.id])}
-                      alt={e.name}
-                      title={e.name}
-                      className="cp-history-hero-img"
-                      fallbackIcon="⚔️"
-                    />
-                  ))}
-                </div>
-                <div className="cp-history-recommendations">
-                  <span className="cp-history-rec-label">Top counters:</span>
-                  {entry.recommendations.slice(0, 3).map((rec, j) => (
-                    <span key={j} className="cp-history-rec">
-                      {rec.name} ({rec.avgWinRate.toFixed(1)}%)
-                    </span>
-                  ))}
-                </div>
-                <button
-                  className="btn btn-secondary btn-sm cp-history-load"
-                  onClick={() => loadFromHistory(entry)}
-                >
-                  Cargar composición
-                </button>
-              </div>
-            ))}
+        <div className="glass-card cp-history-panel" role="region" aria-label="Historial de composiciones">
+          <div className="cp-history-toolbar">
+            <h3>📜 Historial de Composiciones</h3>
+            <div className="cp-history-toolbar-actions">
+              <input
+                type="search"
+                className="input cp-history-search"
+                placeholder="🔍 Filtrar historial..."
+                value={historySearch}
+                onChange={(e) => setHistorySearch(e.target.value)}
+                aria-label="Filtrar historial de composiciones"
+              />
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={clearHistory}
+                aria-label="Borrar todo el historial"
+              >
+                🗑️ Vaciar
+              </button>
+            </div>
           </div>
+          {filteredHistory.length === 0 ? (
+            <p className="cp-empty-inline">No hay entradas que coincidan con “{historySearch}”.</p>
+          ) : (
+            <div className="cp-history-list">
+              {filteredHistory.map((entry) => (
+                <article key={entry.id} className="cp-history-entry">
+                  <div className="cp-history-header">
+                    <span className="cp-history-date">
+                      {new Date(entry.savedAt).toLocaleDateString("es-ES", {
+                        day: "2-digit",
+                        month: "short",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => deleteFromHistory(entry.id)}
+                      aria-label="Eliminar esta composición del historial"
+                    >
+                      🗑️
+                    </button>
+                  </div>
+                  <div className="cp-history-enemies" aria-label="Enemigos guardados">
+                    {entry.enemies.map((e) => (
+                      <ImageWithFallback
+                        key={e.id}
+                        src={getHeroImageUrl(heroMap[e.id])}
+                        alt={e.name}
+                        title={e.name}
+                        className="cp-history-hero-img"
+                        fallbackIcon="⚔️"
+                      />
+                    ))}
+                  </div>
+                  <div className="cp-history-recommendations">
+                    <span className="cp-history-rec-label">Top counters:</span>
+                    {entry.recommendations.slice(0, 3).map((rec, j) => (
+                      <span key={`${rec.heroId ?? rec.name}-${j}`} className="cp-history-rec">
+                        {rec.name} ({Number(rec.avgWinRate).toFixed(1)}%)
+                      </span>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm cp-history-load"
+                    onClick={() => loadFromHistory(entry)}
+                  >
+                    Cargar composición
+                  </button>
+                </article>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -499,41 +560,47 @@ export default function CounterPick() {
             onChange={(e) => setSearch(e.target.value)}
             id="counter-pick-search"
           />
-          <div className="cp-hero-list">
-            {filteredHeroes.length === 0 && (
-              <div className="cp-empty-inline">No hay héroes que coincidan con la búsqueda.</div>
-            )}
-            {filteredHeroes.map((hero) => (
-              <div
-                key={hero.id}
-                className={`cp-hero-option ${selectedEnemies.includes(hero.id) ? "selected" : ""}`}
-                onClick={() => toggleEnemy(hero.id)}
-                role="button"
-                tabIndex={0}
-                aria-pressed={selectedEnemies.includes(hero.id)}
-                aria-label={`${selectedEnemies.includes(hero.id) ? "Deseleccionar" : "Seleccionar"} ${hero.name}`}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    toggleEnemy(hero.id);
-                  }
-                }}
-              >
-                <ImageWithFallback
-                  src={getHeroImageUrl(hero)}
-                  alt={hero.name}
-                  fallbackIcon="⚔️"
-                  style={{ width: "28px", height: "28px" }}
-                />
-                <span>{hero.name}</span>
-                {selectedEnemies.includes(hero.id) && (
-                  <span className="cp-check" aria-hidden="true">
-                    ✓
-                  </span>
-                )}
-              </div>
-            ))}
-          </div>
+          <VirtualList
+            className="cp-hero-virtual-list"
+            items={filteredHeroes}
+            itemHeight={44}
+            height={500}
+            emptyMessage="No hay héroes que coincidan con la búsqueda."
+            ariaLabel="Lista de héroes enemigos"
+            getItemKey={(hero) => hero.id}
+            renderItem={(hero) => {
+              const selected = selectedEnemies.includes(hero.id);
+              return (
+                <div
+                  className={`cp-hero-option ${selected ? "selected" : ""}`}
+                  onClick={() => toggleEnemy(hero.id)}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={selected}
+                  aria-label={`${selected ? "Deseleccionar" : "Seleccionar"} ${hero.name}`}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      toggleEnemy(hero.id);
+                    }
+                  }}
+                >
+                  <ImageWithFallback
+                    src={getHeroImageUrl(hero)}
+                    alt=""
+                    fallbackIcon="⚔️"
+                    className="cp-hero-option-img"
+                  />
+                  <span>{hero.name}</span>
+                  {selected && (
+                    <span className="cp-check" aria-hidden="true">
+                      ✓
+                    </span>
+                  )}
+                </div>
+              );
+            }}
+          />
         </div>
 
         {/* Recommendations */}

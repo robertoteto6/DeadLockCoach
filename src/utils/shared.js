@@ -40,6 +40,31 @@ export function asArray(value) {
   return [];
 }
 
+/**
+ * Normalize heroes/items payloads into a list of named entities, sorted by name.
+ * @param {*} value
+ * @returns {Array}
+ */
+export function asNamedEntityList(value) {
+  return asArray(value)
+    .filter((entry) => entry && entry.name && entry.id != null)
+    .sort((a, b) => String(a.name).localeCompare(String(b.name), "es"));
+}
+
+/**
+ * Build an id → entity map from an API list/map payload.
+ * @param {*} value
+ * @param {string} [idKey="id"]
+ * @returns {Record<string|number, object>}
+ */
+export function asIdMap(value, idKey = "id") {
+  const map = {};
+  asArray(value).forEach((entry) => {
+    if (entry && entry[idKey] != null) map[entry[idKey]] = entry;
+  });
+  return map;
+}
+
 export function getMatchCount(entry) {
   return Number(entry?.matches ?? entry?.matches_played ?? 0);
 }

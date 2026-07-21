@@ -56,17 +56,17 @@ export function useFavorites() {
   const { trackFavorite } = useAchievements();
 
   const toggleGeneric = useCallback((field, id, trackOnAdd = false) => {
-    let isAdded = false;
+    let wasAdded = false;
     setFavorites((prev) => {
-      const list = prev[field];
+      const list = prev[field] || [];
       const exists = list.some((item) => String(item) === String(id));
-      isAdded = !exists;
+      wasAdded = !exists;
       return {
         ...prev,
         [field]: exists ? list.filter((item) => String(item) !== String(id)) : [...list, id],
       };
     });
-    if (isAdded && trackOnAdd) {
+    if (wasAdded && trackOnAdd) {
       trackFavorite();
     }
   }, [setFavorites, trackFavorite]);

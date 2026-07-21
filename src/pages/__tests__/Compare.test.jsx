@@ -32,8 +32,10 @@ const stats = {
 vi.mock("../../context/DataContext", () => ({
   useData: vi.fn(() => ({
     heroes: Object.values(heroes),
+    heroesList: Object.values(heroes),
     heroMap: heroes,
     heroStats: Object.values(stats),
+    heroStatsList: Object.values(stats),
     statsMap: stats,
     heroesLoading: false,
     statsLoading: false,

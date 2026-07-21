@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   asArray,
+  asIdMap,
+  asNamedEntityList,
   readStorageJSONMigrated,
   writeStorageJSON,
 } from "../shared";
@@ -31,6 +33,33 @@ describe("asArray", () => {
     expect(asArray(undefined)).toEqual([]);
     expect(asArray("x")).toEqual([]);
     expect(asArray({ matches: 10, wins: 5 })).toEqual([]);
+  });
+});
+
+describe("asNamedEntityList", () => {
+  it("filters and sorts named entities", () => {
+    expect(
+      asNamedEntityList([
+        { id: 2, name: "Seven" },
+        { id: 1, name: "Haze" },
+        { id: 3 },
+      ])
+    ).toEqual([
+      { id: 1, name: "Haze" },
+      { id: 2, name: "Seven" },
+    ]);
+  });
+});
+
+describe("asIdMap", () => {
+  it("maps entities by id key", () => {
+    expect(asIdMap([{ id: 1, name: "Haze" }, { id: 2, name: "Seven" }])).toEqual({
+      1: { id: 1, name: "Haze" },
+      2: { id: 2, name: "Seven" },
+    });
+    expect(asIdMap([{ hero_id: 7, wins: 1 }], "hero_id")).toEqual({
+      7: { hero_id: 7, wins: 1 },
+    });
   });
 });
 

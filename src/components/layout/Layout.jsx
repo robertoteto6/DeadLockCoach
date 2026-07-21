@@ -3,6 +3,7 @@ import { Outlet, useLocation } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import ScrollToTop from "../common/ScrollToTop";
 import OfflineIndicator from "../common/OfflineIndicator";
+import ErrorBoundary from "../common/ErrorBoundary";
 import { useScrollRestoration, useScrollToTopOnNavigate } from "../../hooks/useScrollRestoration";
 import { useAchievements } from "../../hooks/useAchievements";
 import Confetti from "../common/Confetti";
@@ -84,7 +85,10 @@ export default function Layout() {
         <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
           {announcement}
         </div>
-        <Outlet />
+        {/* Isolate page crashes so the sidebar stays usable; resets on navigation */}
+        <ErrorBoundary variant="page" resetKey={location.pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
       <ScrollToTop />
       <OfflineIndicator />

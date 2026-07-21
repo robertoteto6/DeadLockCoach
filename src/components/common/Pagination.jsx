@@ -11,12 +11,8 @@ export default function Pagination({ currentPage, totalPages, onPageChange }) {
   const handlePageChange = (p) => {
     const nextPage = Math.min(Math.max(1, p), safeTotalPages);
     onPageChange(nextPage);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    window.dispatchEvent(
-      new CustomEvent("app-title-update", {
-        detail: `Página ${nextPage} de ${safeTotalPages}`,
-      })
-    );
+    // Keep scroll restoration local to the list; don't overwrite document title.
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const pages = [];

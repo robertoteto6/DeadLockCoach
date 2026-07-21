@@ -1,11 +1,14 @@
 import { useApi } from "../hooks/useApi";
 import { useMetaNotifications } from "../hooks/useMetaNotifications";
 import { getPatches, getGameStats, getBadgeDistribution } from "../api/deadlockApi";
+import { getAttachedApiMeta } from "../api/client";
 import { useData } from "../context/DataContext";
 import { analyzeWinRate, getGeneralTips, getHeroRole } from "../utils/coachingEngine";
 import { PageLoader } from "../components/common/LoadingSkeleton";
 import ErrorMessage from "../components/common/ErrorMessage";
 import Breadcrumb from "../components/common/Breadcrumb";
+import DataFreshness from "../components/common/DataFreshness";
+import LazyMount from "../components/common/LazyMount";
 import Tour from "../components/common/Tour";
 import { useNavigate } from "react-router-dom";
 import { useState, useMemo, useCallback } from "react";
@@ -49,17 +52,45 @@ const formatPatchDate = (value) => {
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const { heroes, heroMap, heroStats, heroesLoading, statsLoading, heroesError, statsError } =
-    useData();
+  const {
+    heroes,
+    heroesList: contextHeroesList,
+    heroMap,
+    heroStats,
+    heroStatsList: contextHeroStatsList,
+    heroesLoading,
+    statsLoading,
+    heroesError,
+    statsError,
+    isOffline,
+    refreshAll,
+  } = useData();
   const { trackTourComplete } = useAchievements();
   const fetchPatches = useCallback((opts) => getPatches(opts), []);
   const { data: patches, error: patchesError, refetch: refetchPatches } = useApi(fetchPatches);
 
   const fetchGameStats = useCallback((opts) => getGameStats(undefined, opts), []);
-  const { data: gameStats, error: gameStatsError, loading: gameStatsLoading } = useApi(fetchGameStats);
+  const {
+    data: gameStats,
+    error: gameStatsError,
+    loading: gameStatsLoading,
+    refetch: refetchGameStats,
+  } = useApi(fetchGameStats);
 
   const fetchBadgeDist = useCallback((opts) => getBadgeDistribution(undefined, opts), []);
-  const { data: badgeDist, error: badgeDistError, loading: badgeDistLoading } = useApi(fetchBadgeDist);
+  const {
+    data: badgeDist,
+    error: badgeDistError,
+    loading: badgeDistLoading,
+    refetch: refetchBadgeDist,
+  } = useApi(fetchBadgeDist);
+
+  const retryDashboard = useCallback(() => {
+    refreshAll();
+    refetchPatches();
+    refetchGameStats();
+    refetchBadgeDist();
+  }, [refreshAll, refetchPatches, refetchGameStats, refetchBadgeDist]);
 
   const { hasNewPatch, latestPatch, dismissPatch, metaChanges, dismissMetaChanges } =
     useMetaNotifications(patches, heroStats);
@@ -75,9 +106,19 @@ export default function Dashboard() {
   const loading = heroesLoading || statsLoading;
   const error = heroesError || statsError || patchesError || gameStatsError || badgeDistError;
 
-  const heroesList = useMemo(() => asArray(heroes), [heroes]);
+  const heroesList = useMemo(
+    () => (Array.isArray(contextHeroesList) && contextHeroesList.length > 0
+      ? contextHeroesList
+      : asArray(heroes)),
+    [contextHeroesList, heroes]
+  );
   const patchesList = useMemo(() => asArray(patches), [patches]);
-  const heroStatsList = useMemo(() => asArray(heroStats), [heroStats]);
+  const heroStatsList = useMemo(
+    () => (Array.isArray(contextHeroStatsList) && contextHeroStatsList.length > 0
+      ? contextHeroStatsList
+      : asArray(heroStats)),
+    [contextHeroStatsList, heroStats]
+  );
 
   const tierList = useMemo(() => {
     const list = [];
@@ -97,18 +138,26 @@ export default function Dashboard() {
     return list;
   }, [heroStatsList, heroesList, heroMap]);
 
-  const tips = getGeneralTips();
+  const tips = useMemo(() => getGeneralTips(), []);
 
   const [tierListExpanded, setTierListExpanded] = useState(false);
   const [tierListFilter, setTierListFilter] = useState("all");
+  const [tierSearch, setTierSearch] = useState("");
 
   const filteredTierList = useMemo(() => {
-    if (tierListFilter === "all") return tierList;
-    return tierList.filter((entry) => {
-      const heroRole = entry.hero?.name ? getHeroRole(entry.hero.name) : null;
-      return heroRole === tierListFilter;
-    });
-  }, [tierList, tierListFilter]);
+    let list = tierList;
+    if (tierListFilter !== "all") {
+      list = list.filter((entry) => {
+        const heroRole = entry.hero?.name ? getHeroRole(entry.hero.name) : null;
+        return heroRole === tierListFilter;
+      });
+    }
+    if (tierSearch.trim()) {
+      const q = tierSearch.trim().toLowerCase();
+      list = list.filter((entry) => entry.hero?.name?.toLowerCase().includes(q));
+    }
+    return list;
+  }, [tierList, tierListFilter, tierSearch]);
 
   const tourSteps = [
     {
@@ -259,15 +308,18 @@ export default function Dashboard() {
   const topHero = tierList[0];
   const topPatch = patchesList[0];
 
+  const dataFreshnessTs = useMemo(() => {
+    const metas = [heroes, heroStats, patches]
+      .map((payload) => getAttachedApiMeta(payload)?.fetchedAt)
+      .filter((ts) => Number.isFinite(ts));
+    if (metas.length === 0) return null;
+    return Math.max(...metas);
+  }, [heroes, heroStats, patches]);
+
   if (error && !heroesList.length && !heroStatsList.length && !patchesList.length)
     return (
       <div className="page-content animate-in">
-        <ErrorMessage
-          error={error}
-          onRetry={() => {
-            refetchPatches();
-          }}
-        />
+        <ErrorMessage error={error} onRetry={retryDashboard} />
       </div>
     );
 
@@ -315,6 +367,28 @@ export default function Dashboard() {
         <div>
           <h1>📊 Dashboard</h1>
           <p>Resumen general del meta y estadísticas de Deadlock</p>
+          <div className="dashboard-status-bar">
+            {isOffline && (
+              <span className="dashboard-status-chip offline" role="status">
+                📡 Sin conexión · mostrando caché
+              </span>
+            )}
+            {dataFreshnessTs && <DataFreshness timestamp={dataFreshnessTs} />}
+            {(heroesError || statsError) && !isOffline && (
+              <span className="dashboard-status-chip warn" role="status">
+                Algunos datos no se pudieron actualizar
+              </span>
+            )}
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={retryDashboard}
+              disabled={loading}
+              aria-label="Actualizar datos del dashboard"
+            >
+              🔄 Actualizar
+            </button>
+          </div>
         </div>
         <div className="page-header-actions">
           {!tourCompleted && (
@@ -355,15 +429,23 @@ export default function Dashboard() {
           <span className="stat-label">Héroes en el roster</span>
           <span className="stat-value accent">{heroesList.length}</span>
         </div>
-        <div className="glass-card stat-card glow-cyan">
+        <button
+          type="button"
+          className="glass-card stat-card glow-cyan dashboard-stat-button"
+          disabled={!topHero}
+          onClick={() => topHero && navigate(`/heroes/${topHero.hero_id}`)}
+          aria-label={
+            topHero
+              ? `Ver detalle de ${topHero.hero?.name}, top win rate`
+              : "Sin héroe top disponible"
+          }
+        >
           <span className="stat-label">Héroe Top Win Rate</span>
           <span className="stat-value positive">{topHero?.hero?.name || "—"}</span>
           {topHero && (
-            <span style={{ color: "var(--accent-green)", fontSize: "0.85rem" }}>
-              {topHero.winRate.toFixed(1)}%
-            </span>
+            <span className="dashboard-stat-sub positive">{topHero.winRate.toFixed(1)}%</span>
           )}
-        </div>
+        </button>
         <div className="glass-card stat-card">
           <span className="stat-label">Parches registrados</span>
           <span className="stat-value">{patchesList.length || "—"}</span>
@@ -379,13 +461,13 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Main Grid */}
+      {/* Main Grid — heavy widgets mount when near viewport */}
       <div className="dashboard-grid">
         {widgetOrder.map((widgetId, index) => {
           if (widgetId === "tierList") {
             return (
+              <LazyMount key="tierList" force={customizeMode} minHeight={420}>
               <div
-                key="tierList"
                 className={`glass-card dashboard-tier-list ${customizeMode ? "dashboard-widget-draggable" : ""}`}
                 draggable={customizeMode}
                 onDragStart={(e) => handleWidgetDragStart(e, index)}
@@ -404,62 +486,106 @@ export default function Dashboard() {
                     {tierListExpanded ? "◀" : "▶"}
                   </button>
                 </div>
-                <div className="tier-list-filters">
+                <div className="tier-list-filters" role="tablist" aria-label="Filtrar tier list por rol">
                   <button
+                    type="button"
+                    role="tab"
+                    aria-selected={tierListFilter === "all"}
                     className={`tab ${tierListFilter === "all" ? "active" : ""}`}
                     onClick={() => setTierListFilter("all")}
                   >
                     Todos
                   </button>
                   <button
+                    type="button"
+                    role="tab"
+                    aria-selected={tierListFilter === "carries"}
                     className={`tab ${tierListFilter === "carries" ? "active" : ""}`}
                     onClick={() => setTierListFilter("carries")}
                   >
                     ⚔️ Carry
                   </button>
                   <button
+                    type="button"
+                    role="tab"
+                    aria-selected={tierListFilter === "tanks"}
                     className={`tab ${tierListFilter === "tanks" ? "active" : ""}`}
                     onClick={() => setTierListFilter("tanks")}
                   >
                     🛡️ Tank
                   </button>
                   <button
+                    type="button"
+                    role="tab"
+                    aria-selected={tierListFilter === "supports"}
                     className={`tab ${tierListFilter === "supports" ? "active" : ""}`}
                     onClick={() => setTierListFilter("supports")}
                   >
                     💚 Support
                   </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={tierListFilter === "assassins"}
+                    className={`tab ${tierListFilter === "assassins" ? "active" : ""}`}
+                    onClick={() => setTierListFilter("assassins")}
+                  >
+                    🗡️ Asesino
+                  </button>
+                </div>
+                <div className="tier-list-search">
+                  <input
+                    type="search"
+                    className="input"
+                    placeholder="🔍 Filtrar héroes de la tier list..."
+                    value={tierSearch}
+                    onChange={(e) => setTierSearch(e.target.value)}
+                    aria-label="Buscar héroe en la tier list"
+                  />
                 </div>
                 <div className="tier-list-content">
-                  {filteredTierList.slice(0, tierListExpanded ? 50 : 15).map((entry, i) => (
-                    <div
-                      key={entry.hero_id}
-                      className="tier-row"
-                      onClick={() => navigate(`/heroes/${entry.hero_id}`)}
-                    >
-                      <span className="tier-rank">#{i + 1}</span>
+                  {filteredTierList.length === 0 ? (
+                    <p className="tier-list-empty">No hay héroes con este filtro.</p>
+                  ) : (
+                    filteredTierList.slice(0, tierListExpanded ? 50 : 15).map((entry, i) => (
                       <div
-                        className="tier-badge"
-                        style={{ background: entry.tier.color, color: "#0a0a0f" }}
+                        key={entry.hero_id}
+                        className="tier-row"
+                        role="link"
+                        tabIndex={0}
+                        onClick={() => navigate(`/heroes/${entry.hero_id}`)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            navigate(`/heroes/${entry.hero_id}`);
+                          }
+                        }}
                       >
-                        {entry.tier.tier}
+                        <span className="tier-rank">#{i + 1}</span>
+                        <div
+                          className="tier-badge"
+                          style={{ background: entry.tier.color, color: "#0a0a0f" }}
+                        >
+                          {entry.tier.tier}
+                        </div>
+                        <span className="tier-hero-name">{entry.hero.name}</span>
+                        <span
+                          className={`tier-winrate ${entry.winRate >= 50 ? "positive" : "negative"}`}
+                        >
+                          {entry.winRate.toFixed(1)}%
+                        </span>
+                        <span className="tier-matches">{entry.matches.toLocaleString()}</span>
                       </div>
-                      <span className="tier-hero-name">{entry.hero.name}</span>
-                      <span
-                        className={`tier-winrate ${entry.winRate >= 50 ? "positive" : "negative"}`}
-                      >
-                        {entry.winRate.toFixed(1)}%
-                      </span>
-                      <span className="tier-matches">{entry.matches.toLocaleString()}</span>
-                    </div>
-                  ))}
+                    ))
+                  )}
                 </div>
               </div>
+              </LazyMount>
             );
           } else if (widgetId === "tips") {
             return (
+              <LazyMount key="tips" force={customizeMode} minHeight={280}>
               <div
-                key="tips"
                 className={`glass-card dashboard-tips ${customizeMode ? "dashboard-widget-draggable" : ""}`}
                 draggable={customizeMode}
                 onDragStart={(e) => handleWidgetDragStart(e, index)}
@@ -482,12 +608,13 @@ export default function Dashboard() {
                   ))}
                 </div>
               </div>
+              </LazyMount>
             );
           } else if (widgetId === "gameStats") {
             const stats = gameStats && gameStats[0];
             return (
+              <LazyMount key="gameStats" force={customizeMode} minHeight={300}>
               <div
-                key="gameStats"
                 className={`glass-card dashboard-game-stats ${customizeMode ? "dashboard-widget-draggable" : ""}`}
                 draggable={customizeMode}
                 onDragStart={(e) => handleWidgetDragStart(e, index)}
@@ -560,13 +687,14 @@ export default function Dashboard() {
                   <p style={{ color: "var(--text-muted)" }}>Telemetría no disponible</p>
                 )}
               </div>
+              </LazyMount>
             );
           } else if (widgetId === "badgeDist") {
             const totalMatchesDist = tierData.reduce((acc, curr) => acc + curr.matches, 0);
             const maxMatches = Math.max(...tierData.map((t) => t.matches), 1);
             return (
+              <LazyMount key="badgeDist" force={customizeMode} minHeight={320}>
               <div
-                key="badgeDist"
                 className={`glass-card dashboard-badge-dist ${customizeMode ? "dashboard-widget-draggable" : ""}`}
                 draggable={customizeMode}
                 onDragStart={(e) => handleWidgetDragStart(e, index)}
@@ -614,11 +742,12 @@ export default function Dashboard() {
                   <p style={{ color: "var(--text-muted)" }}>Distribución no disponible</p>
                 )}
               </div>
+              </LazyMount>
             );
           } else if (widgetId === "patches") {
             return (
+              <LazyMount key="patches" force={customizeMode} minHeight={260}>
               <div
-                key="patches"
                 className={`glass-card dashboard-patches ${customizeMode ? "dashboard-widget-draggable" : ""}`}
                 draggable={customizeMode}
                 onDragStart={(e) => handleWidgetDragStart(e, index)}
@@ -642,6 +771,7 @@ export default function Dashboard() {
                   )}
                 </div>
               </div>
+              </LazyMount>
             );
           }
           return null;

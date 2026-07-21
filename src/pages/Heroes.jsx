@@ -16,16 +16,20 @@ import Pagination from "../components/common/Pagination";
 import Confetti from "../components/common/Confetti";
 import { getHeroRole, analyzeWinRate } from "../utils/coachingEngine";
 import { exportHeroes, exportHeroesJSON } from "../utils/exportData";
+import { fuzzySearch } from "../utils/fuzzySearch";
 import {
   asArray,
   readStorageJSON,
   readStorageJSONMigrated,
   writeStorageJSON,
 } from "../utils/shared";
+import VirtualList from "../components/common/VirtualList";
 import "./Heroes.css";
 
 const HERO_FILTER_PRESETS_KEY = "deadlockcoach_heroFilterPresets";
 const HERO_FILTER_PRESETS_LEGACY_KEY = "heroFilterPresets";
+const COMPACT_GRID_COLS = 6;
+const COMPACT_ROW_HEIGHT = 140;
 
 const readHeroFilterPresets = () =>
   asArray(readStorageJSONMigrated(HERO_FILTER_PRESETS_KEY, HERO_FILTER_PRESETS_LEGACY_KEY, []));
@@ -47,7 +51,9 @@ export default function Heroes() {
   const [searchParams, setSearchParams] = useSearchParams();
   const {
     heroes,
+    heroesList: contextHeroesList,
     heroStats,
+    statsMap: contextStatsMap,
     heroesLoading,
     statsLoading,
     heroesError,
@@ -121,19 +127,24 @@ export default function Heroes() {
   const loading = heroesLoading || statsLoading;
   const error = heroesError || statsError;
 
-  // Build stats map
+  // Prefer precomputed map from DataContext; fall back for partial mocks/tests
   const statsMap = useMemo(() => {
+    if (contextStatsMap && Object.keys(contextStatsMap).length > 0) return contextStatsMap;
     const map = {};
     asArray(heroStats).forEach((s) => {
       if (s?.hero_id != null) map[s.hero_id] = s;
     });
     return map;
-  }, [heroStats]);
+  }, [contextStatsMap, heroStats]);
 
   // Build sorted hero list
   const heroList = useMemo(() => {
-    if (!heroes) return [];
-    let list = asArray(heroes).filter((h) => h.name && h.id);
+    const source =
+      Array.isArray(contextHeroesList) && contextHeroesList.length > 0
+        ? contextHeroesList
+        : asArray(heroes);
+    if (!source.length) return [];
+    let list = source.filter((h) => h.name && h.id);
 
     // Filter by role
     if (roleFilter !== "all") {
@@ -165,10 +176,9 @@ export default function Heroes() {
       });
     }
 
-    // Filter by search
-    if (debouncedSearch) {
-      const q = debouncedSearch.toLowerCase();
-      list = list.filter((h) => h.name.toLowerCase().includes(q));
+    // Filter by search (fuzzy: typos and partial matches)
+    if (debouncedSearch.trim()) {
+      list = fuzzySearch(debouncedSearch, list, (h) => h.name);
     }
 
     // Advanced filters
@@ -221,6 +231,7 @@ export default function Heroes() {
     return list;
   }, [
     heroes,
+    contextHeroesList,
     debouncedSearch,
     sortBy,
     roleFilter,
@@ -237,6 +248,16 @@ export default function Heroes() {
 
   const totalPages = Math.ceil(heroList.length / PAGE_SIZE);
   const paginatedHeroes = heroList.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  // Compact mode: virtualize the full filtered list (no pagination)
+  const compactHeroRows = useMemo(() => {
+    if (viewMode !== "compact") return [];
+    const rows = [];
+    for (let i = 0; i < heroList.length; i += COMPACT_GRID_COLS) {
+      rows.push(heroList.slice(i, i + COMPACT_GRID_COLS));
+    }
+    return rows;
+  }, [heroList, viewMode]);
 
   // Reset page when filters change (handled directly in render above)
 
@@ -627,22 +648,37 @@ export default function Heroes() {
     onToggleView: () => setViewMode((v) => (v === "grid" ? "compact" : "grid")),
   });
 
-  if (error)
+  const hasHeroData = heroList.length > 0 || (Array.isArray(contextHeroesList) && contextHeroesList.length > 0);
+  const retryHeroes = () => {
+    refetchHeroes();
+    refetchStats();
+  };
+
+  // Full-page error only when we have nothing usable to show
+  if (error && !hasHeroData && !loading)
     return (
       <div className="page-content animate-in">
-        <ErrorMessage
-          error={error}
-          onRetry={() => {
-            refetchHeroes();
-            refetchStats();
-          }}
-        />
+        <ErrorMessage error={error} onRetry={retryHeroes} />
       </div>
     );
+
+  if (loading && !hasHeroData) {
+    return (
+      <div className="page-content animate-in">
+        <Breadcrumb items={[{ label: "Héroes" }]} />
+        <div className="grid-heroes">
+          {Array.from({ length: 8 }).map((_, index) => (
+            <HeroCardSkeleton key={index} />
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="page-content animate-in">
       <Breadcrumb items={[{ label: "Héroes" }]} />
+      {error && <ErrorMessage error={error} onRetry={retryHeroes} />}
       <div className="page-header">
         <h1>⚔️ Héroes</h1>
         <p>Explora todos los héroes de Deadlock con estadísticas actualizadas del meta.</p>
@@ -1089,77 +1125,141 @@ export default function Heroes() {
           ))}
         </div>
       ) : heroList.length === 0 ? (
-        <div className="empty-state">
-          <div className="empty-icon">🔍</div>
+        <div className="empty-state" role="status">
+          <div className="empty-icon" aria-hidden="true">
+            🔍
+          </div>
           <h3 className="empty-title">No se encontraron héroes</h3>
           <p className="empty-description">
-            Intenta ajustar los filtros de búsqueda o ver todos los héroes.
+            {debouncedSearch
+              ? `Ningún héroe coincide con “${debouncedSearch}” y los filtros actuales.`
+              : "Intenta ajustar los filtros de búsqueda o ver todos los héroes."}
           </p>
           <div className="empty-state-actions">
             <button
+              type="button"
               className="btn btn-primary"
               onClick={() => {
                 setSearch("");
                 setRoleFilter("all");
+                setTierFilter("all");
                 setFavFilter(false);
+                setTagFilter("");
                 setMinWinRate("");
                 setMaxWinRate("");
                 setMinPickRate("");
+                setSelectedPreset(null);
               }}
             >
               Ver todos los héroes
             </button>
-            {(search || roleFilter !== "all" || tierFilter !== "all" || favFilter) && (
-              <button
-                className="btn btn-secondary"
-                onClick={() => {
-                  setSearch("");
-                  setRoleFilter("all");
-                  setTierFilter("all");
-                  setFavFilter(false);
-                  setMinWinRate("");
-                  setMaxWinRate("");
-                  setMinPickRate("");
-                }}
-              >
-                Limpiar filtros
-              </button>
-            )}
           </div>
           <div className="empty-state-suggestions">
-            <p>Sugerencias:</p>
+            <p>Filtros rápidos por rol:</p>
+            <div className="empty-role-chips">
+              {[
+                { id: "all", label: "Todos" },
+                { id: "carries", label: "⚔️ Carry" },
+                { id: "tanks", label: "🛡️ Tank" },
+                { id: "supports", label: "💚 Support" },
+                { id: "assassins", label: "🗡️ Asesino" },
+              ].map((role) => (
+                <button
+                  key={role.id}
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => {
+                    setSearch("");
+                    setRoleFilter(role.id);
+                    setTierFilter("all");
+                    setFavFilter(false);
+                    setTagFilter("");
+                    setMinWinRate("");
+                    setMaxWinRate("");
+                    setMinPickRate("");
+                  }}
+                >
+                  {role.label}
+                </button>
+              ))}
+            </div>
             <ul>
-              <li>Usa términos más generales en la búsqueda</li>
-              <li>Prueba con diferentes roles (Carry, Tank, Support)</li>
-              <li>Desactiva el filtro de favoritos para ver todos los héroes</li>
+              <li>Usa términos más cortos o el nombre exacto del héroe</li>
+              <li>Prueba roles Carry, Tank, Support o Asesino</li>
+              <li>Desactiva favoritos/tags para ampliar resultados</li>
             </ul>
           </div>
         </div>
       ) : (
         <>
-          <div className={`grid-heroes ${viewMode === "compact" ? "grid-compact" : ""}`}>
-            {paginatedHeroes.map((hero) => (
-              <HeroCard
-                key={hero.id}
-                hero={hero}
-                stats={statsMap[hero.id]}
-                onClick={() => navigate(`/heroes/${hero.id}`)}
-                showFavorite
-                compact={viewMode === "compact"}
-                selected={selectedHeroesForCompare.includes(hero.id)}
-                onCompareToggle={() => {
-                  if (compareMode) {
-                    toggleHeroSelection(hero.id);
-                  }
-                }}
-                compareMode={compareMode}
-                onManageTags={(heroId) => {
-                  setTagModalHeroId(heroId);
-                  setTagModalOpen(true);
-                }}
+          {viewMode === "compact" ? (
+            <div className="heroes-compact-virtual-wrap">
+              <div className="heroes-compact-meta">
+                <span>
+                  {heroList.length.toLocaleString("es-ES")} héroe
+                  {heroList.length === 1 ? "" : "s"} · vista compacta virtual
+                </span>
+              </div>
+              <VirtualList
+                className="heroes-compact-virtual"
+                items={compactHeroRows}
+                itemHeight={COMPACT_ROW_HEIGHT}
+                height={Math.min(720, Math.max(280, compactHeroRows.length * COMPACT_ROW_HEIGHT))}
+                emptyMessage="No hay héroes que coincidan con los filtros."
+                ariaLabel="Lista compacta de héroes"
+                getItemKey={(row, index) => row.map((h) => h.id).join("-") || index}
+                renderItem={(row) => (
+                  <div className="heroes-compact-row grid-compact">
+                    {row.map((hero) => (
+                      <HeroCard
+                        key={hero.id}
+                        hero={hero}
+                        stats={statsMap[hero.id]}
+                        onClick={() => navigate(`/heroes/${hero.id}`)}
+                        showFavorite
+                        compact
+                        selected={selectedHeroesForCompare.includes(hero.id)}
+                        onCompareToggle={() => {
+                          if (compareMode) {
+                            toggleHeroSelection(hero.id);
+                          }
+                        }}
+                        compareMode={compareMode}
+                        onManageTags={(heroId) => {
+                          setTagModalHeroId(heroId);
+                          setTagModalOpen(true);
+                        }}
+                      />
+                    ))}
+                  </div>
+                )}
               />
-            ))}
-          </div>
+            </div>
+          ) : (
+            <div className="grid-heroes">
+              {paginatedHeroes.map((hero) => (
+                <HeroCard
+                  key={hero.id}
+                  hero={hero}
+                  stats={statsMap[hero.id]}
+                  onClick={() => navigate(`/heroes/${hero.id}`)}
+                  showFavorite
+                  compact={false}
+                  selected={selectedHeroesForCompare.includes(hero.id)}
+                  onCompareToggle={() => {
+                    if (compareMode) {
+                      toggleHeroSelection(hero.id);
+                    }
+                  }}
+                  compareMode={compareMode}
+                  onManageTags={(heroId) => {
+                    setTagModalHeroId(heroId);
+                    setTagModalOpen(true);
+                  }}
+                />
+              ))}
+            </div>
+          )}
 
           {/* Floating compare button */}
           {selectedHeroesForCompare.length >= 2 && (
@@ -1172,7 +1272,7 @@ export default function Heroes() {
             </button>
           )}
 
-          {totalPages > 1 && (
+          {viewMode !== "compact" && totalPages > 1 && (
             <Pagination currentPage={page} totalPages={totalPages} onPageChange={setPage} />
           )}
         </>

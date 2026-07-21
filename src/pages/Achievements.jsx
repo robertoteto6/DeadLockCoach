@@ -2,6 +2,7 @@ import { useState, useMemo } from "react";
 import { useAchievements, ACHIEVEMENTS } from "../hooks/useAchievements";
 import { useData } from "../context/DataContext";
 import Breadcrumb from "../components/common/Breadcrumb";
+import { asArray } from "../utils/shared";
 import "./Achievements.css";
 
 export default function Achievements() {
@@ -12,11 +13,12 @@ export default function Achievements() {
     getCompletionPercentage,
   } = useAchievements();
 
-  const { heroes } = useData();
+  const { heroes, heroesList } = useData();
   const totalHeroCount = useMemo(() => {
+    if (Array.isArray(heroesList) && heroesList.length > 0) return heroesList.length;
     if (!heroes) return 0;
-    return Object.values(heroes).filter((h) => h?.id).length;
-  }, [heroes]);
+    return asArray(heroes).filter((h) => h?.id != null).length;
+  }, [heroes, heroesList]);
 
   const [activeTab, setActiveTab] = useState("all");
 

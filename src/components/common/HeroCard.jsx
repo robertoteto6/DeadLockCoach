@@ -48,8 +48,10 @@ export default function HeroCard({
         return "🛡️";
       case "supports":
         return "💚";
+      case "assassins":
+        return "🗡️";
       default:
-        return "";
+        return "❔";
     }
   };
 

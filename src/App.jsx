@@ -1,5 +1,5 @@
 import { createBrowserRouter, createHashRouter, RouterProvider, Outlet, useNavigation } from "react-router-dom";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import Layout from "./components/layout/Layout";
 import ErrorBoundary from "./components/common/ErrorBoundary";
 import { ToastProvider } from "./components/common/Toast";
@@ -17,6 +17,7 @@ import {
 } from "./components/common/LoadingSkeleton";
 import { UpdateNotifier } from "./components/common/UpdateNotifier";
 import { DataProvider } from "./context/DataContext";
+import { scheduleIdlePrefetch } from "./utils/routePrefetch";
 
 const isElectron = typeof window !== "undefined" && window.isElectron;
 const createRouter = isElectron ? createHashRouter : createBrowserRouter;
@@ -257,6 +258,10 @@ const router = createRouter([
 ]);
 
 function App() {
+  useEffect(() => {
+    scheduleIdlePrefetch();
+  }, []);
+
   return (
     <ErrorBoundary>
       <DataProvider>

@@ -1,4 +1,4 @@
-import { downloadBlob, downloadJSON } from "./shared";
+import { asArray, downloadBlob, downloadJSON } from "./shared";
 
 const safeRate = (wins, matches) => {
   const matchCount = Number(matches || 0);
@@ -11,6 +11,10 @@ const safeAverage = (value, matches) => {
 };
 
 const statValue = (stat, primary, fallback) => stat?.[primary] ?? stat?.[fallback] ?? 0;
+
+function toHeroList(heroes) {
+  return asArray(heroes).filter((hero) => hero && hero.id != null);
+}
 
 export function exportToCSV(data, filename, headers) {
   if (!data || data.length === 0) {
@@ -34,8 +38,8 @@ export function exportToCSV(data, filename, headers) {
 }
 
 export function exportHeroes(heroes, statsMap) {
-  const data = Object.values(heroes).map((hero) => {
-    const stats = statsMap[hero.id];
+  const data = toHeroList(heroes).map((hero) => {
+    const stats = statsMap?.[hero.id];
     return {
       name: hero.name,
       id: hero.id,
@@ -67,28 +71,20 @@ export function exportHeroes(heroes, statsMap) {
 }
 
 export function exportHeroesJSON(heroes, statsMap) {
-  const data = Object.values(heroes).map((hero) => {
-    const stats = statsMap[hero.id];
+  const data = toHeroList(heroes).map((hero) => {
+    const stats = statsMap?.[hero.id];
+    const winRate = safeRate(stats?.wins, stats?.matches);
+    const avgKills = safeAverage(stats?.total_kills, stats?.matches);
+    const avgDeaths = safeAverage(stats?.total_deaths, stats?.matches);
+    const avgAssists = safeAverage(stats?.total_assists, stats?.matches);
     return {
       name: hero.name,
       id: hero.id,
-      win_rate:
-        safeRate(stats?.wins, stats?.matches) !== null
-          ? parseFloat(safeRate(stats?.wins, stats?.matches).toFixed(2))
-          : null,
+      win_rate: winRate !== null ? parseFloat(winRate.toFixed(2)) : null,
       matches: stats ? stats.matches : null,
-      avg_kills:
-        safeAverage(stats?.total_kills, stats?.matches) !== null
-          ? parseFloat(safeAverage(stats?.total_kills, stats?.matches).toFixed(2))
-          : null,
-      avg_deaths:
-        safeAverage(stats?.total_deaths, stats?.matches) !== null
-          ? parseFloat(safeAverage(stats?.total_deaths, stats?.matches).toFixed(2))
-          : null,
-      avg_assists:
-        safeAverage(stats?.total_assists, stats?.matches) !== null
-          ? parseFloat(safeAverage(stats?.total_assists, stats?.matches).toFixed(2))
-          : null,
+      avg_kills: avgKills !== null ? parseFloat(avgKills.toFixed(2)) : null,
+      avg_deaths: avgDeaths !== null ? parseFloat(avgDeaths.toFixed(2)) : null,
+      avg_assists: avgAssists !== null ? parseFloat(avgAssists.toFixed(2)) : null,
       kda: stats
         ? parseFloat(
             (
@@ -106,8 +102,8 @@ export function exportHeroesJSON(heroes, statsMap) {
 }
 
 export function exportLeaderboard(leaderboard, region) {
-  const data = leaderboard.map((entry) => ({
-    rank: leaderboard.indexOf(entry) + 1,
+  const data = asArray(leaderboard).map((entry, index) => ({
+    rank: index + 1,
     name: entry.steam_name || entry.name || `Jugador #${entry.account_id}`,
     account_id: entry.account_id,
     mmr: entry.mmr || entry.rating || "N/A",

@@ -17,6 +17,7 @@ export default defineConfig([
     ".husky/_",
     ".kilo",
     ".playwright-mcp",
+    "public/sw.js",
   ]),
   js.configs.recommended,
   ...tseslint.configs.recommended.map((config) => ({

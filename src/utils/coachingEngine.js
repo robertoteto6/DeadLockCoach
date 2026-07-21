@@ -4,15 +4,56 @@
  */
 
 // ── Hero Role Classification ──
+// Roles are approximate meta archetypes for coaching UI (filters, tips, composition).
 const HERO_ROLES = {
   // Carries / DPS
-  carries: ["Haze", "Wraith", "Grey Talon", "Vindicta", "Infernus", "Shiv", "Yamato"],
+  carries: [
+    "Haze",
+    "Wraith",
+    "Grey Talon",
+    "Vindicta",
+    "Infernus",
+    "Shiv",
+    "Yamato",
+    "Holliday",
+    "Drifter",
+    "Graves",
+    "Venator",
+    "Apollo",
+  ],
   // Tanks / Frontline
-  tanks: ["Abrams", "Mo & Krill", "Dynamo", "Kelvin", "Viscous", "Warden"],
+  tanks: [
+    "Abrams",
+    "Mo & Krill",
+    "Dynamo",
+    "Kelvin",
+    "Viscous",
+    "Warden",
+    "Billy",
+    "Victor",
+  ],
   // Support / Utility
-  supports: ["Ivy", "McGinnis", "Seven", "Paradox", "Bebop"],
+  supports: [
+    "Ivy",
+    "McGinnis",
+    "Seven",
+    "Paradox",
+    "Bebop",
+    "The Doorman",
+    "Paige",
+    "Sinclair",
+    "Celeste",
+  ],
   // Assassins / Flankers
-  assassins: ["Lash", "Pocket", "Lady Geist", "Mirage", "Vyper"],
+  assassins: [
+    "Lash",
+    "Pocket",
+    "Lady Geist",
+    "Mirage",
+    "Vyper",
+    "Calico",
+    "Mina",
+  ],
 };
 
 export function getHeroRole(heroName) {
@@ -296,11 +337,22 @@ function sanitizeHeroName(name) {
 
   const mapping = {
     abrams: "Abrams",
+    apollo: "Apollo",
     bebop: "Bebop",
+    billy: "Billy",
+    calico: "Calico",
+    celeste: "Celeste",
+    doorman: "The Doorman",
+    "the doorman": "The Doorman",
+    the_doorman: "The Doorman",
+    drifter: "Drifter",
     dynamo: "Dynamo",
+    graves: "Graves",
     "grey talon": "Grey Talon",
     grey_talon: "Grey Talon",
     haze: "Haze",
+    holliday: "Holliday",
+    holiday: "Holliday",
     infernus: "Infernus",
     ivy: "Ivy",
     kelvin: "Kelvin",
@@ -308,14 +360,19 @@ function sanitizeHeroName(name) {
     lady_geist: "Lady Geist",
     lash: "Lash",
     mcginnis: "McGinnis",
+    mina: "Mina",
     mirage: "Mirage",
     "mo & krill": "Mo & Krill",
     "mo and krill": "Mo & Krill",
     mo_and_krill: "Mo & Krill",
+    paige: "Paige",
     paradox: "Paradox",
     pocket: "Pocket",
     seven: "Seven",
     shiv: "Shiv",
+    sinclair: "Sinclair",
+    venator: "Venator",
+    victor: "Victor",
     vindicta: "Vindicta",
     viscous: "Viscous",
     warden: "Warden",
@@ -327,7 +384,32 @@ function sanitizeHeroName(name) {
   return mapping[lower] || clean;
 }
 
-const SPECIFIC_MATCHUPS = {
+/** Normalize hero names so "Grey Talon" and "GreyTalon" resolve to the same matchup key. */
+function matchupToken(name) {
+  return sanitizeHeroName(name)
+    .toLowerCase()
+    .replace(/&/g, "and")
+    .replace(/[^a-z0-9]/g, "");
+}
+
+function matchupLookupKey(a, b) {
+  return `${matchupToken(a)}__${matchupToken(b)}`;
+}
+
+function indexMatchupTips(entries) {
+  const map = Object.create(null);
+  for (const [rawKey, tip] of Object.entries(entries)) {
+    const separator = rawKey.includes("__") ? "__" : "_";
+    const idx = rawKey.indexOf(separator);
+    if (idx <= 0) continue;
+    const left = rawKey.slice(0, idx);
+    const right = rawKey.slice(idx + separator.length);
+    map[matchupLookupKey(left, right)] = tip;
+  }
+  return map;
+}
+
+const SPECIFIC_MATCHUPS_RAW = {
   Abrams_Haze:
     "Abrams tiene excelente regeneración y aguante. Fuerza intercambios cortos cuerpo a cuerpo y usa el Parry (defensa) si intenta golpearte físicamente. Ten cuidado con su Daga Dormilona.",
   Haze_Abrams:
@@ -340,9 +422,9 @@ const SPECIFIC_MATCHUPS = {
     "Como Bebop, intenta enganchar a Ivy cuando no tenga su forma de piedra o esté volando baja. Ten cuidado si usa su escudo de gárgola, ya que puede mitigar tus bombas.",
   Ivy_Bebop:
     "Ivy puede evitar ser hostigada volando y curándose. Mantente atenta para esquivar su gancho y aprovecha para lanzarle gárgolas si Bebop se expone demasiado.",
-  Wraith_GreyTalon:
+  "Wraith_Grey Talon":
     "Como Wraith, usa tu teletransporte para acortar la distancia contra Grey Talon y evitar sus flechas de largo alcance. Activa tu fuego rápido cuando esté acorralada.",
-  GreyTalon_Wraith:
+  "Grey Talon_Wraith":
     "Como Grey Talon, tu rango es superior. Desgástala con flechas cargadas desde lejos. Si intenta acercarse con su TP, usa tu trampa aérea para inmovilizarla.",
   Lash_Bebop:
     "Lash destaca por su movilidad vertical. Bebop es un blanco fácil para tus agarres, pero ten cuidado de no comer un gancho bajo su guardián. Mantén presión constante.",
@@ -355,7 +437,7 @@ const SPECIFIC_MATCHUPS = {
   Dynamo_Wraith:
     "Dynamo es excelente aportando utilidad. No intentes ganarle en daño directo a Wraith; concéntrate en limpiar la línea con tu singularidad y curarte ante su pokeo.",
 
-  // Nuevos meta matchups
+  // Meta matchups establecidos
   "Lady Geist_Infernus":
     "Lady Geist puede drenar la vida de Infernus y castigar su agresión. Conserva tu Intercambio de Vida (Ultimate) para cuando Infernus te intente burstear con su Conflagración. Compra Healbane para mitigar cualquier robo de vida.",
   "Infernus_Lady Geist":
@@ -396,7 +478,51 @@ const SPECIFIC_MATCHUPS = {
     "Tus torretas limitan el movimiento terrestre de Ivy. Si Ivy intenta volar y soltar bombas sobre ti, colócate debajo de tu muro de piedra para bloquear su línea de visión y dispararles con tus torretas aéreas.",
   Ivy_McGinnis:
     "Las torretas de McGinnis pueden desgastarte rápido. Usa tu forma de piedra (Gárgola) para caer sobre sus torretas y destruirlas en área, o vuela por encima de su muro para flanquearla directamente.",
+
+  // Roster reciente
+  Calico_Haze:
+    "Calico es un asesino de Spirit con alta movilidad. No dejes que te aísle fuera de visión: pelea cerca del guardián y compra Debuff Reducer / Silence Wave si te castiga con combos largos.",
+  Haze_Calico:
+    "Calico recompensa el burst corto. Usa tu movilidad para forzar el 1v1 solo cuando sus escapes estén en cooldown, y no pelees dentro de su zona de control.",
+  Mina_Abrams:
+    "Mina es frágil en pelea prolongada. Hostiga a Abrams desde el flanco y no te quedes a melee cuando active su sustain; compra Resistencia Spirit si te castiga su daño mágico.",
+  Abrams_Mina:
+    "Mina busca el kill limpio y salir. Usa tu carga para forzar contacto y deniega su escape con body-block cerca de paredes. Healbane reduce su capacidad de resetear peleas.",
+  Holliday_Lash:
+    "Lash gana en verticalidad. Mantén distancia y castiga sus aterrizajes; no te quedes en corredores estrechos donde su grab es letal.",
+  Lash_Holliday:
+    "Holliday es un carry de presión a medio rango. Usa tu movilidad aérea para entrar después de que gaste dash, y no pelees en línea recta ante su poke.",
+  Billy_Haze:
+    "Billy aguanta mucho el intercambio físico. Fuerza peleas cortas, compra anti-heal si tiene sustain y no dejes que te arrastre lejos del guardián.",
+  Haze_Billy:
+    "Billy es un frontline pesado. Desgástalo desde distancia y guarda tu ultimate para cuando esté sin escapes; evita duelos largos cuerpo a cuerpo.",
+  "The Doorman_Seven":
+    "El Doorman aporta utilidad y control. No dejes que te aísle de tu equipo: pelea con visión y prioriza romper su setup antes de soltar la Tormenta Eléctrica.",
+  Seven_TheDoorman:
+    "Seven gana si puede canalizar sin interrupciones. Usa tu utilidad para cortar su ultimate o forzarlo a pelear en espacios cerrados donde su altura no domina.",
+  Paige_Infernus:
+    "Paige brilla con utilidad y control de zona. Contra Infernus, no pelees dentro de su fuego sostenido: limpia troopers, rota y compra Healbane para cortar su sustain.",
+  Infernus_Paige:
+    "Paige intentará denegar tu zona con control. Mantén presión de quemadura a distancia y no sobreextiendas cuando tenga sus herramientas de pelea de grupo.",
+  Drifter_Wraith:
+    "Drifter busca pelear en caos y flancos. No pelees en visión baja: Wraith gana si te atrapa con teletransporte y ráfaga en espacios abiertos.",
+  Wraith_Drifter:
+    "Drifter es resbaladizo. Guarda tu TP para perseguir o escapar de su engage y no gastes ráfaga completa hasta que haya usado su principal herramienta de escape.",
+  Sinclair_Haze:
+    "Sinclair aporta control y utilidad de soporte. Mantén a Haze lejos de combos: pelea con peels y no dejes que te atrape en sigilo cerca de objetivos.",
+  Haze_Sinclair:
+    "Sinclair es más débil en duelo puro. Castiga su posición avanzada y compra anti-utilidad si te niega con control; no pelees 1v2 cerca de su guardián.",
+  Victor_Pocket:
+    "Victor es un frontline que castiga a squishies. Contra Pocket, no persigas en su maletín de invulnerabilidad: espera el fin del i-frame y embiste con ventaja de visión.",
+  Pocket_Victor:
+    "Victor quiere pelea prolongada cuerpo a cuerpo. Usa maletín y capa para resetear, desgástalo y nunca pelees sin espacio de escape.",
+  Celeste_Abrams:
+    "Celeste prefiere pelear a distancia con Spirit. No dejes que Abrams te arrastre a melee: kitea, usa control y compra armadura física si te carga con frecuencia.",
+  Abrams_Celeste:
+    "Celeste es frágil si cierras la distancia. Usa carga + parry para anular su poke y no pelees a rango largo donde gana el trade.",
 };
+
+const SPECIFIC_MATCHUPS = indexMatchupTips(SPECIFIC_MATCHUPS_RAW);
 
 export function getLaneMatchupTips(myHero, enemyHero) {
   if (!myHero || !enemyHero)
@@ -405,10 +531,10 @@ export function getLaneMatchupTips(myHero, enemyHero) {
   const myName = sanitizeHeroName(myHero);
   const enemyName = sanitizeHeroName(enemyHero);
 
-  // Try to find specific matchup tip
-  const key = `${myName}_${enemyName}`;
-  if (SPECIFIC_MATCHUPS[key]) {
-    return SPECIFIC_MATCHUPS[key];
+  // Try to find specific matchup tip (space-insensitive keys)
+  const specific = SPECIFIC_MATCHUPS[matchupLookupKey(myName, enemyName)];
+  if (specific) {
+    return specific;
   }
 
   // Fallback to role-based coaching tips
@@ -438,7 +564,7 @@ export function getLaneMatchupTips(myHero, enemyHero) {
 }
 
 // ── Duo Synergy Coach ──
-const DUO_COMBOS = {
+const DUO_COMBOS_RAW = {
   Seven_Dynamo:
     "Dúo devastador. La Singularidad de Dynamo agrupa a los enemigos, permitiendo que la Tormenta Eléctrica de Seven golpee a todo el equipo contrario. Comunicaos para lanzar las dos ultimates a la vez.",
   Dynamo_Seven:
@@ -459,7 +585,35 @@ const DUO_COMBOS = {
     "Kelvin proporciona la ralentización y curación constante en área que Abrams necesita para entrar a golpear cuerpo a cuerpo sin miedo. Un dúo de asedio imparable.",
   Haze_Dynamo:
     "La Singularidad de Dynamo inmoviliza y expone a los enemigos, permitiendo que Haze los destruya en segundos con su Danza de Balas a corta distancia.",
+
+  // Nuevos dúos
+  Calico_Ivy:
+    "Calico aporta burst de Spirit e Ivy movilidad aérea. Coordinad engages desde flancos: Ivy puede reposicionar o pelear con forma de piedra mientras Calico limpia el objetivo aislado.",
+  Ivy_Calico:
+    "Lleva a Calico a buenos ángulos de engage. Usa gárgola/vuelo para crear caos mientras Calico ejecuta combos de Spirit sobre el carry enemigo.",
+  Billy_Paige:
+    "Billy inicia y absorbe focus; Paige aporta utilidad y control detrás. Deja que Billy abra la pelea y Paige asegure el follow-up sin sobreextenderse.",
+  Paige_Billy:
+    "Soporta el engage de Billy con control y peels. No robes farm de la línea: tu valor está en pelear juntos y convertir las iniciaciones en objetivos.",
+  Holliday_TheDoorman:
+    "Holliday escala como carry mientras The Doorman protege la línea con utilidad. Priorizad farm seguro early y peleas 2v2 solo con ventaja de visión.",
+  "The Doorman_Holliday":
+    "Protege a Holliday de ganks y ganchos. Tu trabajo es crear espacio y denegar engages enemigos para que Holliday farmee y gane el mid-late.",
+  Mina_Dynamo:
+    "Dynamo agrupa; Mina ejecuta. Coordinad ultimate/setup: cuando Dynamo fije a un grupo, Mina entra para limpiar squishies expuestos.",
+  Dynamo_Mina:
+    "Tu Singularidad o setup es el disparador de Mina. Comunica cooldowns y no inicies si Mina está lejos o sin herramientas de kill.",
+  Drifter_Warden:
+    "Warden controla con prisión y Drifter castiga a quien quede atrapado. Encadenad CC y no pelees en espacios abiertos sin visión.",
+  Warden_Drifter:
+    "Usa prisión/ultimates para fijar objetivos y deja que Drifter complete el kill. Evitad pelear separados: vuestra fuerza es el control + follow-up.",
+  Sinclair_Abrams:
+    "Abrams inicia y Sinclair sostiene la pelea con utilidad. Perfecto para forzar trades largos en línea y convertir ventajas en Walkers.",
+  Abrams_Sinclair:
+    "Inicia cuando Sinclair pueda seguir con peels o control. No cargues solo: necesitáis pelear juntos para maximizar el sustain del dúo.",
 };
+
+const DUO_COMBOS = indexMatchupTips(DUO_COMBOS_RAW);
 
 export function getDuoSynergyTips(myHero, partnerHero) {
   if (!myHero || !partnerHero)
@@ -468,9 +622,9 @@ export function getDuoSynergyTips(myHero, partnerHero) {
   const myName = sanitizeHeroName(myHero);
   const partnerName = sanitizeHeroName(partnerHero);
 
-  const key = `${myName}_${partnerName}`;
-  if (DUO_COMBOS[key]) {
-    return DUO_COMBOS[key];
+  const specific = DUO_COMBOS[matchupLookupKey(myName, partnerName)];
+  if (specific) {
+    return specific;
   }
 
   // Fallback to role-based duo synergies

@@ -122,13 +122,22 @@ export default function Sidebar() {
   const { trackSearch } = useAchievements();
   const [cacheInfo, setCacheInfo] = useState({ isCached: false, lastUpdated: null, size: null });
   useEffect(() => {
+    const estimateUtf16Bytes = (value) => {
+      // Approximate without allocating a Blob (2 bytes/code unit for localStorage strings)
+      try {
+        return JSON.stringify(value).length * 2;
+      } catch {
+        return 0;
+      }
+    };
+
     const updateCacheInfo = () => {
       try {
         const cached = getAllCachedData();
         const keys = Object.keys(cached);
         if (keys.length > 0) {
           const ts = getCacheTimestamp(keys[0]);
-          const size = new Blob([JSON.stringify(cached)]).size;
+          const size = estimateUtf16Bytes(cached);
           setCacheInfo({ isCached: true, lastUpdated: ts, size });
         } else {
           setCacheInfo({ isCached: false, lastUpdated: null, size: null });
@@ -369,6 +378,8 @@ export default function Sidebar() {
               end={item.path === "/"}
               onClick={closeMobile}
               onMouseEnter={() => item.routeName && prefetchRoute(item.routeName)}
+              onFocus={() => item.routeName && prefetchRoute(item.routeName)}
+              onTouchStart={() => item.routeName && prefetchRoute(item.routeName)}
             >
               <span className="nav-icon" aria-hidden="true">
                 {item.icon}

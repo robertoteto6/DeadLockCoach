@@ -1,4 +1,5 @@
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect, useRef, useCallback } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useLazyApi } from "../hooks/useApi";
 import { useFavorites } from "../hooks/useFavorites";
 import { useAchievements } from "../hooks/useAchievements";
@@ -26,6 +27,7 @@ import { LoadingSpinner } from "../components/common/LoadingSkeleton";
 import Breadcrumb from "../components/common/Breadcrumb";
 import { exportPlayerStats } from "../utils/exportData";
 import { useToast } from "../components/common/Toast";
+import { asArray, getMatchCount } from "../utils/shared";
 import "./Profile.css";
 
 export default function Profile() {
@@ -33,13 +35,15 @@ export default function Profile() {
   const { success, info } = useToast();
   const { addPlayerProfile, removePlayerProfile, isPlayerFavorite } = useFavorites();
   const { trackProfileView, trackComparison } = useAchievements();
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchQuery, setSearchQuery] = useState(() => searchParams.get("id") || "");
   const [accountId, setAccountId] = useState("");
   const [activeTab, setActiveTab] = useState("stats");
   const [compareMode, setCompareMode] = useState(false);
   const [compareAccountId, setCompareAccountId] = useState("");
   const [compareProfile, setCompareProfile] = useState(null);
   const [compareStats, setCompareStats] = useState(null);
+  const loadedAccountRef = useRef("");
   const {
     data: searchResults,
     loading: searchLoading,
@@ -93,7 +97,7 @@ export default function Profile() {
   const { execute: fetchPlayerHeroMMRHistory } = useLazyApi(getPlayerHeroMMRHistory);
   const { execute: fetchHeroMMRDistribution } = useLazyApi(getHeroMMRDistribution);
 
-  const loadAdvancedProfileData = async (id) => {
+  const loadAdvancedProfileData = useCallback(async (id) => {
     setPatreonError(false);
     setRankPredict(null);
     setPlayerCard(null);
@@ -124,7 +128,7 @@ export default function Profile() {
     } else if (isPatreonError(results[2].reason)) {
       setPatreonError(true);
     }
-  };
+  }, [fetchPlayerAccountStats, fetchPlayerCard, fetchRankPredict]);
 
   const handleHeroMMRChange = async (heroId) => {
     setSelectedHeroMMR(heroId);
@@ -150,6 +154,49 @@ export default function Profile() {
 
   const debounceRef = useRef(null);
 
+  const loadPlayerData = useCallback(
+    async (id) => {
+      const normalizedId = String(id || "").trim();
+      if (!normalizedId || !/^\d+$/.test(normalizedId)) return;
+      if (loadedAccountRef.current === normalizedId && accountId === normalizedId) return;
+
+      loadedAccountRef.current = normalizedId;
+      setAccountId(normalizedId);
+      setSearchParams({ id: normalizedId }, { replace: true });
+
+      await Promise.allSettled([
+        fetchHistory(normalizedId),
+        fetchStats(normalizedId),
+        fetchProfile(normalizedId),
+        fetchMMR(normalizedId),
+        fetchMMRDistribution(),
+        fetchEnemyStats(normalizedId),
+        fetchMateStats(normalizedId),
+        loadAdvancedProfileData(normalizedId),
+      ]);
+    },
+    [
+      accountId,
+      fetchEnemyStats,
+      fetchHistory,
+      fetchMMR,
+      fetchMMRDistribution,
+      fetchMateStats,
+      fetchProfile,
+      fetchStats,
+      loadAdvancedProfileData,
+      setSearchParams,
+    ]
+  );
+
+  // Deep-link: /profile?id=123 (from leaderboard links or shared URLs)
+  useEffect(() => {
+    const fromUrl = searchParams.get("id");
+    if (!fromUrl || !/^\d+$/.test(fromUrl)) return;
+    if (loadedAccountRef.current === fromUrl) return;
+    void loadPlayerData(fromUrl);
+  }, [loadPlayerData, searchParams]);
+
   // Track profile view when loaded successfully
   useEffect(() => {
     if (accountId && profile) {
@@ -172,18 +219,7 @@ export default function Profile() {
 
     // Check if it's a SteamID3 (numeric)
     if (/^\d+$/.test(searchQuery.trim())) {
-      const id = searchQuery.trim();
-      setAccountId(id);
-      await Promise.allSettled([
-        fetchHistory(id),
-        fetchStats(id),
-        fetchProfile(id),
-        fetchMMR(id),
-        fetchMMRDistribution(),
-        fetchEnemyStats(id),
-        fetchMateStats(id),
-        loadAdvancedProfileData(id),
-      ]);
+      await loadPlayerData(searchQuery.trim());
     } else {
       await doSearch(searchQuery.trim());
     }
@@ -191,17 +227,8 @@ export default function Profile() {
 
   const selectPlayer = async (player) => {
     const id = String(player.account_id);
-    setAccountId(id);
-    await Promise.allSettled([
-      fetchHistory(id),
-      fetchStats(id),
-      fetchProfile(id),
-      fetchMMR(id),
-      fetchMMRDistribution(),
-      fetchEnemyStats(id),
-      fetchMateStats(id),
-      loadAdvancedProfileData(id),
-    ]);
+    setSearchQuery(id);
+    await loadPlayerData(id);
   };
 
   const toggleFavorite = () => {
@@ -246,22 +273,34 @@ export default function Profile() {
     if (e.key === "Enter") handleSearch();
   };
 
+  const playerStatsList = useMemo(() => asArray(playerStats), [playerStats]);
+  const matchHistoryList = useMemo(() => asArray(matchHistory), [matchHistory]);
+  const searchResultsList = useMemo(() => asArray(searchResults), [searchResults]);
+  const enemyStatsList = useMemo(() => asArray(enemyStats), [enemyStats]);
+  const mateStatsList = useMemo(() => asArray(mateStats), [mateStats]);
+  const mmrHistoryList = useMemo(() => asArray(mmrHistory), [mmrHistory]);
+
   // Sort player hero stats by matches
   const sortedStats = useMemo(() => {
-    if (!playerStats) return [];
-    return [...playerStats].sort((a, b) => (b.matches_played || 0) - (a.matches_played || 0));
-  }, [playerStats]);
+    return [...playerStatsList].sort(
+      (a, b) => getMatchCount(b) - getMatchCount(a)
+    );
+  }, [playerStatsList]);
 
   // Sort match history
   const sortedHistory = useMemo(() => {
-    if (!matchHistory) return [];
-    return [...matchHistory].sort((a, b) => (b.start_time || 0) - (a.start_time || 0));
-  }, [matchHistory]);
+    return [...matchHistoryList].sort(
+      (a, b) => (Number(b.start_time) || 0) - (Number(a.start_time) || 0)
+    );
+  }, [matchHistoryList]);
 
-  const playerProfile = profile?.[0];
+  const profileList = useMemo(() => asArray(profile), [profile]);
+  const playerProfile = profileList[0] || (profile && !Array.isArray(profile) ? profile : null);
+
   const getGlobalWinRate = (stats) => {
-    const wins = stats.reduce((acc, s) => acc + (s.wins || 0), 0);
-    const matches = stats.reduce((acc, s) => acc + (s.matches_played || s.matches || 0), 0);
+    const list = asArray(stats);
+    const wins = list.reduce((acc, s) => acc + (Number(s.wins) || 0), 0);
+    const matches = list.reduce((acc, s) => acc + getMatchCount(s), 0);
     return matches > 0 ? ((wins / matches) * 100).toFixed(1) : "—";
   };
 
@@ -293,13 +332,32 @@ export default function Profile() {
         </div>
 
         {/* Search Results */}
-        {searchResults && searchResults.length > 0 && !accountId && (
+        {searchResultsList.length > 0 && !accountId && (
           <div className="profile-search-results">
             <h4>Resultados:</h4>
-            {searchResults.map((player, i) => (
-              <div key={i} className="search-result-item" onClick={() => selectPlayer(player)}>
+            {searchResultsList.map((player) => (
+              <div
+                key={player.account_id}
+                className="search-result-item"
+                role="button"
+                tabIndex={0}
+                onClick={() => selectPlayer(player)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    selectPlayer(player);
+                  }
+                }}
+              >
                 {player.avatarfull && (
-                  <img src={player.avatarfull} alt="" className="search-result-avatar" loading="lazy" width="40" height="40" />
+                  <img
+                    src={player.avatarfull}
+                    alt=""
+                    className="search-result-avatar"
+                    loading="lazy"
+                    width="40"
+                    height="40"
+                  />
                 )}
                 <div>
                   <span className="search-result-name">{player.personaname}</span>
@@ -477,16 +535,16 @@ export default function Profile() {
                       <div className="compare-stat">
                         <span className="compare-stat-label">MMR Actual</span>
                         <span className="compare-stat-value">
-                          {mmrHistory?.[mmrHistory.length - 1]?.mmr || "—"}
+                          {mmrHistoryList[mmrHistoryList.length - 1]?.mmr || "—"}
                         </span>
                       </div>
                       <div className="compare-stat">
                         <span className="compare-stat-label">Win Rate Global</span>
                         <span className="compare-stat-value">
-                          {playerStats
-                            ? getGlobalWinRate(playerStats)
+                          {playerStatsList.length
+                            ? getGlobalWinRate(playerStatsList)
                             : "—"}
-                          {playerStats?.length ? "%" : ""}
+                          {playerStatsList.length ? "%" : ""}
                         </span>
                       </div>
                     </div>
@@ -540,11 +598,11 @@ export default function Profile() {
             >
               Social
             </button>
-            {activeTab === "stats" && playerStats && playerStats.length > 0 && (
+            {activeTab === "stats" && playerStatsList.length > 0 && (
               <button
                 className="btn btn-ghost btn-sm"
                 onClick={() =>
-                  exportPlayerStats(playerStats, playerProfile?.personaname || accountId)
+                  exportPlayerStats(playerStatsList, playerProfile?.personaname || accountId)
                 }
                 style={{ marginLeft: "auto" }}
                 aria-label="Exportar estadísticas del jugador a CSV"
@@ -573,12 +631,15 @@ export default function Profile() {
                     </tr>
                   </thead>
                   <tbody>
-                    {sortedStats.map((stat, i) => {
+                    {sortedStats.map((stat) => {
                       const hero = heroMap[stat.hero_id];
-                      const matches = stat.matches_played ?? 0;
-                      const wr = matches > 0 ? (stat.wins / matches) * 100 : 0;
+                      const matches = getMatchCount(stat);
+                      const kills = Number(stat.total_kills ?? stat.kills) || 0;
+                      const deaths = Number(stat.total_deaths ?? stat.deaths) || 0;
+                      const assists = Number(stat.total_assists ?? stat.assists) || 0;
+                      const wr = matches > 0 ? (Number(stat.wins) / matches) * 100 : 0;
                       return (
-                        <tr key={i}>
+                        <tr key={stat.hero_id}>
                           <td style={{ fontWeight: 600 }}>
                             {hero?.name || `Hero #${stat.hero_id}`}
                           </td>
@@ -586,9 +647,9 @@ export default function Profile() {
                           <td>
                             <WinRateIndicator winRate={wr} size="sm" />
                           </td>
-                          <td>{matches > 0 ? (stat.kills / matches).toFixed(1) : "—"}</td>
-                          <td>{matches > 0 ? (stat.deaths / matches).toFixed(1) : "—"}</td>
-                          <td>{matches > 0 ? (stat.assists / matches).toFixed(1) : "—"}</td>
+                          <td>{matches > 0 ? (kills / matches).toFixed(1) : "—"}</td>
+                          <td>{matches > 0 ? (deaths / matches).toFixed(1) : "—"}</td>
+                          <td>{matches > 0 ? (assists / matches).toFixed(1) : "—"}</td>
                         </tr>
                       );
                     })}
@@ -609,31 +670,31 @@ export default function Profile() {
               <h3>📈 Historial de MMR</h3>
               {mmrLoading ? (
                 <LoadingSpinner text="Cargando historial MMR..." />
-              ) : mmrHistory && mmrHistory.length > 0 ? (
+              ) : mmrHistoryList.length > 0 ? (
                 <div className="mmr-chart-container" style={{ marginTop: "var(--space-md)" }}>
                   <div className="mmr-summary">
                     <div className="mmr-stat">
                       <span className="mmr-stat-label">MMR Actual</span>
                       <span className="mmr-stat-value" style={{ color: "var(--accent-amber)" }}>
-                        {mmrHistory[mmrHistory.length - 1]?.mmr || "—"}
+                        {mmrHistoryList[mmrHistoryList.length - 1]?.mmr || "—"}
                       </span>
                     </div>
                     <div className="mmr-stat">
                       <span className="mmr-stat-label">MMR Más Alto</span>
                       <span className="mmr-stat-value" style={{ color: "var(--accent-green)" }}>
-                        {Math.max(...mmrHistory.map((e) => e.mmr))}
+                        {Math.max(...mmrHistoryList.map((e) => Number(e.mmr) || 0))}
                       </span>
                     </div>
                     <div className="mmr-stat">
                       <span className="mmr-stat-label">MMR Más Bajo</span>
                       <span className="mmr-stat-value" style={{ color: "var(--accent-red)" }}>
-                        {Math.min(...mmrHistory.map((e) => e.mmr))}
+                        {Math.min(...mmrHistoryList.map((e) => Number(e.mmr) || 0))}
                       </span>
                     </div>
                   </div>
                   <div className="mmr-svg-chart">
                     {(() => {
-                      const data = mmrHistory.slice(-60);
+                      const data = mmrHistoryList.slice(-60);
                       if (data.length < 2) return null;
                       const maxMmr = Math.max(...data.map((e) => e.mmr));
                       const minMmr = Math.min(...data.map((e) => e.mmr));
@@ -735,16 +796,22 @@ export default function Profile() {
                       </tr>
                     </thead>
                     <tbody>
-                      {mmrHistory
+                      {mmrHistoryList
                         .slice(-30)
                         .reverse()
-                        .map((entry, i) => {
-                          const prevEntry = mmrHistory[mmrHistory.length - 30 + i - 1] || entry;
-                          const change = entry.mmr - prevEntry.mmr;
+                        .map((entry, i, recent) => {
+                          // recent is newest-first; next item is the previous match chronologically
+                          const previous = recent[i + 1];
+                          const change =
+                            previous && Number.isFinite(Number(entry.mmr)) && Number.isFinite(Number(previous.mmr))
+                              ? Number(entry.mmr) - Number(previous.mmr)
+                              : 0;
                           return (
-                            <tr key={i}>
+                            <tr key={`${entry.match_time ?? i}-${entry.mmr}`}>
                               <td style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>
-                                {new Date(entry.match_time * 1000).toLocaleDateString("es-ES")}
+                                {entry.match_time
+                                  ? new Date(entry.match_time * 1000).toLocaleDateString("es-ES")
+                                  : "—"}
                               </td>
                               <td style={{ fontFamily: "var(--font-display)", fontWeight: 600 }}>
                                 {entry.mmr}
@@ -783,7 +850,7 @@ export default function Profile() {
                 ) : mmrDistribution && mmrDistribution.length > 0 ? (
                   <div className="mmr-distribution-chart">
                     {(() => {
-                      const currentMMR = mmrHistory?.[mmrHistory.length - 1]?.mmr || 0;
+                      const currentMMR = mmrHistoryList[mmrHistoryList.length - 1]?.mmr || 0;
                       const maxCount = Math.max(...mmrDistribution.map((d) => d.count));
                       return (
                         <div className="dist-bars">
@@ -809,7 +876,7 @@ export default function Profile() {
                     })()}
                     <p className="dist-legend">
                       🔷 Tu MMR actual:{" "}
-                      <strong>{mmrHistory?.[mmrHistory.length - 1]?.mmr || "?"}</strong>
+                      <strong>{mmrHistoryList[mmrHistoryList.length - 1]?.mmr || "?"}</strong>
                     </p>
                   </div>
                 ) : (
@@ -1042,17 +1109,17 @@ export default function Profile() {
                 <h3>⚠️ Enemigos Frecuentes</h3>
                 {enemyLoading ? (
                   <LoadingSpinner text="Cargando enemigos..." />
-                ) : enemyStats && enemyStats.length > 0 ? (
+                ) : enemyStatsList.length > 0 ? (
                   <div className="social-list">
-                    {enemyStats.slice(0, 15).map((enemy, i) => {
+                    {enemyStatsList.slice(0, 15).map((enemy) => {
                       const hero = heroMap[enemy.hero_id];
-                      const matches = enemy.matches_played || 0;
-                      const wr = matches > 0 ? (enemy.wins / matches) * 100 : 0;
+                      const matches = getMatchCount(enemy);
+                      const wr = matches > 0 ? (Number(enemy.wins) / matches) * 100 : 0;
                       return (
-                        <div key={i} className="social-row">
+                        <div key={enemy.hero_id ?? enemy.account_id} className="social-row">
                           <img
                             src={getHeroImageUrl(hero)}
-                            alt={hero?.name}
+                            alt={hero?.name || ""}
                             className="social-hero-img"
                             onError={(e) => {
                               e.target.style.display = "none";
@@ -1082,17 +1149,17 @@ export default function Profile() {
                 <h3>🤝 Compañeros Frecuentes</h3>
                 {mateLoading ? (
                   <LoadingSpinner text="Cargando compañeros..." />
-                ) : mateStats && mateStats.length > 0 ? (
+                ) : mateStatsList.length > 0 ? (
                   <div className="social-list">
-                    {mateStats.slice(0, 15).map((mate, i) => {
+                    {mateStatsList.slice(0, 15).map((mate) => {
                       const hero = heroMap[mate.hero_id];
-                      const matches = mate.matches_played || 0;
-                      const wr = matches > 0 ? (mate.wins / matches) * 100 : 0;
+                      const matches = getMatchCount(mate);
+                      const wr = matches > 0 ? (Number(mate.wins) / matches) * 100 : 0;
                       return (
-                        <div key={i} className="social-row">
+                        <div key={mate.hero_id ?? mate.account_id} className="social-row">
                           <img
                             src={getHeroImageUrl(hero)}
-                            alt={hero?.name}
+                            alt={hero?.name || ""}
                             className="social-hero-img"
                             onError={(e) => {
                               e.target.style.display = "none";

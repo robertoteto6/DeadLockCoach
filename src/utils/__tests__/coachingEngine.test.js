@@ -20,6 +20,16 @@ describe('getHeroRole', () => {
     expect(getHeroRole('Lash')).toBe('assassins');
   });
 
+  it('should classify newer roster heroes', () => {
+    expect(getHeroRole('Calico')).toBe('assassins');
+    expect(getHeroRole('Mina')).toBe('assassins');
+    expect(getHeroRole('Holliday')).toBe('carries');
+    expect(getHeroRole('Billy')).toBe('tanks');
+    expect(getHeroRole('The Doorman')).toBe('supports');
+    expect(getHeroRole('Paige')).toBe('supports');
+    expect(getHeroRole('Sinclair')).toBe('supports');
+  });
+
   it('should return unknown for unrecognized heroes', () => {
     expect(getHeroRole('Batman')).toBe('unknown');
   });
@@ -147,6 +157,20 @@ describe('getLaneMatchupTips', () => {
     expect(tip2).toContain('drenar la vida');
   });
 
+  it('should match Grey Talon keys regardless of spacing', () => {
+    const tip = getLaneMatchupTips('Wraith', 'Grey Talon');
+    expect(tip).toContain('teletransporte');
+    expect(tip).toContain('Grey Talon');
+  });
+
+  it('should return tips for newer roster heroes', () => {
+    expect(getLaneMatchupTips('Calico', 'Haze')).toContain('Spirit');
+    expect(getLaneMatchupTips('Mina', 'Abrams')).toContain('Mina');
+    expect(getLaneMatchupTips('Billy', 'Haze')).toContain('anti-heal');
+    expect(getLaneMatchupTips('Haze', 'Billy')).toContain('frontline');
+    expect(getLaneMatchupTips('Holliday', 'Lash')).toContain('verticalidad');
+  });
+
   it('should return new specific meta matchups like Lady Geist vs Infernus', () => {
     const tip = getLaneMatchupTips('Lady Geist', 'Infernus');
     expect(tip).toContain('drenar la vida');
@@ -170,6 +194,12 @@ describe('getDuoSynergyTips', () => {
     const tip = getDuoSynergyTips('Seven', 'Dynamo');
     expect(tip).toContain('Singularidad');
     expect(tip).toContain('Tormenta Eléctrica');
+  });
+
+  it('should return specific combo tips for newer roster duos', () => {
+    const tip = getDuoSynergyTips('Mina', 'Dynamo');
+    expect(tip).toContain('Mina');
+    expect(tip).toContain('Dynamo');
   });
 
   it('should return specific combo tips for Kelvin + Warden', () => {

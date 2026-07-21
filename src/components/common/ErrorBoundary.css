@@ -6,6 +6,11 @@
   padding: var(--space-3xl);
 }
 
+.error-boundary-page {
+  min-height: 40vh;
+  padding: var(--space-xl);
+}
+
 .error-boundary-content {
   display: flex;
   flex-direction: column;
@@ -26,4 +31,29 @@
 .error-boundary p {
   max-width: 400px;
   margin-bottom: var(--space-md);
+}
+
+.error-boundary-details {
+  margin-top: 1.5rem;
+  width: 100%;
+  text-align: left;
+}
+
+.error-boundary-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--accent-red, #f44);
+}
+
+.error-boundary-details pre {
+  margin-top: 0.5rem;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.4);
+  border-radius: 8px;
+  font-size: 0.75rem;
+  overflow: auto;
+  max-height: 300px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--text-secondary, #ccc);
 }

@@ -83,10 +83,25 @@ export default function ActiveMatches() {
     }
   };
 
-  // Auto-refresh every 30 seconds
+  // Auto-refresh every 30 seconds (paused when the tab is hidden)
   useEffect(() => {
     let nextRefreshAt = Date.now() + 30000;
+    let pausedRemaining = null;
+
     const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) {
+        if (pausedRemaining === null) {
+          pausedRemaining = Math.max(1, Math.ceil((nextRefreshAt - Date.now()) / 1000));
+        }
+        setRefreshCountdown(pausedRemaining);
+        return;
+      }
+
+      if (pausedRemaining !== null) {
+        nextRefreshAt = Date.now() + pausedRemaining * 1000;
+        pausedRemaining = null;
+      }
+
       const secondsRemaining = Math.ceil((nextRefreshAt - Date.now()) / 1000);
       if (secondsRemaining <= 0) {
         refetchMatches();
@@ -96,6 +111,7 @@ export default function ActiveMatches() {
         setRefreshCountdown(secondsRemaining);
       }
     }, 1000);
+
     return () => clearInterval(interval);
   }, [refetchMatches]);
 
