@@ -50,7 +50,8 @@ vi.mock("../../hooks/useApi", () => ({
 
 vi.mock("../../context/DataContext", () => ({
   useData: vi.fn(() => ({
-    heroes,
+    heroes: Object.values(heroes),
+    heroesList: Object.values(heroes),
     heroMap: heroes,
     heroesLoading: false,
     heroesError: null,
@@ -59,11 +60,15 @@ vi.mock("../../context/DataContext", () => ({
       { hero_id: 3, matches: 1200 },
       { hero_id: 4, matches: 900 },
     ],
+    heroStatsList: [
+      { hero_id: 3, matches: 1200 },
+      { hero_id: 4, matches: 900 },
+    ],
   })),
 }));
 
 vi.mock("../../components/common/Toast", () => ({
-  useToast: () => ({ success: mocks.success }),
+  useToast: () => ({ success: mocks.success, error: vi.fn() }),
 }));
 
 vi.mock("../../hooks/useAchievements", () => ({

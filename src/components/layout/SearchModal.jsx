@@ -1,7 +1,7 @@
 import { highlightMatch } from "../../utils/fuzzySearch";
 import ImageWithFallback from "../common/ImageWithFallback";
 import { getHeroImageUrl, getItemImageUrl } from "../../api/deadlockApi";
-import { getHeroRole } from "../../utils/coachingEngine";
+import { getHeroRoleLabel } from "../../utils/coachingEngine";
 import useModalTransition from "../../hooks/useModalTransition";
 import useFocusTrap from "../../hooks/useFocusTrap";
 
@@ -287,7 +287,7 @@ function SearchResultPreview({ result, statsMap }) {
         />
         <div>
           <h4>{result.hero.name}</h4>
-          <span className="preview-role">{getHeroRole(result.hero.name) || ""}</span>
+          <span className="preview-role">{getHeroRoleLabel(result.hero.name)}</span>
         </div>
       </div>
       <div className="preview-stats">

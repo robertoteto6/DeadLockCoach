@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   getHeroRole,
+  getHeroRoleLabel,
   analyzeWinRate,
   generateCounterTips,
   generateItemTips,
@@ -32,6 +33,18 @@ describe('getHeroRole', () => {
 
   it('should return unknown for unrecognized heroes', () => {
     expect(getHeroRole('Batman')).toBe('unknown');
+  });
+});
+
+describe('getHeroRoleLabel', () => {
+  it('maps role keys and hero names to Spanish labels', () => {
+    expect(getHeroRoleLabel('carries')).toBe('Carry');
+    expect(getHeroRoleLabel('tanks')).toBe('Tanque');
+    expect(getHeroRoleLabel('supports')).toBe('Soporte');
+    expect(getHeroRoleLabel('assassins')).toBe('Asesino');
+    expect(getHeroRoleLabel('Haze')).toBe('Carry');
+    expect(getHeroRoleLabel('Lash')).toBe('Asesino');
+    expect(getHeroRoleLabel(null)).toBe('Flexible');
   });
 });
 

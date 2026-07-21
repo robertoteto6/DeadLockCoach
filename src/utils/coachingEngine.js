@@ -63,6 +63,27 @@ export function getHeroRole(heroName) {
   return "unknown";
 }
 
+/** Spanish UI labels for coaching roles */
+export const HERO_ROLE_LABELS = {
+  carries: "Carry",
+  tanks: "Tanque",
+  supports: "Soporte",
+  assassins: "Asesino",
+  unknown: "Flexible",
+};
+
+/**
+ * @param {string|null|undefined} roleOrHeroName - role key or hero name
+ * @returns {string}
+ */
+export function getHeroRoleLabel(roleOrHeroName) {
+  if (!roleOrHeroName) return HERO_ROLE_LABELS.unknown;
+  if (Object.hasOwn(HERO_ROLE_LABELS, roleOrHeroName)) {
+    return HERO_ROLE_LABELS[roleOrHeroName];
+  }
+  return HERO_ROLE_LABELS[getHeroRole(roleOrHeroName)] || HERO_ROLE_LABELS.unknown;
+}
+
 // ── Win Rate Analysis ──
 export function analyzeWinRate(winRate) {
   if (winRate >= 55)

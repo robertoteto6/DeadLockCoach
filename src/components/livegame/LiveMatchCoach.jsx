@@ -1,4 +1,5 @@
 import { getHeroImageUrl } from "../../api/deadlockApi";
+import { getHeroRoleLabel } from "../../utils/coachingEngine";
 import CoachActionPanel from "./CoachActionPanel";
 import ItemChecklist from "./ItemChecklist";
 import TeamBoard from "./TeamBoard";
@@ -14,12 +15,15 @@ export default function LiveMatchCoach({
   onSelectCoachedHero,
   onStopSpectating,
 }) {
+  const localPlayer = model.players.find((player) => player.is_local);
+  const roleLabel = getHeroRoleLabel(localPlayer?.heroRole || model.playerHero?.name);
+
   return (
     <section className="live-match-coach" aria-label="Asistente de partida en directo">
       {matchData?.isSpectating && (
         <div className="spectator-warning-banner">
           <span>Modo espectador activo. La experiencia principal sigue optimizada para tu partida.</span>
-          <button className="live-secondary-button" onClick={onStopSpectating}>
+          <button type="button" className="live-secondary-button" onClick={onStopSpectating}>
             Salir de espectador
           </button>
         </div>
@@ -40,7 +44,7 @@ export default function LiveMatchCoach({
           <h2>{model.playerHero?.name || "Héroe detectado"}</h2>
           <p>
             {model.playerHero
-              ? `Rol estimado: ${model.players.find((player) => player.is_local)?.heroRole || "unknown"}`
+              ? `Rol estimado: ${roleLabel}`
               : "Esperando datos completos del héroe."}
           </p>
         </div>

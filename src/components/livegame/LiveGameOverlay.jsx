@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { getHeroImageUrl, getItemImageUrl } from "../../api/deadlockApi";
-import { getHeroRole } from "../../utils/coachingEngine";
+import { getHeroRole, getHeroRoleLabel } from "../../utils/coachingEngine";
 import {
   ActivityIcon,
   ZapIcon,
@@ -120,7 +120,7 @@ export default function LiveGameOverlay({
           <div className="overlay-hero-info">
             <span className="hero-name">{playerHero.name}</span>
             <span className={`role-badge ${getHeroRole(playerHero.name)}`}>
-              {getHeroRole(playerHero.name)}
+              {getHeroRoleLabel(playerHero.name)}
             </span>
           </div>
         </div>

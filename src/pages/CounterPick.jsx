@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { useApi } from "../hooks/useApi";
 import { useData } from "../context/DataContext";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { getHeroCounterStats, getHeroImageUrl, getHeroBanStats } from "../api/deadlockApi";
 import { analyzeWinRate } from "../utils/coachingEngine";
 import { WinRateIndicator } from "../components/common/StatBar";
@@ -27,6 +27,20 @@ const MIN_COUNTER_MATCHES = 50;
 const MAX_RECOMMENDATIONS = 12;
 const COUNTER_PICK_HISTORY_KEY = "deadlockcoach_counterPickHistory";
 const COUNTER_PICK_HISTORY_LEGACY_KEY = "counterPickHistory";
+const VALID_ELO = new Set(["all", "high", "medium", "low"]);
+
+function parseEnemiesParam(value) {
+  if (!value) return [];
+  const ids = value
+    .split(",")
+    .map((part) => Number.parseInt(part, 10))
+    .filter((id) => Number.isFinite(id) && id > 0);
+  return [...new Set(ids)].slice(0, MAX_SELECTED_ENEMIES);
+}
+
+function parseEloParam(value) {
+  return VALID_ELO.has(value) ? value : "all";
+}
 
 function getCounterWinRate(entry) {
   const matches = getMatchCount(entry);
@@ -78,7 +92,8 @@ function getPresenceLabel(presenceRate) {
 
 export default function CounterPick() {
   const navigate = useNavigate();
-  const { success } = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { success, error: showError } = useToast();
   const {
     heroes,
     heroesList,
@@ -92,7 +107,10 @@ export default function CounterPick() {
   const { trackCounterPickUse } = useAchievements();
   const trackedCompositionsRef = useRef(new Set());
 
-  const [eloFilter, setEloFilter] = useState("all");
+  const [eloFilter, setEloFilter] = useState(() => parseEloParam(searchParams.get("elo")));
+  const [selectedEnemies, setSelectedEnemies] = useState(() =>
+    parseEnemiesParam(searchParams.get("enemies"))
+  );
 
   const eloParams = useMemo(() => {
     if (eloFilter === "high") return { min_average_badge: 81 };
@@ -126,7 +144,6 @@ export default function CounterPick() {
     data: banStats,
   } = useApi(fetchBanStats, [fetchBanStats]);
 
-  const [selectedEnemies, setSelectedEnemies] = useState([]);
   const [search, setSearch] = useState("");
   const [history, setHistory] = useState(() =>
     normalizeHistory(
@@ -135,6 +152,16 @@ export default function CounterPick() {
   );
   const [showHistory, setShowHistory] = useState(false);
   const [historySearch, setHistorySearch] = useState("");
+
+  // Persist shareable draft state in the URL
+  useEffect(() => {
+    const next = new URLSearchParams();
+    if (selectedEnemies.length > 0) next.set("enemies", selectedEnemies.join(","));
+    if (eloFilter !== "all") next.set("elo", eloFilter);
+    if (next.toString() !== searchParams.toString()) {
+      setSearchParams(next, { replace: true });
+    }
+  }, [selectedEnemies, eloFilter, searchParams, setSearchParams]);
 
   // Save history to localStorage
   useEffect(() => {
@@ -298,6 +325,19 @@ export default function CounterPick() {
     success("Composición guardada en historial");
   }, [selectedEnemies, heroMap, recommendations, success]);
 
+  const shareComposition = useCallback(async () => {
+    if (selectedEnemies.length === 0) {
+      showError("Selecciona al menos un enemigo para compartir");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      success("Enlace de composición copiado");
+    } catch {
+      showError("No se pudo copiar el enlace");
+    }
+  }, [selectedEnemies.length, showError, success]);
+
   const toggleEnemy = (heroId) => {
     setSelectedEnemies((prev) => {
       if (prev.includes(heroId)) return prev.filter((id) => id !== heroId);
@@ -305,6 +345,8 @@ export default function CounterPick() {
       return [...prev, heroId];
     });
   };
+
+  const clearEnemies = () => setSelectedEnemies([]);
 
   const loadFromHistory = useCallback(
     (entry) => {
@@ -343,8 +385,9 @@ export default function CounterPick() {
     });
   }, [history, historySearch]);
 
-  if (heroesLoading) return <PageLoader />;
-  if (heroesError)
+  const hasHeroData = heroList.length > 0;
+  if (heroesLoading && !hasHeroData) return <PageLoader />;
+  if (heroesError && !hasHeroData)
     return (
       <div className="page-content animate-in">
         <ErrorMessage error={heroesError} onRetry={refetchHeroes} />
@@ -354,6 +397,7 @@ export default function CounterPick() {
   return (
     <div className="page-content animate-in">
       <Breadcrumb items={[{ label: "Counter-Pick" }]} />
+      {heroesError && <ErrorMessage error={heroesError} onRetry={refetchHeroes} />}
       <div className="page-header cp-page-header">
         <div>
           <h1>🎯 Asesor de Counter-Pick</h1>
@@ -362,17 +406,33 @@ export default function CounterPick() {
             datos estadísticos.
           </p>
         </div>
-        <select
-          value={eloFilter}
-          onChange={(e) => setEloFilter(e.target.value)}
-          className="elo-select"
-          aria-label="Filtrar por Elo"
-        >
-          <option value="all">Meta Global (Todos)</option>
-          <option value="high">Elo Alto (Obelisk+)</option>
-          <option value="medium">Elo Medio (Ritualist-Archon)</option>
-          <option value="low">Elo Bajo (Initiate-Arcanist)</option>
-        </select>
+        <div className="cp-header-actions">
+          <select
+            value={eloFilter}
+            onChange={(e) => setEloFilter(parseEloParam(e.target.value))}
+            className="elo-select"
+            aria-label="Filtrar por Elo"
+          >
+            <option value="all">Meta Global (Todos)</option>
+            <option value="high">Elo Alto (Obelisk+)</option>
+            <option value="medium">Elo Medio (Ritualist-Archon)</option>
+            <option value="low">Elo Bajo (Initiate-Arcanist)</option>
+          </select>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={shareComposition}
+            disabled={selectedEnemies.length === 0}
+            title="Copiar enlace de esta composición"
+          >
+            🔗 Compartir
+          </button>
+          {selectedEnemies.length > 0 && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={clearEnemies}>
+              Limpiar
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Selected Enemies */}

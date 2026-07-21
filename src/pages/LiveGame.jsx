@@ -274,7 +274,10 @@ export default function LiveGame() {
     setCoachedHeroId(null);
   };
 
-  if (heroesLoading || itemsLoading) return <PageLoader />;
+  // Soft loading: only block when core roster data is still empty
+  const hasCoreData =
+    (heroMap && Object.keys(heroMap).length > 0) || (itemMap && Object.keys(itemMap).length > 0);
+  if ((heroesLoading || itemsLoading) && !hasCoreData) return <PageLoader />;
 
   return (
     <div className="live-game-page live-game-v2">

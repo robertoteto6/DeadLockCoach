@@ -16,6 +16,24 @@
   transition: box-shadow var(--transition-base), border-color var(--transition-base);
 }
 
+.hero-detail-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.hero-adjacent-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.hero-adjacent-nav .btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .hero-detail-header::before {
   content: '';
   position: absolute;

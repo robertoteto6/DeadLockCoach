@@ -27,6 +27,7 @@ import {
   analyzeBestAbilityOrder,
   generateCounterTips,
   getHeroRole,
+  getHeroRoleLabel,
 } from "../utils/coachingEngine";
 import StatBar, { WinRateIndicator } from "../components/common/StatBar";
 import { PageLoader, LoadingSpinner } from "../components/common/LoadingSkeleton";
@@ -36,14 +37,6 @@ import { asArray, formatPercent, formatCompactNumber, getMatchCount } from "../u
 import { fuzzySearch } from "../utils/fuzzySearch";
 import { getBuildItems } from "../components/common/buildHelpers";
 import "./HeroDetail.css";
-
-const ROLE_LABELS = {
-  carries: "Carry",
-  tanks: "Tanque",
-  supports: "Soporte",
-  assassins: "Asesino",
-  unknown: "Flexible",
-};
 
 const ELO_LABELS = {
   all: "Meta global",
@@ -388,15 +381,48 @@ export default function HeroDetail() {
     error: historyError,
   } = useApi(fetchWinRateHistory, [fetchWinRateHistory], { enabled: isValidHeroId });
 
-  const filteredHeroes = useMemo(() => {
+  const allHeroesSorted = useMemo(() => {
     const heroList =
       Array.isArray(heroesList) && heroesList.length > 0
         ? heroesList
         : asArray(heroes).filter((h) => h?.name && h?.id != null);
-    const others = heroList.filter((h) => h.id !== numericHeroId);
+    return [...heroList].sort((a, b) => String(a.name).localeCompare(String(b.name), "es"));
+  }, [heroes, heroesList]);
+
+  const adjacentHeroes = useMemo(() => {
+    const index = allHeroesSorted.findIndex((h) => Number(h.id) === numericHeroId);
+    if (index < 0) return { prev: null, next: null };
+    return {
+      prev: index > 0 ? allHeroesSorted[index - 1] : null,
+      next: index < allHeroesSorted.length - 1 ? allHeroesSorted[index + 1] : null,
+    };
+  }, [allHeroesSorted, numericHeroId]);
+
+  const filteredHeroes = useMemo(() => {
+    const others = allHeroesSorted.filter((h) => h.id !== numericHeroId);
     if (!compareSearch.trim()) return others;
     return fuzzySearch(compareSearch, others, (h) => h.name);
-  }, [heroes, heroesList, compareSearch, numericHeroId]);
+  }, [allHeroesSorted, compareSearch, numericHeroId]);
+
+  // Keyboard: ← / → to jump between heroes (when not typing)
+  useEffect(() => {
+    if (!isValidHeroId) return undefined;
+    const onKeyDown = (event) => {
+      const tag = event.target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || event.target?.isContentEditable) {
+        return;
+      }
+      if (event.key === "ArrowLeft" && adjacentHeroes.prev) {
+        event.preventDefault();
+        navigate(`/heroes/${adjacentHeroes.prev.id}${window.location.search}`);
+      } else if (event.key === "ArrowRight" && adjacentHeroes.next) {
+        event.preventDefault();
+        navigate(`/heroes/${adjacentHeroes.next.id}${window.location.search}`);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [adjacentHeroes, isValidHeroId, navigate]);
 
   const sortedCombos = useMemo(() => {
     if (!combStats) return [];
@@ -482,7 +508,7 @@ export default function HeroDetail() {
     : 0;
   const pickRate = stats && totalHeroMatches > 0 ? (stats.matches / totalHeroMatches) * 100 : null;
   const heroRole = getHeroRole(hero.name);
-  const roleLabel = ROLE_LABELS[heroRole] || ROLE_LABELS.unknown;
+  const roleLabel = getHeroRoleLabel(heroRole);
 
   // Filter counters for this hero
   const heroCounters = asArray(counters).filter((c) => Number(c.hero_id) === numericHeroId);
@@ -591,9 +617,55 @@ export default function HeroDetail() {
         style={{ "--hero-detail-bg": heroImageUrl ? `url(${heroImageUrl})` : "none" }}
       >
         <div className="hero-detail-actions">
-          <button className="btn btn-ghost" onClick={() => navigate("/heroes")}>
-            ← Volver
-          </button>
+          <div className="hero-detail-nav">
+            <button className="btn btn-ghost" type="button" onClick={() => navigate("/heroes")}>
+              ← Volver
+            </button>
+            <div className="hero-adjacent-nav" role="navigation" aria-label="Héroes adyacentes">
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={!adjacentHeroes.prev}
+                onClick={() =>
+                  adjacentHeroes.prev &&
+                  navigate(`/heroes/${adjacentHeroes.prev.id}${window.location.search}`)
+                }
+                title={
+                  adjacentHeroes.prev
+                    ? `Anterior: ${adjacentHeroes.prev.name} (←)`
+                    : "No hay héroe anterior"
+                }
+                aria-label={
+                  adjacentHeroes.prev
+                    ? `Ir a ${adjacentHeroes.prev.name}`
+                    : "No hay héroe anterior"
+                }
+              >
+                ‹ {adjacentHeroes.prev?.name || "—"}
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={!adjacentHeroes.next}
+                onClick={() =>
+                  adjacentHeroes.next &&
+                  navigate(`/heroes/${adjacentHeroes.next.id}${window.location.search}`)
+                }
+                title={
+                  adjacentHeroes.next
+                    ? `Siguiente: ${adjacentHeroes.next.name} (→)`
+                    : "No hay héroe siguiente"
+                }
+                aria-label={
+                  adjacentHeroes.next
+                    ? `Ir a ${adjacentHeroes.next.name}`
+                    : "No hay héroe siguiente"
+                }
+              >
+                {adjacentHeroes.next?.name || "—"} ›
+              </button>
+            </div>
+          </div>
           <div className="hero-detail-action-buttons">
             <select
               value={eloFilter}
@@ -607,13 +679,19 @@ export default function HeroDetail() {
               <option value="low">Elo Bajo (Initiate-Arcanist)</option>
             </select>
             <button
+              type="button"
               className="btn btn-ghost btn-sm"
               onClick={handleCompareClick}
               title="Comparar con otro héroe"
             >
               ⚖️ Comparar
             </button>
-            <button className="btn btn-ghost btn-sm" onClick={handleCopyLink} title="Copiar enlace">
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={handleCopyLink}
+              title="Copiar enlace"
+            >
               🔗 Copiar enlace
             </button>
           </div>
