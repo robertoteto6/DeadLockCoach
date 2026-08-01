@@ -21,7 +21,7 @@ import {
   getPlayerHeroMMRHistory,
   getHeroMMRDistribution,
 } from "../api/deadlockApi";
-import { ApiError } from "../api/ApiError";
+import { ApiError } from "../api/errors";
 import { WinRateIndicator } from "../components/common/StatBar";
 import { LoadingSpinner } from "../components/common/LoadingSkeleton";
 import Breadcrumb from "../components/common/Breadcrumb";
@@ -41,12 +41,13 @@ export default function Profile() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get("id") || "");
   const [accountId, setAccountId] = useState("");
-  const [lastProfileId] = useState(() => readStorage(LAST_PROFILE_KEY, ""));
+  const [lastProfileId, setLastProfileId] = useState(() => readStorage(LAST_PROFILE_KEY, ""));
   const [activeTab, setActiveTab] = useState("stats");
   const [compareMode, setCompareMode] = useState(false);
   const [compareAccountId, setCompareAccountId] = useState("");
   const [compareProfile, setCompareProfile] = useState(null);
   const [compareStats, setCompareStats] = useState(null);
+  const [compareMMR, setCompareMMR] = useState(null);
   const loadedAccountRef = useRef("");
   const {
     data: searchResults,
@@ -166,6 +167,7 @@ export default function Profile() {
 
       loadedAccountRef.current = normalizedId;
       setAccountId(normalizedId);
+      setLastProfileId(normalizedId);
       setSearchParams({ id: normalizedId }, { replace: true });
       writeStorage(LAST_PROFILE_KEY, normalizedId);
 
@@ -253,17 +255,20 @@ export default function Profile() {
       info("Selecciona un jugador diferente para comparar");
       return;
     }
+    setCompareMode(true);
+    trackComparison();
     const results = await Promise.allSettled([
       getSteamProfiles(compareAccountId),
       getPlayerHeroStats(compareAccountId),
+      getPlayerMMRHistory(compareAccountId),
     ]);
     const compProfile = results[0].status === "fulfilled" ? results[0].value?.[0] : null;
     const compStats = results[1].status === "fulfilled" ? results[1].value : null;
-    
+    const compMMRHistory = results[2].status === "fulfilled" ? asArray(results[2].value) : [];
+
     setCompareProfile(compProfile);
     setCompareStats(compStats);
-    setCompareMode(true);
-    trackComparison();
+    setCompareMMR(compMMRHistory.length > 0 ? compMMRHistory[compMMRHistory.length - 1].mmr : null);
     success("Modo comparación activado");
   };
 
@@ -272,6 +277,7 @@ export default function Profile() {
     setCompareAccountId("");
     setCompareProfile(null);
     setCompareStats(null);
+    setCompareMMR(null);
   };
 
   const handleKeyDown = (e) => {
@@ -591,7 +597,7 @@ export default function Profile() {
                     <div className="compare-stats">
                       <div className="compare-stat">
                         <span className="compare-stat-label">MMR Actual</span>
-                        <span className="compare-stat-value">—</span>
+                        <span className="compare-stat-value">{compareMMR || "—"}</span>
                       </div>
                       <div className="compare-stat">
                         <span className="compare-stat-label">Win Rate Global</span>
@@ -730,99 +736,11 @@ export default function Profile() {
                     </div>
                   </div>
                   <div className="mmr-svg-chart">
-                    {(() => {
-                      const data = mmrHistoryList.slice(-60);
-                      if (data.length < 2) return null;
-                      const maxMmr = Math.max(...data.map((e) => e.mmr));
-                      const minMmr = Math.min(...data.map((e) => e.mmr));
-                      const range = maxMmr - minMmr || 1;
-                      const w = 600;
-                      const h = 200;
-                      const padX = 40;
-                      const padY = 20;
-                      const chartW = w - padX * 2;
-                      const chartH = h - padY * 2;
-
-                      const points = data.map((entry, i) => ({
-                        x: padX + (i / (data.length - 1)) * chartW,
-                        y: padY + chartH - ((entry.mmr - minMmr) / range) * chartH,
-                        mmr: entry.mmr,
-                        date: new Date(entry.match_time * 1000).toLocaleDateString("es-ES"),
-                      }));
-
-                      const linePath = points
-                        .map((p, i) => `${i === 0 ? "M" : "L"}${p.x},${p.y}`)
-                        .join(" ");
-                      const areaPath =
-                        linePath +
-                        ` L${points[points.length - 1].x},${padY + chartH} L${points[0].x},${padY + chartH} Z`;
-
-                      return (
-                        <svg
-                          viewBox={`0 0 ${w} ${h}`}
-                          className="mmr-line-chart"
-                          preserveAspectRatio="xMidYMid meet"
-                        >
-                          <defs>
-                            <linearGradient id="mmrGrad" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="0%" stopColor="var(--accent-amber)" stopOpacity="0.3" />
-                              <stop offset="100%" stopColor="var(--accent-amber)" stopOpacity="0" />
-                            </linearGradient>
-                          </defs>
-                          {/* Grid lines */}
-                          {[0, 0.25, 0.5, 0.75, 1].map((frac) => (
-                            <line
-                              key={frac}
-                              x1={padX}
-                              y1={padY + chartH * (1 - frac)}
-                              x2={w - padX}
-                              y2={padY + chartH * (1 - frac)}
-                              stroke="rgba(255,255,255,0.06)"
-                            />
-                          ))}
-                          {/* Y-axis labels */}
-                          {[0, 0.5, 1].map((frac) => (
-                            <text
-                              key={frac}
-                              x={padX - 6}
-                              y={padY + chartH * (1 - frac) + 4}
-                              textAnchor="end"
-                              fill="var(--text-muted)"
-                              fontSize="10"
-                              fontFamily="var(--font-display)"
-                            >
-                              {Math.round(minMmr + range * frac)}
-                            </text>
-                          ))}
-                          {/* Area fill */}
-                          <path d={areaPath} fill="url(#mmrGrad)" />
-                          {/* Line */}
-                          <path
-                            d={linePath}
-                            fill="none"
-                            stroke="var(--accent-amber)"
-                            strokeWidth="2"
-                            strokeLinejoin="round"
-                          />
-                          {/* Data points with tooltips */}
-                          {points.map((p, i) => (
-                            <circle
-                              key={i}
-                              cx={p.x}
-                              cy={p.y}
-                              r="3"
-                              fill="var(--accent-amber)"
-                              stroke="var(--bg-primary)"
-                              strokeWidth="1.5"
-                            >
-                              <title>
-                                {p.date}: {p.mmr} MMR
-                              </title>
-                            </circle>
-                          ))}
-                        </svg>
-                      );
-                    })()}
+                    <MMRLineChart
+                      data={mmrHistoryList}
+                      gradientId="mmrGrad"
+                      strokeColor="var(--accent-amber)"
+                    />
                   </div>
                   <table className="data-table" style={{ marginTop: "var(--space-lg)" }}>
                     <thead>
@@ -978,100 +896,20 @@ export default function Profile() {
                     </div>
 
                     <div className="mmr-svg-chart">
-                      {(() => {
-                        const data = heroMMRHistory.slice(-60);
-                        if (data.length < 2) return null;
-                        const maxMmr = Math.max(...data.map((e) => e.mmr));
-                        const minMmr = Math.min(...data.map((e) => e.mmr));
-                        const range = maxMmr - minMmr || 1;
-                        const w = 600;
-                        const h = 200;
-                        const padX = 40;
-                        const padY = 20;
-                        const chartW = w - padX * 2;
-                        const chartH = h - padY * 2;
-
-                        const points = data.map((entry, i) => ({
-                          x: padX + (i / (data.length - 1)) * chartW,
-                          y: padY + chartH - ((entry.mmr - minMmr) / range) * chartH,
-                          mmr: entry.mmr,
-                          date: entry.match_time ? new Date(entry.match_time * 1000).toLocaleDateString("es-ES") : new Date(entry.created_at).toLocaleDateString("es-ES"),
-                        }));
-
-                        const linePath = points
-                          .map((p, i) => `${i === 0 ? "M" : "L"}${p.x},${p.y}`)
-                          .join(" ");
-                        const areaPath =
-                          linePath +
-                          ` L${points[points.length - 1].x},${padY + chartH} L${points[0].x},${padY + chartH} Z`;
-
-                        return (
-                          <svg
-                            viewBox={`0 0 ${w} ${h}`}
-                            className="mmr-line-chart"
-                            preserveAspectRatio="xMidYMid meet"
-                          >
-                            <defs>
-                              <linearGradient id="heroMmrGrad" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="0%" stopColor="var(--accent-cyan)" stopOpacity="0.3" />
-                                <stop offset="100%" stopColor="var(--accent-cyan)" stopOpacity="0" />
-                              </linearGradient>
-                            </defs>
-                            {[0, 0.25, 0.5, 0.75, 1].map((frac) => (
-                              <line
-                                key={frac}
-                                x1={padX}
-                                y1={padY + chartH * (1 - frac)}
-                                x2={w - padX}
-                                y2={padY + chartH * (1 - frac)}
-                                stroke="rgba(255,255,255,0.06)"
-                              />
-                            ))}
-                            {[0, 0.5, 1].map((frac) => (
-                              <text
-                                key={frac}
-                                x={padX - 6}
-                                y={padY + chartH * (1 - frac) + 4}
-                                textAnchor="end"
-                                fill="var(--text-muted)"
-                                fontSize="10"
-                                fontFamily="var(--font-display)"
-                              >
-                                {Math.round(minMmr + range * frac)}
-                              </text>
-                            ))}
-                            <path d={areaPath} fill="url(#heroMmrGrad)" />
-                            <path
-                              d={linePath}
-                              fill="none"
-                              stroke="var(--accent-cyan)"
-                              strokeWidth="2"
-                              strokeLinejoin="round"
-                            />
-                            {points.map((p, i) => (
-                              <circle
-                                key={i}
-                                cx={p.x}
-                                cy={p.y}
-                                r="3"
-                                fill="var(--accent-cyan)"
-                                stroke="var(--bg-primary)"
-                                strokeWidth="1.5"
-                              >
-                                <title>
-                                  {p.date}: {p.mmr} MMR
-                                </title>
-                              </circle>
-                            ))}
-                          </svg>
-                        );
-                      })()}
+                      <MMRLineChart
+                        data={heroMMRHistory}
+                        gradientId="heroMmrGrad"
+                        strokeColor="var(--accent-cyan)"
+                      />
                     </div>
                   </div>
                 )}
 
                 {!heroMMRLoading && selectedHeroMMR && (!heroMMRHistory || heroMMRHistory.length === 0) && (
-                  <p style={{ color: "var(--text-muted)", fontStyle: "italic", padding: "10px 0" }}>
+                  <p
+                    role="status"
+                    style={{ color: "var(--text-muted)", fontStyle: "italic", padding: "10px 0" }}
+                  >
                     No hay suficientes datos históricos de MMR para este héroe.
                   </p>
                 )}
@@ -1225,5 +1063,92 @@ export default function Profile() {
         </>
       )}
     </div>
+  );
+}
+
+function MMRLineChart({ data, gradientId, strokeColor }) {
+  const points = data.slice(-60);
+  if (points.length < 2) return null;
+  const maxMmr = Math.max(...points.map((e) => e.mmr));
+  const minMmr = Math.min(...points.map((e) => e.mmr));
+  const range = maxMmr - minMmr || 1;
+  const w = 600;
+  const h = 200;
+  const padX = 40;
+  const padY = 20;
+  const chartW = w - padX * 2;
+  const chartH = h - padY * 2;
+
+  const dots = points.map((entry, i) => ({
+    x: padX + (i / (points.length - 1)) * chartW,
+    y: padY + chartH - ((entry.mmr - minMmr) / range) * chartH,
+    mmr: entry.mmr,
+    date: entry.match_time
+      ? new Date(entry.match_time * 1000).toLocaleDateString("es-ES")
+      : new Date(entry.created_at).toLocaleDateString("es-ES"),
+  }));
+
+  const linePath = dots.map((p, i) => `${i === 0 ? "M" : "L"}${p.x},${p.y}`).join(" ");
+  const areaPath = `${linePath} L${dots[dots.length - 1].x},${padY + chartH} L${dots[0].x},${padY + chartH} Z`;
+
+  return (
+    <svg
+      viewBox={`0 0 ${w} ${h}`}
+      className="mmr-line-chart"
+      preserveAspectRatio="xMidYMid meet"
+    >
+      <defs>
+        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={strokeColor} stopOpacity="0.3" />
+          <stop offset="100%" stopColor={strokeColor} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      {[0, 0.25, 0.5, 0.75, 1].map((frac) => (
+        <line
+          key={frac}
+          x1={padX}
+          y1={padY + chartH * (1 - frac)}
+          x2={w - padX}
+          y2={padY + chartH * (1 - frac)}
+          stroke="rgba(255,255,255,0.06)"
+        />
+      ))}
+      {[0, 0.5, 1].map((frac) => (
+        <text
+          key={frac}
+          x={padX - 6}
+          y={padY + chartH * (1 - frac) + 4}
+          textAnchor="end"
+          fill="var(--text-muted)"
+          fontSize="10"
+          fontFamily="var(--font-display)"
+        >
+          {Math.round(minMmr + range * frac)}
+        </text>
+      ))}
+      <path d={areaPath} fill={`url(#${gradientId})`} />
+      <path
+        d={linePath}
+        fill="none"
+        stroke={strokeColor}
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      {dots.map((p, i) => (
+        <circle
+          key={i}
+          cx={p.x}
+          cy={p.y}
+          r="3"
+          fill={strokeColor}
+          stroke="var(--bg-primary)"
+          strokeWidth="1.5"
+        >
+          <title>
+            {p.date}: {p.mmr} MMR
+          </title>
+        </circle>
+      ))}
+    </svg>
   );
 }

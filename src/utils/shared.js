@@ -81,6 +81,27 @@ export function formatCompactNumber(value) {
   return Number.isFinite(value) ? Math.round(value).toLocaleString() : "—";
 }
 
+/**
+ * Normalize an epoch timestamp that may be in seconds or milliseconds.
+ * @param {number|string} value
+ * @returns {number}
+ */
+export function normalizeTimestamp(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return 0;
+  return num > 1e12 ? num : num * 1000;
+}
+
+/**
+ * Convert an API timestamp (seconds or ms) to a Date.
+ * @param {number|string} value
+ * @returns {Date|null}
+ */
+export function timestampToDate(value) {
+  const ms = normalizeTimestamp(value);
+  return ms > 0 ? new Date(ms) : null;
+}
+
 export function readStorage(key, fallback = "") {
   if (typeof window === "undefined") return fallback;
 

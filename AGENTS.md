@@ -31,7 +31,7 @@
 ## Runtime / tooling
 
 - **Recommended Node:** `24` (Active LTS). Also supported: `22.13+` (Maintenance LTS).
-- **Pinned files:** `.nvmrc` and `.node-version` → `24`. `package.json` → `engines.node` + `packageManager` (`npm@11.6.2`).
+- **Pinned files:** `.nvmrc` and `.node-version` → `24`. `package.json` → `engines.node` + `packageManager` (`npm@11.16.0`).
 - **`.npmrc`:** `engine-strict=true` (install fails outside engines), `fund=false`.
 - **CI:** matrix `22.x` + `24.x` with plain `npm ci` (no `--legacy-peer-deps`).
 

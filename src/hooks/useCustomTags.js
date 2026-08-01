@@ -1,8 +1,7 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback } from "react";
 import { readStorageJSON, writeStorageJSON } from "../utils/shared";
 import { useAchievements } from "./useAchievements";
 
-const STORAGE_KEY = "deadlockcoach_filter_presets";
 const TAGS_STORAGE_KEY = "deadlockcoach_custom_tags";
 
 const asArray = (value) => (Array.isArray(value) ? value : []);
@@ -12,65 +11,6 @@ function normalizeTags(value) {
   return Object.fromEntries(
     Object.entries(value).map(([itemId, tags]) => [itemId, asArray(tags).filter(Boolean)])
   );
-}
-
-/**
- * Hook for managing filter presets
- */
-export function useFilterPresets() {
-  const [presets, setPresets] = useState(() => asArray(readStorageJSON(STORAGE_KEY, [])));
-
-  useEffect(() => {
-    writeStorageJSON(STORAGE_KEY, presets);
-  }, [presets]);
-
-  const addPreset = useCallback(
-    (name, filters) => {
-      setPresets((prev) => [
-        ...prev,
-        {
-          id: Date.now().toString(),
-          name,
-          filters,
-          createdAt: new Date().toISOString(),
-        },
-      ]);
-    },
-    []
-  );
-
-  const removePreset = useCallback(
-    (id) => {
-      setPresets((prev) => prev.filter((p) => p.id !== id));
-    },
-    []
-  );
-
-  const applyPreset = useCallback(
-    (id) => {
-      return presets.find((p) => p.id === id)?.filters || null;
-    },
-    [presets]
-  );
-
-  const updatePreset = useCallback(
-    (id, name, filters) => {
-      setPresets((prev) =>
-        prev.map((p) =>
-          p.id === id ? { ...p, name, filters, updatedAt: new Date().toISOString() } : p
-        )
-      );
-    },
-    []
-  );
-
-  return {
-    presets,
-    addPreset,
-    removePreset,
-    applyPreset,
-    updatePreset,
-  };
 }
 
 /**
@@ -110,10 +50,7 @@ export function useCustomTags() {
     [updateTags]
   );
 
-  const getItemTags = useCallback(
-    (itemId) => tags[itemId] || [],
-    [tags]
-  );
+  const getItemTags = useCallback((itemId) => tags[itemId] || [], [tags]);
 
   const getAllTags = useCallback(() => {
     return [...new Set(Object.values(tags).flat())];

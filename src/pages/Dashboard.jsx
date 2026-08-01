@@ -16,6 +16,7 @@ import { useTourContext } from "../components/common/TourContext";
 import { useAchievements } from "../hooks/useAchievements";
 import {
   asArray,
+  normalizeTimestamp,
   readStorage,
   readStorageJSON,
   writeStorage,
@@ -44,8 +45,7 @@ const readStoredJson = (key, fallback) => {
 
 const formatPatchDate = (value) => {
   if (!value) return "—";
-  const numericValue = Number(value);
-  const timestamp = numericValue > 1e12 ? numericValue : numericValue * 1000;
+  const timestamp = normalizeTimestamp(value);
   const date = new Date(timestamp);
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString("es-ES");
 };
@@ -404,7 +404,8 @@ export default function Dashboard() {
           <button
             className={`btn btn-ghost btn-sm ${customizeMode ? "active" : ""}`}
             onClick={() => setCustomizeMode(!customizeMode)}
-            title={customizeMode ? "Salir de modo personalización" : "Personalizar dashboard"}
+            aria-pressed={customizeMode}
+            aria-label={customizeMode ? "Salir de modo personalización" : "Personalizar dashboard"}
           >
             {customizeMode ? "✓ Guardar" : "⚙️ Personalizar"}
           </button>
@@ -548,18 +549,12 @@ export default function Dashboard() {
                     <p className="tier-list-empty">No hay héroes con este filtro.</p>
                   ) : (
                     filteredTierList.slice(0, tierListExpanded ? 50 : 15).map((entry, i) => (
-                      <div
+                      <button
                         key={entry.hero_id}
+                        type="button"
                         className="tier-row"
-                        role="link"
-                        tabIndex={0}
                         onClick={() => navigate(`/heroes/${entry.hero_id}`)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            navigate(`/heroes/${entry.hero_id}`);
-                          }
-                        }}
+                        aria-label={`Ver detalle de ${entry.hero.name}`}
                       >
                         <span className="tier-rank">#{i + 1}</span>
                         <div
@@ -575,7 +570,7 @@ export default function Dashboard() {
                           {entry.winRate.toFixed(1)}%
                         </span>
                         <span className="tier-matches">{entry.matches.toLocaleString()}</span>
-                      </div>
+                      </button>
                     ))
                   )}
                 </div>

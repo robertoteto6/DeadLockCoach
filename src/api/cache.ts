@@ -28,7 +28,18 @@ type RegistryEntry = {
 export const CACHE_KEY_PREFIX = "deadlockcoach_cache_";
 const URL_REGISTRY_KEY = "deadlockcoach_cache_registry";
 
+export const CACHE_EVENT_NAME = "deadlockcoach:cache-update";
+
 let cacheNamespace = "unknown";
+
+function notifyCacheChanged() {
+  if (typeof window === "undefined" || typeof window.dispatchEvent !== "function") return;
+  try {
+    window.dispatchEvent(new CustomEvent(CACHE_EVENT_NAME));
+  } catch {
+    /* ignore event dispatch failures */
+  }
+}
 
 function getStorage(): Storage | null {
   try {
@@ -212,6 +223,7 @@ export function writeCache<T>(
     tags: normalizedTags,
   };
   writeRegistry(registry);
+  notifyCacheChanged();
 }
 
 function getPrefixedKeys(storage: Storage): string[] {
@@ -256,6 +268,34 @@ export function clearExpiredCache() {
   }
 
   if (changed) writeRegistry(registry);
+  if (changed) notifyCacheChanged();
+}
+
+export function getCacheSummary(): { count: number; lastUpdated: number | null; sizeBytes: number } {
+  const storage = getStorage();
+  if (!storage) return { count: 0, lastUpdated: null, sizeBytes: 0 };
+
+  let count = 0;
+  let lastUpdated: number | null = null;
+  let sizeBytes = 0;
+
+  for (const key of getPrefixedKeys(storage)) {
+    try {
+      const raw = storage.getItem(key);
+      if (!raw) continue;
+      sizeBytes += raw.length * 2;
+      count++;
+      const parsed = JSON.parse(raw) as CachedPayload<unknown>;
+      if (Number.isFinite(parsed?.timestamp)) {
+        lastUpdated =
+          lastUpdated === null ? parsed.timestamp : Math.max(lastUpdated, parsed.timestamp);
+      }
+    } catch {
+      // skip corrupted entries
+    }
+  }
+
+  return { count, lastUpdated, sizeBytes };
 }
 
 export function getAllCachedData(): Record<string, unknown> {
@@ -313,4 +353,5 @@ export function clearAllCache() {
     storage.removeItem(key);
   }
   storage.removeItem(URL_REGISTRY_KEY);
+  notifyCacheChanged();
 }

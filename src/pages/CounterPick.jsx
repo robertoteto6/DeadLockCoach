@@ -4,6 +4,7 @@ import { useData } from "../context/DataContext";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { getHeroCounterStats, getHeroImageUrl, getHeroBanStats } from "../api/deadlockApi";
 import { analyzeWinRate } from "../utils/coachingEngine";
+import { getEloParams } from "../utils/eloParams";
 import { WinRateIndicator } from "../components/common/StatBar";
 import { PageLoader } from "../components/common/LoadingSkeleton";
 import ErrorMessage from "../components/common/ErrorMessage";
@@ -112,12 +113,7 @@ export default function CounterPick() {
     parseEnemiesParam(searchParams.get("enemies"))
   );
 
-  const eloParams = useMemo(() => {
-    if (eloFilter === "high") return { min_average_badge: 81 };
-    if (eloFilter === "medium") return { min_average_badge: 51, max_average_badge: 80 };
-    if (eloFilter === "low") return { max_average_badge: 50 };
-    return {};
-  }, [eloFilter]);
+  const eloParams = useMemo(() => getEloParams(eloFilter), [eloFilter]);
 
   const fetchCounters = useCallback(
     (opts) =>

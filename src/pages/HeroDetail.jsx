@@ -33,9 +33,10 @@ import StatBar, { WinRateIndicator } from "../components/common/StatBar";
 import { PageLoader, LoadingSpinner } from "../components/common/LoadingSkeleton";
 import ErrorMessage from "../components/common/ErrorMessage";
 import Breadcrumb from "../components/common/Breadcrumb";
-import { asArray, formatPercent, formatCompactNumber, getMatchCount } from "../utils/shared";
+import { asArray, formatPercent, formatCompactNumber, getMatchCount, normalizeTimestamp } from "../utils/shared";
 import { fuzzySearch } from "../utils/fuzzySearch";
 import { getBuildItems } from "../components/common/buildHelpers";
+import { getEloParams } from "../utils/eloParams";
 import "./HeroDetail.css";
 
 const ELO_LABELS = {
@@ -72,7 +73,7 @@ function WinRateChart({ data, patchesBigDays }) {
         const val = p.date || p.created_at || p;
         if (!val) return null;
         const num = Number(val);
-        const date = !Number.isNaN(num) ? new Date(num > 1e12 ? num : num * 1000) : new Date(val);
+        const date = !Number.isNaN(num) ? new Date(normalizeTimestamp(num)) : new Date(val);
         if (Number.isNaN(date.getTime())) return null;
         return {
           dateStr: date.toISOString().split("T")[0],
@@ -187,12 +188,7 @@ export default function HeroDetail() {
   const rawTab = searchParams.get("tab") || "overview";
   const activeTab = VALID_HERO_TABS.has(rawTab) ? rawTab : "overview";
 
-  const eloParams = useMemo(() => {
-    if (eloFilter === "high") return { min_average_badge: 81 };
-    if (eloFilter === "medium") return { min_average_badge: 51, max_average_badge: 80 };
-    if (eloFilter === "low") return { max_average_badge: 50 };
-    return {};
-  }, [eloFilter]);
+  const eloParams = useMemo(() => getEloParams(eloFilter), [eloFilter]);
 
   const handleEloChange = (val) => {
     const nextElo = VALID_ELO_FILTERS.has(val) ? val : "all";

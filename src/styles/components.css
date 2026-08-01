@@ -121,6 +121,17 @@
   border-color: var(--accent-amber);
 }
 
+.btn-danger {
+  background: rgba(229, 62, 62, 0.12);
+  color: var(--accent-red, #ff5c5c);
+  border: 1px solid rgba(229, 62, 62, 0.35);
+}
+
+.btn-danger:hover {
+  background: rgba(229, 62, 62, 0.2);
+  border-color: var(--accent-red, #ff5c5c);
+}
+
 .btn-ghost {
   background: transparent;
   color: var(--text-secondary);

@@ -52,7 +52,7 @@ vi.mock("../../hooks/useFavorites", () => ({
   }),
 }));
 
-vi.mock("../../hooks/useFilterPresets", () => ({
+vi.mock("../../hooks/useCustomTags", () => ({
   useCustomTags: () => ({
     addTag: vi.fn(),
     removeTag: vi.fn(),

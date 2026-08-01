@@ -1,6 +1,6 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useState, useEffect, useCallback, useRef } from "react";
-import { ApiError } from "../api/ApiError";
+import { ApiError } from "../api/errors";
 import { asArray } from "../utils/shared";
 
 const PREFERRED_ARRAY_KEYS = [

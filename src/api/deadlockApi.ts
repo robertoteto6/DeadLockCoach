@@ -8,10 +8,12 @@ import {
   type ApiRequestOptions,
 } from "./client";
 import {
+  CACHE_EVENT_NAME,
   clearAllCache,
   getAllCachedData,
   getCachedData,
   getCacheKey,
+  getCacheSummary,
   getCacheTimestamp,
   invalidateCache,
 } from "./cache";
@@ -19,14 +21,30 @@ import {
 type QueryParams = Record<string, unknown>;
 type RequestOpts = ApiRequestOptions & { params?: QueryParams };
 
+type HeroLike = {
+  images?: {
+    icon_hero_card?: string;
+    icon_hero_card_webp?: string;
+    icon_image_small?: string;
+    icon_image_small_webp?: string;
+  };
+};
+
+type ItemLike = {
+  image?: string;
+  image_webp?: string;
+};
+
 export {
   API_BASE,
   ASSETS_BASE,
+  CACHE_EVENT_NAME,
   clearAllCache,
   getAllCachedData,
   getApiVersion,
   getCachedData,
   getCacheKey,
+  getCacheSummary,
   getCacheTimestamp,
   invalidateCache,
   isOnline,
@@ -57,32 +75,32 @@ export async function getItems(opts: RequestOpts = {}) {
   return endpoint(ASSETS_BASE, "assets.items", "/v2/items", { language: "english" }, opts);
 }
 
-export function getHeroImageUrl(hero: any) {
+export function getHeroImageUrl(hero: HeroLike | null | undefined) {
   return hero?.images?.icon_hero_card || hero?.images?.icon_hero_card_webp || null;
 }
 
-export function getHeroIconUrl(hero: any) {
+export function getHeroIconUrl(hero: HeroLike | null | undefined) {
   return hero?.images?.icon_image_small || hero?.images?.icon_image_small_webp || null;
 }
 
-export function getItemImageUrl(item: any) {
+export function getItemImageUrl(item: ItemLike | null | undefined) {
   return item?.image || item?.image_webp || null;
 }
 
 export async function getHeroWinRateHistory(heroId: string | number, opts: RequestOpts = {}) {
+  const targetHeroId = typeof heroId === "string" ? parseInt(heroId, 10) : heroId;
+
   const allStats = await endpoint<any[]>(
     API_BASE,
     "analytics.heroStats",
     "/v1/analytics/hero-stats",
-    { bucket: "start_time_day" },
+    { bucket: "start_time_day", hero_id: targetHeroId },
     opts
   );
 
   if (!allStats || !Array.isArray(allStats)) {
     return [];
   }
-
-  const targetHeroId = typeof heroId === "string" ? parseInt(heroId, 10) : heroId;
 
   return allStats
     .filter((item: any) => item && item.hero_id === targetHeroId && item.matches > 0)

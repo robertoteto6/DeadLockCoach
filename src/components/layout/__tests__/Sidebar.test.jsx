@@ -81,6 +81,8 @@ vi.mock('../../../api/deadlockApi', () => ({
   getHeroStats: vi.fn(),
   getAllCachedData: vi.fn(() => ({})),
   getCacheTimestamp: vi.fn(() => null),
+  getCacheSummary: vi.fn(() => ({ count: 0, lastUpdated: null, sizeBytes: 0 })),
+  CACHE_EVENT_NAME: 'deadlockcoach:cache-update',
 }));
 
 vi.mock('../../../context/DataContext', () => ({
