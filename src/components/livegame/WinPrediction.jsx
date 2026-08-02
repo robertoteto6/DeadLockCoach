@@ -147,7 +147,7 @@ export default function WinPrediction({ prediction }) {
           </div>
           <div className="factor-progress-item">
             <div className="factor-info">
-              <span className="factor-label">⚔️ Counters Matchup</span>
+              <span className="factor-label">⚔️ Matchups de Counters</span>
               <span className="factor-value">{prediction.details.counterFactor}%</span>
             </div>
             <div className="factor-progress-bar">
@@ -233,10 +233,10 @@ export default function WinPrediction({ prediction }) {
               const enemyVal = teamScaling.enemyScores[phase];
               const isFavored = myVal >= enemyVal;
               const phaseLabel = phase === 'early' 
-                ? 'Early Game (0-10m)' 
+                ? 'Inicio (0-10m)' 
                 : phase === 'mid' 
-                  ? 'Mid Game (10-25m)' 
-                  : 'Late Game (25m+)';
+                  ? 'Mitad (10-25m)' 
+                  : 'Final (25m+)';
               return (
                 <div key={phase} className={`scaling-phase-card ${phase} ${isFavored ? 'favored' : 'unfavored'}`}>
                   <span className="phase-card-title">{phaseLabel}</span>

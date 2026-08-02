@@ -234,7 +234,7 @@ export default function Heroes() {
         case "kda": {
           const kdaA = (sa.total_kills + sa.total_assists) / Math.max(sa.total_deaths, 1);
           const kdaB = (sb.total_kills + sb.total_assists) / Math.max(sb.total_deaths, 1);
-          return kdaB / Math.max(getMatches(sb), 1) - kdaA / Math.max(getMatches(sa), 1);
+          return kdaB - kdaA;
         }
         default:
           return 0;
@@ -724,7 +724,7 @@ export default function Heroes() {
           <div className="heroes-advanced-search glass-card">
             <div className="advanced-search-grid">
               <div className="advanced-search-field">
-                <label>Win Rate Mínimo (%)</label>
+                <label>Tasa de victoria mínima (%)</label>
                 <input
                   type="number"
                   className="input"
@@ -736,7 +736,7 @@ export default function Heroes() {
                 />
               </div>
               <div className="advanced-search-field">
-                <label>Win Rate Máximo (%)</label>
+                <label>Tasa de victoria máxima (%)</label>
                 <input
                   type="number"
                   className="input"
@@ -873,7 +873,7 @@ export default function Heroes() {
         <div className="heroes-sort">
           <span className="sort-label">Ordenar por:</span>
           <select className="input" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
-            <option value="winrate">Win Rate</option>
+            <option value="winrate">Tasa de victoria</option>
             <option value="pickrate">Partidas</option>
             <option value="kda">KDA</option>
             <option value="name">Nombre</option>
@@ -983,7 +983,7 @@ export default function Heroes() {
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value)}
                 >
-                  <option value="winrate">Win Rate</option>
+                  <option value="winrate">Tasa de victoria</option>
                   <option value="pickrate">Partidas</option>
                   <option value="kda">KDA</option>
                   <option value="name">Nombre</option>

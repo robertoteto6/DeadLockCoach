@@ -134,10 +134,19 @@ export default function Builds() {
   const [viewMode, setViewMode] = useState("grid");
   const [isComparisonModalOpen, setIsComparisonModalOpen] = useState(false);
 
-  // Clear selected builds when filters change to avoid index mismatch
+  // Clear selected builds when filters change to avoid stale selection
   useEffect(() => {
     setSelectedBuilds([]);
   }, [selectedHero, sortBy]);
+
+  const getBuildId = useCallback(
+    (build, index = 0) =>
+      build.hero_build?.hero_build_id ??
+      build.hero_build?.origin_build_id ??
+      build.origin_build_id ??
+      `build-${index}`,
+    []
+  );
 
   const fetchBuilds = useCallback(
     (opts) =>
@@ -179,9 +188,12 @@ export default function Builds() {
   }, [contextItemMap, items]);
 
   const selectedBuildData = useMemo(() => {
+    const buildById = new Map(
+      buildList.map((build, index) => [getBuildId(build, index), build])
+    );
     return selectedBuilds
-      .map((index) => {
-        const build = buildList[index];
+      .map((buildId) => {
+        const build = buildById.get(buildId);
         if (!build) return null;
         const hero = heroMap[build.hero_build?.hero_id];
         const buildItems = getBuildItems(build, itemMap);
@@ -195,17 +207,20 @@ export default function Builds() {
         };
       })
       .filter(Boolean);
-  }, [selectedBuilds, buildList, heroMap, itemMap]);
+  }, [selectedBuilds, buildList, getBuildId, heroMap, itemMap]);
 
-  const toggleBuildSelection = useCallback((buildIndex) => {
-    setSelectedBuilds((prev) => {
-      if (prev.includes(buildIndex)) {
-        return prev.filter((i) => i !== buildIndex);
-      }
-      if (prev.length >= 3) return prev;
-      return [...prev, buildIndex];
-    });
-  }, []);
+  const toggleBuildSelection = useCallback(
+    (buildId) => {
+      setSelectedBuilds((prev) => {
+        if (prev.includes(buildId)) {
+          return prev.filter((id) => id !== buildId);
+        }
+        if (prev.length >= 3) return prev;
+        return [...prev, buildId];
+      });
+    },
+    []
+  );
 
   const clearBuildSelection = useCallback(() => {
     setSelectedBuilds([]);
@@ -278,7 +293,7 @@ export default function Builds() {
               onClick={() => setSortBy("weekly_favorites")}
             >
               <span className="tab-icon">🔥</span>
-              <span className="tab-label">Trending</span>
+              <span className="tab-label">Tendencias</span>
             </button>
             <button
               className={`tab ${sortBy === "favorites" ? "active" : ""}`}
@@ -366,14 +381,12 @@ export default function Builds() {
           {buildList.length > 0 ? (
             buildList.map((build, i) => {
               const hero = heroMap[build.hero_build?.hero_id];
-              const isSelected = selectedBuilds.includes(i);
+              const buildId = getBuildId(build, i);
+              const isSelected = selectedBuilds.includes(buildId);
               const heroRole = hero ? getHeroRole(hero.name) : null;
               const roleInfo = heroRole ? ROLE_MAP[heroRole] : null;
               const buildItems = getBuildItems(build, itemMap, 6);
-              const buildKey =
-                build.hero_build?.hero_build_id ??
-                build.hero_build?.origin_build_id ??
-                `${build.hero_build?.hero_id || "hero"}-${i}`;
+              const buildKey = buildId;
 
               if (viewMode === "grid") {
                 return (
@@ -384,7 +397,7 @@ export default function Builds() {
                     {compareMode && (
                       <button
                         className={`build-select-toggle ${isSelected ? "checked" : ""}`}
-                        onClick={() => toggleBuildSelection(i)}
+                        onClick={() => toggleBuildSelection(buildId)}
                         aria-label={isSelected ? "Deseleccionar build" : "Seleccionar build"}
                         type="button"
                       >
@@ -488,7 +501,7 @@ export default function Builds() {
                   {compareMode && (
                     <button
                       className={`build-select-toggle ${isSelected ? "checked" : ""}`}
-                      onClick={() => toggleBuildSelection(i)}
+                      onClick={() => toggleBuildSelection(buildId)}
                       aria-label={isSelected ? "Deseleccionar build" : "Seleccionar build"}
                       type="button"
                     >
@@ -600,7 +613,7 @@ export default function Builds() {
             </div>
             <div className="builds-compare-columns">
               {selectedBuildData.map((data, idx) => (
-                <div key={idx} className="builds-compare-col">
+                <div key={getBuildId(data.build, idx)} className="builds-compare-col">
                   <div className="builds-compare-col-header">
                     {data.hero && (
                       <ImageWithFallback

@@ -350,7 +350,7 @@ export default function Compare() {
             </div>
 
             <div className="compare-row">
-              <div className="compare-cell">Win Rate</div>
+              <div className="compare-cell">Tasa de victoria</div>
               {comparisonData.map((data, i) => {
                 const val = parseFloat(data.winRate);
                 return (
@@ -380,7 +380,7 @@ export default function Compare() {
             </div>
 
             <div className="compare-row">
-              <div className="compare-cell">Kills Avg</div>
+              <div className="compare-cell">Bajas promedio</div>
               {comparisonData.map((data, i) => {
                 const val = parseFloat(data.avgKills);
                 return (
@@ -395,7 +395,7 @@ export default function Compare() {
             </div>
 
             <div className="compare-row">
-              <div className="compare-cell">Deaths Avg</div>
+              <div className="compare-cell">Muertes promedio</div>
               {comparisonData.map((data, i) => {
                 const val = parseFloat(data.avgDeaths);
                 return (
@@ -410,7 +410,7 @@ export default function Compare() {
             </div>
 
             <div className="compare-row">
-              <div className="compare-cell">Assists Avg</div>
+              <div className="compare-cell">Asistencias promedio</div>
               {comparisonData.map((data, i) => {
                 const val = parseFloat(data.avgAssists);
                 return (
@@ -440,7 +440,7 @@ export default function Compare() {
             </div>
 
             <div className="compare-row">
-              <div className="compare-cell">Last Hits Avg</div>
+              <div className="compare-cell">Last Hits promedio</div>
               {comparisonData.map((data, i) => {
                 const val = data.avgLastHits;
                 return (

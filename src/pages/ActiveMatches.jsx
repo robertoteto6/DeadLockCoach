@@ -269,7 +269,7 @@ export default function ActiveMatches() {
                                   }}
                                 />
                                 <span className="player-hero-name">
-                                  {heroMap[player.hero_id]?.name || `Hero #${player.hero_id}`}
+                                  {heroMap[player.hero_id]?.name || `Héroe #${player.hero_id}`}
                                 </span>
                               </div>
                             ))}
@@ -293,7 +293,7 @@ export default function ActiveMatches() {
                                   }}
                                 />
                                 <span className="player-hero-name">
-                                  {heroMap[player.hero_id]?.name || `Hero #${player.hero_id}`}
+                                  {heroMap[player.hero_id]?.name || `Héroe #${player.hero_id}`}
                                 </span>
                               </div>
                             ))}

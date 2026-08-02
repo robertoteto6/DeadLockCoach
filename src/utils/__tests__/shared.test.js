@@ -4,8 +4,10 @@ import {
   asIdMap,
   asNamedEntityList,
   formatDuration,
+  getItemCategory,
   isAmberPlayer,
   isSapphirePlayer,
+  ITEM_CATEGORY_LABELS,
   normalizeTeam,
   readStorageJSONMigrated,
   resolvePlayerTeam,
@@ -120,5 +122,31 @@ describe("formatDuration", () => {
     expect(formatDuration(65)).toBe("1:05");
     expect(formatDuration(3661)).toBe("1:01:01");
     expect(formatDuration(null)).toBe("—");
+  });
+});
+
+describe("getItemCategory", () => {
+  it("normalizes string slot types", () => {
+    expect(getItemCategory({ item_slot_type: "weapon" })).toBe("weapon");
+    expect(getItemCategory({ item_slot_type: "vitality" })).toBe("vitality");
+    expect(getItemCategory({ item_slot_type: "spirit" })).toBe("spirit");
+  });
+
+  it("normalizes numeric slot types", () => {
+    expect(getItemCategory({ item_slot_type: 0 })).toBe("weapon");
+    expect(getItemCategory({ item_slot_type: 1 })).toBe("vitality");
+    expect(getItemCategory({ item_slot_type: 2 })).toBe("spirit");
+  });
+
+  it("falls back to spirit for unknown or missing values", () => {
+    expect(getItemCategory({})).toBe("spirit");
+    expect(getItemCategory(null)).toBe("spirit");
+    expect(getItemCategory(undefined)).toBe("spirit");
+  });
+
+  it("maps category ids to labels", () => {
+    expect(ITEM_CATEGORY_LABELS.weapon).toBe("Arma");
+    expect(ITEM_CATEGORY_LABELS.vitality).toBe("Vitalidad");
+    expect(ITEM_CATEGORY_LABELS.spirit).toBe("Espíritu");
   });
 });

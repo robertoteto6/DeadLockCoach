@@ -60,7 +60,8 @@ export function useMetaNotifications(patches, heroStats) {
     if (changes.length > 0) {
       const lastChangeCheck = readStorage(META_CHANGES_KEY, "");
       const now = Date.now();
-      if (!lastChangeCheck || now - parseInt(lastChangeCheck) > 3600000) {
+      const lastCheckTime = Number(lastChangeCheck);
+      if (!Number.isFinite(lastCheckTime) || now - lastCheckTime > 3600000) {
         setMetaChanges(changes.slice(0, 5));
         writeStorage(META_CHANGES_KEY, now.toString());
       }

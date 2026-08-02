@@ -1,6 +1,11 @@
-import { downloadBlob, downloadJSON } from "./shared";
+import { downloadBlob, downloadJSON, getItemCategory, ITEM_CATEGORY_LABELS } from "./shared";
 
-const quoteCsv = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
+const quoteCsv = (value) => {
+  const stringValue = String(value ?? "");
+  // Prefix with ' to prevent spreadsheet formula injection (=, +, -, @)
+  const sanitized = /^[=+\-@]/.test(stringValue) ? `'${stringValue}` : stringValue;
+  return `"${sanitized.replace(/"/g, '""')}"`;
+};
 const getWinRate = (stats) =>
   stats && Number(stats.matches) > 0
     ? ((Number(stats.wins || 0) / Number(stats.matches)) * 100).toFixed(2)
@@ -14,8 +19,7 @@ export function exportItems(items, statsMap) {
     const stats = statsMap[item.id];
     const wr = getWinRate(stats);
     const wrText = wr !== null ? `${wr}%` : "N/A";
-    const category =
-      item.item_slot_type === 0 ? "Arma" : item.item_slot_type === 1 ? "Vitalidad" : "Espíritu";
+    const category = ITEM_CATEGORY_LABELS[getItemCategory(item)];
 
     return [
       item.id,
@@ -41,8 +45,7 @@ export function exportItemsJSON(items, statsMap) {
     return {
       id: item.id,
       name: item.name,
-      category:
-        item.item_slot_type === 0 ? "Arma" : item.item_slot_type === 1 ? "Vitalidad" : "Espíritu",
+      category: ITEM_CATEGORY_LABELS[getItemCategory(item)],
       cost: item.cost || null,
       stats: stats
         ? {

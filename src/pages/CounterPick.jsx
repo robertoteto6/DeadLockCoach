@@ -58,7 +58,7 @@ function normalizeHistory(value) {
         id: entry.id || Date.now(),
         enemies: entry.enemies
           .filter((enemy) => enemy && enemy.id !== undefined)
-          .map((enemy) => ({ id: enemy.id, name: enemy.name || `Hero #${enemy.id}` })),
+          .map((enemy) => ({ id: enemy.id, name: enemy.name || `Héroe #${enemy.id}` })),
         recommendations: Array.isArray(entry.recommendations) ? entry.recommendations : [],
         savedAt: typeof entry.savedAt === "string" ? entry.savedAt : new Date().toISOString(),
       }))
@@ -203,7 +203,7 @@ export default function CounterPick() {
       heroScores[counterId].totalMatches += matches;
       heroScores[counterId].matchups.push({
         enemyId,
-        enemyName: heroMap[enemyId]?.name || `Hero #${enemyId}`,
+        enemyName: heroMap[enemyId]?.name || `Héroe #${enemyId}`,
         winRate,
         matches,
       });
@@ -309,7 +309,7 @@ export default function CounterPick() {
     if (selectedEnemies.length === 0) return;
     const entry = {
       id: Date.now(),
-      enemies: selectedEnemies.map((id) => ({ id, name: heroMap[id]?.name || `Hero #${id}` })),
+      enemies: selectedEnemies.map((id) => ({ id, name: heroMap[id]?.name || `Héroe #${id}` })),
       savedAt: new Date().toISOString(),
       recommendations: recommendations.slice(0, 5).map((r) => ({
         heroId: r.heroId,

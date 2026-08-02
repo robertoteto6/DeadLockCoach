@@ -69,6 +69,32 @@ export function getMatchCount(entry) {
   return Number(entry?.matches ?? entry?.matches_played ?? 0);
 }
 
+export const ITEM_CATEGORY_IDS = {
+  weapon: "weapon",
+  vitality: "vitality",
+  spirit: "spirit",
+  0: "weapon",
+  1: "vitality",
+  2: "spirit",
+};
+
+export const ITEM_CATEGORY_LABELS = {
+  weapon: "Arma",
+  vitality: "Vitalidad",
+  spirit: "Espíritu",
+};
+
+/**
+ * Normalize an item's slot category, which may arrive as a string
+ * ("weapon" | "vitality" | "spirit") or a number (0 | 1 | 2).
+ * @param {object|null|undefined} item
+ * @returns {"weapon"|"vitality"|"spirit"}
+ */
+export function getItemCategory(item) {
+  const slot = item?.item_slot_type;
+  return ITEM_CATEGORY_IDS[slot] || "spirit";
+}
+
 export function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }

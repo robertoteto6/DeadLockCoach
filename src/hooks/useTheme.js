@@ -1,5 +1,4 @@
-/* eslint-disable react-hooks/set-state-in-effect */
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { readStorage, writeStorage } from '../utils/shared';
 
 const THEME_KEY = 'deadlockcoach_theme';
@@ -25,10 +24,13 @@ export function useTheme() {
       return false;
     }
   });
+  const userChosenRef = useRef(getSavedTheme() !== null);
 
   useEffect(() => {
-    writeStorage(THEME_KEY, theme);
     document.documentElement.setAttribute('data-theme', theme);
+    if (userChosenRef.current) {
+      writeStorage(THEME_KEY, theme);
+    }
   }, [theme]);
 
   useEffect(() => {
@@ -38,13 +40,15 @@ export function useTheme() {
     return () => mediaQuery.removeEventListener('change', handler);
   }, []);
 
+  // Follow the system theme until the user picks one explicitly
   useEffect(() => {
-    if (!getSavedTheme()) {
+    if (!userChosenRef.current) {
       setTheme(prefersDark ? 'dark' : 'light');
     }
   }, [prefersDark]);
 
   const toggleTheme = useCallback(() => {
+    userChosenRef.current = true;
     setTheme(prev => prev === 'dark' ? 'light' : 'dark');
   }, []);
 

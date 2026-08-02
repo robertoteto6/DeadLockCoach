@@ -99,23 +99,3 @@ export default function Tour({ steps, onComplete, onSkip, isActive: externalActi
     </div>
   );
 }
-
-export function Tooltip({ children, content, position = "top" }) {
-  const [isVisible, setIsVisible] = useState(false);
-
-  return (
-    <div
-      className="tooltip-wrapper"
-      onMouseEnter={() => setIsVisible(true)}
-      onMouseLeave={() => setIsVisible(false)}
-    >
-      {children}
-      {isVisible && (
-        <div className={`tooltip tooltip-${position}`}>
-          {content}
-          <div className="tooltip-arrow" />
-        </div>
-      )}
-    </div>
-  );
-}

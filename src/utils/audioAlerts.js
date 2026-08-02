@@ -3,6 +3,8 @@
  * Provides sound notifications for important game events
  */
 
+import { useCallback, useSyncExternalStore } from "react";
+
 const SOUNDS = {
   matchStart: "match-start",
   phaseChange: "phase-change",
@@ -48,13 +50,34 @@ class AudioAlertSystem {
 
     if (!this.context) {
       this.context = new AudioContextConstructor();
+      this.unlockOnUserGesture();
+    }
+    if (this.context.state === "suspended") {
+      this.context.resume().catch(() => {
+        /* resume can fail until the first user gesture */
+      });
     }
     return true;
+  }
+
+  unlockOnUserGesture() {
+    const resume = () => {
+      if (this.context && this.context.state === "suspended") {
+        this.context.resume().catch(() => {});
+      }
+      document.removeEventListener("pointerdown", resume);
+      document.removeEventListener("keydown", resume);
+      document.removeEventListener("visibilitychange", resume);
+    };
+    document.addEventListener("pointerdown", resume, { once: true });
+    document.addEventListener("keydown", resume, { once: true });
+    document.addEventListener("visibilitychange", resume, { once: true });
   }
 
   setEnabled(enabled) {
     this.enabled = enabled;
     this.savePreference(enabled);
+    notifyEnabledSubscribers();
   }
 
   isEnabled() {
@@ -64,6 +87,7 @@ class AudioAlertSystem {
   toggle() {
     this.enabled = !this.enabled;
     this.savePreference(this.enabled);
+    notifyEnabledSubscribers();
     return this.enabled;
   }
 
@@ -155,17 +179,61 @@ class AudioAlertSystem {
 // Singleton instance
 const audioAlerts = new AudioAlertSystem();
 
+const enabledSubscribers = new Set();
+let cachedEnabledState = audioAlerts.enabled;
+
+function notifyEnabledSubscribers() {
+  cachedEnabledState = audioAlerts.enabled;
+  for (const subscriber of enabledSubscribers) {
+    try {
+      subscriber();
+    } catch {
+      /* ignore subscriber errors */
+    }
+  }
+}
+
+function subscribeToEnabled(subscriber) {
+  enabledSubscribers.add(subscriber);
+  return () => {
+    enabledSubscribers.delete(subscriber);
+  };
+}
+
+function getEnabledState() {
+  if (cachedEnabledState !== audioAlerts.enabled) {
+    cachedEnabledState = audioAlerts.enabled;
+  }
+  return cachedEnabledState;
+}
+
 // Hook for React components
 export function useAudioAlerts() {
+  const enabled = useSyncExternalStore(subscribeToEnabled, getEnabledState, getEnabledState);
+
+  const toggle = useCallback(() => {
+    audioAlerts.toggle();
+  }, []);
+
+  const setEnabled = useCallback((value) => {
+    audioAlerts.setEnabled(value);
+  }, []);
+
+  const playMatchStart = useCallback(() => audioAlerts.playMatchStart(), []);
+  const playPhaseChange = useCallback(() => audioAlerts.playPhaseChange(), []);
+  const playGameEnd = useCallback(() => audioAlerts.playGameEnd(), []);
+  const playAlert = useCallback(() => audioAlerts.playAlert(), []);
+  const playSuccess = useCallback(() => audioAlerts.playSuccess(), []);
+
   return {
-    enabled: audioAlerts.isEnabled(),
-    toggle: () => audioAlerts.toggle(),
-    setEnabled: (enabled) => audioAlerts.setEnabled(enabled),
-    playMatchStart: () => audioAlerts.playMatchStart(),
-    playPhaseChange: () => audioAlerts.playPhaseChange(),
-    playGameEnd: () => audioAlerts.playGameEnd(),
-    playAlert: () => audioAlerts.playAlert(),
-    playSuccess: () => audioAlerts.playSuccess(),
+    enabled,
+    toggle,
+    setEnabled,
+    playMatchStart,
+    playPhaseChange,
+    playGameEnd,
+    playAlert,
+    playSuccess,
   };
 }
 

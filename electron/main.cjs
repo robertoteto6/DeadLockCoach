@@ -16,6 +16,8 @@ const canAutoUpdate =
 
 let mainWindow = null;
 let hasCheckedForUpdates = false;
+let rendererReloadAttempts = 0;
+const MAX_RENDERER_RELOADS = 3;
 
 app.enableSandbox();
 
@@ -231,6 +233,24 @@ async function checkForUpdates() {
   return autoUpdater.checkForUpdates();
 }
 
+function scheduleRendererReload(window) {
+  if (rendererReloadAttempts >= MAX_RENDERER_RELOADS) {
+    console.error("El renderer falló repetidamente; no se reintentará más.");
+    return;
+  }
+  rendererReloadAttempts += 1;
+  setTimeout(() => {
+    if (!window || window.isDestroyed()) return;
+    if (isDev && devServerUrl) {
+      window.loadURL(devServerUrl.toString()).catch((error) => {
+        console.error("No se pudo recargar el servidor de desarrollo.", error);
+      });
+    } else {
+      window.reload();
+    }
+  }, 750);
+}
+
 async function createWindow() {
   const window = new BrowserWindow({
     width: 1400,
@@ -278,6 +298,22 @@ async function createWindow() {
       openExternalFromNavigation(url);
     }
   });
+
+  window.webContents.on("render-process-gone", (_event, details) => {
+    if (details.reason === "clean-exit") return;
+    console.error("El proceso de renderizado terminó inesperadamente.", details.reason);
+    scheduleRendererReload(window);
+  });
+
+  window.webContents.on(
+    "did-fail-load",
+    (_event, errorCode, errorDescription, _validatedURL, isMainFrame) => {
+      // ERR_ABORTED (-3) is emitted for canceled navigations, not real failures.
+      if (!isMainFrame || errorCode === -3) return;
+      console.error("No se pudo cargar la página.", errorCode, errorDescription);
+      scheduleRendererReload(window);
+    }
+  );
 
   window.once("ready-to-show", () => {
     if (window.isDestroyed()) {

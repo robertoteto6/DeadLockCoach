@@ -12,6 +12,13 @@ const safeAverage = (value, matches) => {
 
 const statValue = (stat, primary, fallback) => stat?.[primary] ?? stat?.[fallback] ?? 0;
 
+const csvCell = (value) => {
+  const stringValue = String(value ?? "");
+  // Prefix with ' to prevent spreadsheet formula injection (=, +, -, @)
+  const sanitized = /^[=+\-@]/.test(stringValue) ? `'${stringValue}` : stringValue;
+  return `"${sanitized.replace(/"/g, '""')}"`;
+};
+
 function toHeroList(heroes) {
   return asArray(heroes).filter((hero) => hero && hero.id != null);
 }
@@ -23,14 +30,10 @@ export function exportToCSV(data, filename, headers) {
   }
 
   const headerRow = headers ? headers : Object.keys(data[0]);
-  const csvRows = [headerRow.join(",")];
+  const csvRows = [headerRow.map(csvCell).join(",")];
 
   for (const row of data) {
-    const values = headerRow.map((header) => {
-      const value = row[header];
-      const escaped = ("" + (value ?? "")).replace(/"/g, '""');
-      return `"${escaped}"`;
-    });
+    const values = headerRow.map((header) => csvCell(row[header]));
     csvRows.push(values.join(","));
   }
 

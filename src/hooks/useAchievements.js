@@ -13,7 +13,7 @@ const ACHIEVEMENT_META = {
   collector: { name: "Coleccionista", description: "Añade 10 favoritos", icon: "🏆" },
   hero_explorer: { name: "Explorador de Héroes", description: "Visualiza 20 héroes diferentes", icon: "🗺️" },
   hero_master: { name: "Maestro de Héroes", description: "Visualiza todos los héroes", icon: "🎖️" },
-  tour_complete: { name: "Tour Completo", description: "Completa el tour del tour", icon: "🎯" },
+  tour_complete: { name: "Tour Completo", description: "Completa el tour guiado", icon: "🎯" },
   preset_creator: { name: "Creador de Presets", description: "Crea 5 presets de filtros", icon: "📋" },
   preset_master: { name: "Maestro de Presets", description: "Crea 20 presets de filtros", icon: "📊" },
   comparison_king: { name: "Rey de la Comparación", description: "Realiza 10 comparaciones", icon: "⚖️" },

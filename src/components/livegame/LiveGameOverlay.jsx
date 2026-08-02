@@ -81,7 +81,7 @@ export default function LiveGameOverlay({
           </span>
           {prediction && (
             <span className={`overlay-prediction-badge ${prediction.winChance >= 50 ? 'favored' : 'unfavored'}`}>
-              {prediction.winChance}% WR
+              {prediction.winChance}% VR
             </span>
           )}
         </div>

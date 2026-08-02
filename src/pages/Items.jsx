@@ -16,6 +16,7 @@ import ItemCard from "../components/common/ItemCard";
 import { exportItems, exportItemsJSON } from "../utils/exportItemsData";
 import {
   asArray,
+  getItemCategory,
   readStorageJSONMigrated,
   writeStorageJSON,
 } from "../utils/shared";
@@ -183,7 +184,7 @@ export default function Items() {
 
     // Filter by category
     if (categoryFilter !== "all") {
-      list = list.filter((i) => i.item_slot_type === categoryFilter);
+      list = list.filter((i) => getItemCategory(i) === categoryFilter);
     }
 
     // Filter by favorites
@@ -613,7 +614,7 @@ export default function Items() {
           <div className="items-advanced-search glass-card">
             <div className="advanced-search-grid">
               <div className="advanced-search-field">
-                <label htmlFor="items-min-win-rate">Win Rate Mínimo (%)</label>
+                <label htmlFor="items-min-win-rate">Tasa de victoria mínima (%)</label>
                 <input
                   id="items-min-win-rate"
                   type="number"
@@ -626,7 +627,7 @@ export default function Items() {
                 />
               </div>
               <div className="advanced-search-field">
-                <label htmlFor="items-max-win-rate">Win Rate Máximo (%)</label>
+                <label htmlFor="items-max-win-rate">Tasa de victoria máxima (%)</label>
                 <input
                   id="items-max-win-rate"
                   type="number"
@@ -778,7 +779,7 @@ export default function Items() {
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value)}
           >
-            <option value="winrate">Win Rate</option>
+            <option value="winrate">Tasa de victoria</option>
             <option value="pickrate">Partidas</option>
             <option value="cost">Coste</option>
             <option value="name">Nombre</option>
@@ -854,7 +855,7 @@ export default function Items() {
                 <span className="items-col-name">Ítem</span>
                 <span className="items-col-cat">Categoría</span>
                 <span className="items-col-cost">Coste</span>
-                <span className="items-col-wr">Win Rate</span>
+                <span className="items-col-wr">Tasa de victoria</span>
                 <span className="items-col-matches">Partidas</span>
               </div>
               <div

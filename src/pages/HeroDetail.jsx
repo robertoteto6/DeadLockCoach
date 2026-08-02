@@ -33,7 +33,7 @@ import StatBar, { WinRateIndicator } from "../components/common/StatBar";
 import { PageLoader, LoadingSpinner } from "../components/common/LoadingSkeleton";
 import ErrorMessage from "../components/common/ErrorMessage";
 import Breadcrumb from "../components/common/Breadcrumb";
-import { asArray, formatPercent, formatCompactNumber, getMatchCount, normalizeTimestamp } from "../utils/shared";
+import { asArray, formatPercent, formatCompactNumber, getMatchCount, getItemCategory, normalizeTimestamp } from "../utils/shared";
 import { fuzzySearch } from "../utils/fuzzySearch";
 import { getBuildItems } from "../components/common/buildHelpers";
 import { getEloParams } from "../utils/eloParams";
@@ -714,7 +714,7 @@ export default function HeroDetail() {
             <p className="hero-tier-desc">{tier.description}</p>
             <div className="hero-detail-quick-stats">
               <div className="quick-stat">
-                <span className="quick-stat-label">Win Rate</span>
+                <span className="quick-stat-label">Tasa de victoria</span>
                 <WinRateIndicator winRate={winRate} size="lg" />
               </div>
               <div className="quick-stat">
@@ -728,11 +728,11 @@ export default function HeroDetail() {
                 <span className="quick-stat-value">{stats?.matches?.toLocaleString() || "—"}</span>
               </div>
               <div className="quick-stat">
-                <span className="quick-stat-label">Net Worth Avg</span>
+                <span className="quick-stat-label">Patrimonio medio</span>
                 <span className="quick-stat-value">{avgNetWorth}</span>
               </div>
               <div className="quick-stat">
-                <span className="quick-stat-label">Pick Rate</span>
+                <span className="quick-stat-label">Tasa de selección</span>
                 <span className="quick-stat-value">{formatPercent(pickRate)}</span>
               </div>
             </div>
@@ -895,7 +895,7 @@ export default function HeroDetail() {
               <h3>Estadísticas clave</h3>
               <div className="stats-detail-list">
                 <StatBar
-                  label="Win Rate"
+                  label="Tasa de victoria"
                   value={winRate}
                   maxValue={100}
                   color={winRate >= 50 ? "green" : "red"}
@@ -1219,7 +1219,7 @@ export default function HeroDetail() {
         >
           <div className="counters-grid">
             <div className="glass-card">
-              <h3>🛒 Mejores Ítems por Win Rate</h3>
+              <h3>🛒 Mejores Ítems por Tasa de victoria</h3>
               <p style={{ marginBottom: "var(--space-md)", fontSize: "0.85rem" }}>
                 Ítems con mayor porcentaje de victoria cuando se compran con este héroe.
               </p>
@@ -1228,7 +1228,7 @@ export default function HeroDetail() {
                   <tr>
                     <th>#</th>
                     <th>Ítem</th>
-                    <th>Win Rate</th>
+                    <th>Tasa de victoria</th>
                     <th>Partidas</th>
                   </tr>
                 </thead>
@@ -1247,15 +1247,7 @@ export default function HeroDetail() {
                               fallbackIcon="🔮"
                               className="item-table-icon"
                             />
-                            <span
-                              className={
-                                itemInfo?.item_slot_type === 0
-                                  ? "weapon"
-                                  : itemInfo?.item_slot_type === 1
-                                    ? "vitality"
-                                    : "spirit"
-                              }
-                            >
+                            <span className={getItemCategory(itemInfo)}>
                               {itemInfo?.name || `Item #${item.item_id}`}
                             </span>
                           </div>
@@ -1288,7 +1280,7 @@ export default function HeroDetail() {
                   <tr>
                     <th>#</th>
                     <th>Combo de Ítems</th>
-                    <th>Win Rate</th>
+                    <th>Tasa de victoria</th>
                     <th>Partidas</th>
                   </tr>
                 </thead>
@@ -1320,26 +1312,10 @@ export default function HeroDetail() {
                               />
                             </div>
                             <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-                              <span
-                                className={
-                                  item1?.item_slot_type === 0
-                                    ? "weapon"
-                                    : item1?.item_slot_type === 1
-                                      ? "vitality"
-                                      : "spirit"
-                                }
-                              >
+                              <span className={getItemCategory(item1)}>
                                 {item1?.name || `Item #${id1}`}
                               </span>
-                              <span
-                                className={
-                                  item2?.item_slot_type === 0
-                                    ? "weapon"
-                                    : item2?.item_slot_type === 1
-                                      ? "vitality"
-                                      : "spirit"
-                                }
-                              >
+                              <span className={getItemCategory(item2)}>
                                 {item2?.name || `Item #${id2}`}
                               </span>
                             </div>
@@ -1425,7 +1401,7 @@ export default function HeroDetail() {
                   <tr>
                     <th>#</th>
                     <th>Orden de Habilidades</th>
-                    <th>Win Rate</th>
+                    <th>Tasa de victoria</th>
                     <th>Partidas</th>
                   </tr>
                 </thead>
@@ -1513,7 +1489,7 @@ export default function HeroDetail() {
                       {buildItems.length > 0 && (
                         <div className="build-items-grid">
                           {buildItems.map((slotItem, j) => {
-                            const cat = slotItem.item_slot_type;
+                            const cat = getItemCategory(slotItem);
                             return (
                               <div key={j} className="build-item" title={slotItem.name}>
                                 <img
@@ -1525,9 +1501,7 @@ export default function HeroDetail() {
                                     e.target.style.display = "none";
                                   }}
                                 />
-                                <span
-                                  className={`build-item-name ${cat === 0 || cat === "weapon" ? "weapon" : cat === 1 || cat === "vitality" ? "vitality" : "spirit"}`}
-                                >
+                                <span className={`build-item-name ${cat}`}>
                                   {slotItem.name}
                                 </span>
                               </div>
@@ -1578,7 +1552,7 @@ export default function HeroDetail() {
                               className="kd-hero-img"
                             />
                             <span className="kd-hero-name">
-                              {enemyHero?.name || `Hero #${stat.enemy_hero_id}`}
+                              {enemyHero?.name || `Héroe #${stat.enemy_hero_id}`}
                             </span>
                             <span className="kd-value kills">{stat.kills} kills</span>
                           </div>
@@ -1603,7 +1577,7 @@ export default function HeroDetail() {
                               className="kd-hero-img"
                             />
                             <span className="kd-hero-name">
-                              {enemyHero?.name || `Hero #${stat.enemy_hero_id}`}
+                              {enemyHero?.name || `Héroe #${stat.enemy_hero_id}`}
                             </span>
                             <span className="kd-value deaths">{stat.deaths} deaths</span>
                           </div>
@@ -1630,7 +1604,7 @@ export default function HeroDetail() {
                               className="kd-hero-img"
                             />
                             <span className="kd-hero-name">
-                              {enemyHero?.name || `Hero #${stat.enemy_hero_id}`}
+                              {enemyHero?.name || `Héroe #${stat.enemy_hero_id}`}
                             </span>
                             <span
                               className={`kd-value ${stat.ratio >= 1 ? "positive" : "negative"}`}

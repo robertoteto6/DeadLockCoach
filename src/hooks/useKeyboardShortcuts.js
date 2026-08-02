@@ -149,24 +149,26 @@ export default function useKeyboardShortcuts({
         }
       }
 
-      if (e.key.toLowerCase() === 'g') {
-        if (gKeyTimeoutRef.current) {
-          clearTimeout(gKeyTimeoutRef.current);
+      if (!isTypingTarget && !e.metaKey && !e.ctrlKey) {
+        if (e.key.toLowerCase() === 'g') {
+          if (gKeyTimeoutRef.current) {
+            clearTimeout(gKeyTimeoutRef.current);
+          }
+          gKeyPressedRef.current = true;
+          gKeyTimeoutRef.current = setTimeout(() => {
+            gKeyPressedRef.current = false;
+            gKeyTimeoutRef.current = null;
+          }, 500);
+          return;
         }
-        gKeyPressedRef.current = true;
-        gKeyTimeoutRef.current = setTimeout(() => {
-          gKeyPressedRef.current = false;
-          gKeyTimeoutRef.current = null;
-        }, 500);
-        return;
-      }
 
-      if (gKeyPressedRef.current) {
-        clearTimeout(gKeyTimeoutRef.current);
-        gKeyPressedRef.current = false;
-        const path = NAV_KEYS[e.key.toLowerCase()];
-        if (path) {
-          cb.onNavigate?.(path);
+        if (gKeyPressedRef.current) {
+          clearTimeout(gKeyTimeoutRef.current);
+          gKeyPressedRef.current = false;
+          const path = NAV_KEYS[e.key.toLowerCase()];
+          if (path) {
+            cb.onNavigate?.(path);
+          }
         }
       }
     };

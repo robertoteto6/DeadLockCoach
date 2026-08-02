@@ -312,7 +312,12 @@ export default function Profile() {
     const list = asArray(stats);
     const wins = list.reduce((acc, s) => acc + (Number(s.wins) || 0), 0);
     const matches = list.reduce((acc, s) => acc + getMatchCount(s), 0);
-    return matches > 0 ? ((wins / matches) * 100).toFixed(1) : "—";
+    return matches > 0 ? ((wins / matches) * 100).toFixed(1) : null;
+  };
+
+  const formatGlobalWinRate = (stats) => {
+    const winRate = getGlobalWinRate(stats);
+    return winRate !== null ? `${winRate}%` : "—";
   };
 
   return (
@@ -582,12 +587,9 @@ export default function Profile() {
                         </span>
                       </div>
                       <div className="compare-stat">
-                        <span className="compare-stat-label">Win Rate Global</span>
+                        <span className="compare-stat-label">Tasa de victoria global</span>
                         <span className="compare-stat-value">
-                          {playerStatsList.length
-                            ? getGlobalWinRate(playerStatsList)
-                            : "—"}
-                          {playerStatsList.length ? "%" : ""}
+                          {playerStatsList.length ? formatGlobalWinRate(playerStatsList) : "—"}
                         </span>
                       </div>
                     </div>
@@ -600,12 +602,9 @@ export default function Profile() {
                         <span className="compare-stat-value">{compareMMR || "—"}</span>
                       </div>
                       <div className="compare-stat">
-                        <span className="compare-stat-label">Win Rate Global</span>
+                        <span className="compare-stat-label">Tasa de victoria global</span>
                         <span className="compare-stat-value">
-                          {compareStats
-                            ? getGlobalWinRate(compareStats)
-                            : "—"}
-                          {compareStats?.length ? "%" : ""}
+                          {compareStats?.length ? formatGlobalWinRate(compareStats) : "—"}
                         </span>
                       </div>
                     </div>
@@ -668,9 +667,9 @@ export default function Profile() {
                       <th>Héroe</th>
                       <th>Partidas</th>
                       <th>Win Rate</th>
-                      <th>Kills Avg</th>
-                      <th>Deaths Avg</th>
-                      <th>Assists Avg</th>
+                      <th>Bajas promedio</th>
+                      <th>Muertes promedio</th>
+                      <th>Asistencias promedio</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -684,7 +683,7 @@ export default function Profile() {
                       return (
                         <tr key={stat.hero_id}>
                           <td style={{ fontWeight: 600 }}>
-                            {hero?.name || `Hero #${stat.hero_id}`}
+                            {hero?.name || `Héroe #${stat.hero_id}`}
                           </td>
                           <td>{matches}</td>
                           <td>
@@ -861,7 +860,7 @@ export default function Profile() {
                       const hero = heroMap[stat.hero_id];
                       return (
                         <option key={stat.hero_id} value={stat.hero_id}>
-                          {hero?.name || `Hero #${stat.hero_id}`}
+                          {hero?.name || `Héroe #${stat.hero_id}`}
                         </option>
                       );
                     })}
@@ -947,7 +946,7 @@ export default function Profile() {
                       return (
                         <tr key={i}>
                           <td style={{ fontWeight: 500 }}>
-                            {hero?.name || `Hero #${match.hero_id}`}
+                            {hero?.name || `Héroe #${match.hero_id}`}
                           </td>
                           <td>
                             <span className={`badge ${isWin ? "badge-win" : "badge-loss"}`}>
@@ -1001,7 +1000,7 @@ export default function Profile() {
                             }}
                           />
                           <span className="social-hero-name">
-                            {hero?.name || `Hero #${enemy.hero_id}`}
+                            {hero?.name || `Héroe #${enemy.hero_id}`}
                           </span>
                           <span className="social-matches">{matches} partidas</span>
                           <span className={`social-winrate ${wr >= 50 ? "positive" : "negative"}`}>
@@ -1041,7 +1040,7 @@ export default function Profile() {
                             }}
                           />
                           <span className="social-hero-name">
-                            {hero?.name || `Hero #${mate.hero_id}`}
+                            {hero?.name || `Héroe #${mate.hero_id}`}
                           </span>
                           <span className="social-matches">{matches} partidas</span>
                           <span className={`social-winrate ${wr >= 50 ? "positive" : "negative"}`}>

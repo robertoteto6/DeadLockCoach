@@ -347,7 +347,7 @@ export default function Dashboard() {
                 const hero = heroMap[change.heroId];
                 return (
                   <span key={i} className="meta-change-item">
-                    {hero?.name || `Hero #${change.heroId}`}{" "}
+                    {hero?.name || `Héroe #${change.heroId}`}{" "}
                     <span className={change.type === "buff" ? "positive" : "negative"}>
                       {change.diff > 0 ? "+" : ""}
                       {change.diff.toFixed(1)}%

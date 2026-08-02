@@ -11,6 +11,7 @@ import {
 import { useAudioAlerts } from '../utils/audioAlerts';
 import {
   normalizeTeam,
+  phaseLabel,
   readStorage,
   readStorageJSON,
   writeStorage,
@@ -127,6 +128,10 @@ export function useLiveGame() {
   useEffect(() => { resolvedSteamIdRef.current = resolvedSteamId; }, [resolvedSteamId]);
 
   const audio = useAudioAlerts();
+  const audioRef = useRef(audio);
+  useEffect(() => {
+    audioRef.current = audio;
+  }, [audio]);
 
   const clearMatchAnalytics = useCallback(() => {
     setCounterStats(null);
@@ -607,9 +612,10 @@ export function useLiveGame() {
 
   // Get elapsed time since match started
   const getElapsedTime = useCallback(() => {
-    if (!matchData?.startTime || Number.isNaN(matchData.startTime)) return null;
+    const startTime = Number(matchData?.startTime);
+    if (!Number.isFinite(startTime) || startTime <= 0) return null;
 
-    const elapsed = Math.max(0, Math.floor((Date.now() - matchData.startTime * 1000) / 1000));
+    const elapsed = Math.max(0, Math.floor((Date.now() - startTime * 1000) / 1000));
     const minutes = Math.floor(elapsed / 60);
     const seconds = elapsed % 60;
 
@@ -618,8 +624,9 @@ export function useLiveGame() {
 
   // Get game phase based on elapsed time (real-time during match)
   const getGamePhase = useCallback(() => {
-    if (!matchData?.startTime || Number.isNaN(matchData.startTime)) return 'early';
-    const elapsed = Math.floor((Date.now() - matchData.startTime * 1000) / 1000);
+    const startTime = Number(matchData?.startTime);
+    if (!Number.isFinite(startTime) || startTime <= 0) return 'early';
+    const elapsed = Math.floor((Date.now() - startTime * 1000) / 1000);
     if (elapsed < 300) return 'early';
     if (elapsed < 900) return 'mid';
     return 'late';
@@ -627,11 +634,12 @@ export function useLiveGame() {
 
   // Detect phase changes and game state changes for audio
   useEffect(() => {
+    const audioAlertsApi = audioRef.current;
     if (previousGameStateRef.current !== gameState) {
       if (gameState === 'in_game') {
-        audio.playMatchStart();
+        audioAlertsApi.playMatchStart();
       } else if (gameState === 'game_ended') {
-        audio.playGameEnd();
+        audioAlertsApi.playGameEnd();
       }
       previousGameStateRef.current = gameState;
     }
@@ -639,19 +647,18 @@ export function useLiveGame() {
     if (gameState === 'in_game' && matchData) {
       const currentPhase = getGamePhase();
       if (previousPhaseRef.current && previousPhaseRef.current !== currentPhase) {
-        const phaseNames = { early: 'Early Game', mid: 'Mid Game', late: 'Late Game' };
         addNotification({
           type: 'info',
           title: 'Nueva fase del juego',
-          message: `Has entrado en ${phaseNames[currentPhase]}`,
+          message: `Has entrado en ${phaseLabel(currentPhase)}`,
         });
-        audio.playPhaseChange();
+        audioAlertsApi.playPhaseChange();
       }
       previousPhaseRef.current = currentPhase;
     } else {
       previousPhaseRef.current = null;
     }
-  }, [gameState, matchData, getGamePhase, addNotification, audio]);
+  }, [gameState, matchData, getGamePhase, addNotification]);
 
   // Cleanup notification timers on unmount
   useEffect(() => {

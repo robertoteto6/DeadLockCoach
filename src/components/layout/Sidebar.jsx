@@ -39,7 +39,7 @@ import { prefetchRoute } from "../../utils/routePrefetch";
 import "./Sidebar.css";
 
 const navItems = [
-  { path: "/", routeName: "dashboard", icon: <HomeIcon />, label: "Dashboard", keywords: "inicio home principal" },
+  { path: "/", routeName: "dashboard", icon: <HomeIcon />, label: "Inicio", keywords: "inicio home principal dashboard" },
   {
     path: "/live-game",
     routeName: "liveGame",
@@ -82,8 +82,8 @@ const navItems = [
     path: "/leaderboard",
     routeName: "leaderboard",
     icon: <TrophyIcon />,
-    label: "Leaderboard",
-    keywords: "ranking clasificacion top",
+    label: "Clasificación",
+    keywords: "ranking clasificacion top leaderboard",
   },
   {
     path: "/achievements",

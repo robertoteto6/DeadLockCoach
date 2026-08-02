@@ -303,7 +303,7 @@ function SearchResultPreview({ result, statsMap }) {
             return (
               <>
                 <div className="preview-stat">
-                  <span className="preview-stat-label">Win Rate</span>
+                  <span className="preview-stat-label">Tasa de victoria</span>
                   <span
                     className={`preview-stat-value ${parseFloat(winRate) >= 50 ? "positive" : "negative"}`}
                   >

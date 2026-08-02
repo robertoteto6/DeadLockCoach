@@ -10,12 +10,12 @@ import Confetti from "../common/Confetti";
 import "./Layout.css";
 
 const pageTitles = {
-  "/": "Dashboard",
+  "/": "Inicio",
   "/heroes": "Héroes",
   "/items": "Ítems",
   "/builds": "Builds",
   "/counter-pick": "Counter-Pick",
-  "/leaderboard": "Leaderboard",
+  "/leaderboard": "Clasificación",
   "/profile": "Perfil",
   "/compare": "Comparador",
   "/live-game": "Juego en Directo",
