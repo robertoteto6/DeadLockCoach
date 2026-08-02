@@ -1,4 +1,4 @@
-import { asArray, downloadBlob, downloadJSON } from "./shared";
+import { asArray, csvCell, downloadBlob, downloadJSON } from "./shared";
 
 const safeRate = (wins, matches) => {
   const matchCount = Number(matches || 0);
@@ -11,13 +11,6 @@ const safeAverage = (value, matches) => {
 };
 
 const statValue = (stat, primary, fallback) => stat?.[primary] ?? stat?.[fallback] ?? 0;
-
-const csvCell = (value) => {
-  const stringValue = String(value ?? "");
-  // Prefix with ' to prevent spreadsheet formula injection (=, +, -, @)
-  const sanitized = /^[=+\-@]/.test(stringValue) ? `'${stringValue}` : stringValue;
-  return `"${sanitized.replace(/"/g, '""')}"`;
-};
 
 function toHeroList(heroes) {
   return asArray(heroes).filter((hero) => hero && hero.id != null);

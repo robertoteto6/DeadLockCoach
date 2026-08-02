@@ -1,6 +1,28 @@
 import { TrendingUpIcon, TrendingDownIcon, MinusIcon, TargetIcon } from "../common/Icon";
 import "./WinPrediction.css";
 
+const NEGATIVE_GRADIENT = "linear-gradient(90deg, #475569, #64748b)";
+
+function FactorBar({ label, value, positiveGradient }) {
+  return (
+    <div className="factor-progress-item">
+      <div className="factor-info">
+        <span className="factor-label">{label}</span>
+        <span className="factor-value">{value}%</span>
+      </div>
+      <div className="factor-progress-bar">
+        <div
+          className="factor-progress-fill"
+          style={{
+            width: `${value}%`,
+            background: value >= 50 ? positiveGradient : NEGATIVE_GRADIENT,
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
 export default function WinPrediction({ prediction }) {
   if (!prediction) return null;
   const teamScaling = prediction.teamScaling || null;
@@ -111,114 +133,40 @@ export default function WinPrediction({ prediction }) {
       {prediction.details && (
         <div className="prediction-details-breakdown">
           <h4>Desglose del Análisis:</h4>
-          <div className="factor-progress-item">
-            <div className="factor-info">
-              <span className="factor-label">🏆 Meta & WR de Héroes</span>
-              <span className="factor-value">{prediction.details.winRateFactor}%</span>
-            </div>
-            <div className="factor-progress-bar">
-              <div 
-                className="factor-progress-fill" 
-                style={{ 
-                  width: `${prediction.details.winRateFactor}%`, 
-                  background: prediction.details.winRateFactor >= 50 
-                    ? 'linear-gradient(90deg, var(--accent-cyan, #00d4ff), #4f46e5)' 
-                    : 'linear-gradient(90deg, #475569, #64748b)' 
-                }} 
-              />
-            </div>
-          </div>
-          <div className="factor-progress-item">
-            <div className="factor-info">
-              <span className="factor-label">⚖️ Composición de Roles</span>
-              <span className="factor-value">{prediction.details.compositionFactor}%</span>
-            </div>
-            <div className="factor-progress-bar">
-              <div 
-                className="factor-progress-fill" 
-                style={{ 
-                  width: `${prediction.details.compositionFactor}%`, 
-                  background: prediction.details.compositionFactor >= 50 
-                    ? 'linear-gradient(90deg, var(--accent-green, #2ed573), #0d9488)' 
-                    : 'linear-gradient(90deg, #475569, #64748b)' 
-                }} 
-              />
-            </div>
-          </div>
-          <div className="factor-progress-item">
-            <div className="factor-info">
-              <span className="factor-label">⚔️ Matchups de Counters</span>
-              <span className="factor-value">{prediction.details.counterFactor}%</span>
-            </div>
-            <div className="factor-progress-bar">
-              <div 
-                className="factor-progress-fill" 
-                style={{ 
-                  width: `${prediction.details.counterFactor}%`, 
-                  background: prediction.details.counterFactor >= 50 
-                    ? 'linear-gradient(90deg, var(--accent-amber, #f5a623), #ea580c)' 
-                    : 'linear-gradient(90deg, #475569, #64748b)' 
-                }} 
-              />
-            </div>
-          </div>
-          <div className="factor-progress-item">
-            <div className="factor-info">
-              <span className="factor-label">🛡️ Diversidad & Sinergia</span>
-              <span className="factor-value">{prediction.details.balanceFactor}%</span>
-            </div>
-            <div className="factor-progress-bar">
-              <div 
-                className="factor-progress-fill" 
-                style={{ 
-                  width: `${prediction.details.balanceFactor}%`, 
-                  background: prediction.details.balanceFactor >= 50 
-                    ? 'linear-gradient(90deg, var(--accent-purple, #a855f7), #6d28d9)' 
-                    : 'linear-gradient(90deg, #475569, #64748b)' 
-                }} 
-              />
-            </div>
-          </div>
+          <FactorBar
+            label="🏆 Meta & WR de Héroes"
+            value={prediction.details.winRateFactor}
+            positiveGradient="linear-gradient(90deg, var(--accent-cyan, #00d4ff), #4f46e5)"
+          />
+          <FactorBar
+            label="⚖️ Composición de Roles"
+            value={prediction.details.compositionFactor}
+            positiveGradient="linear-gradient(90deg, var(--accent-green, #2ed573), #0d9488)"
+          />
+          <FactorBar
+            label="⚔️ Matchups de Counters"
+            value={prediction.details.counterFactor}
+            positiveGradient="linear-gradient(90deg, var(--accent-amber, #f5a623), #ea580c)"
+          />
+          <FactorBar
+            label="🛡️ Diversidad & Sinergia"
+            value={prediction.details.balanceFactor}
+            positiveGradient="linear-gradient(90deg, var(--accent-purple, #a855f7), #6d28d9)"
+          />
           {prediction.details.scalingFactor != null && (
-            <div className="factor-progress-item">
-              <div className="factor-info">
-                <span className="factor-label">📈 Escalado de fase</span>
-                <span className="factor-value">{prediction.details.scalingFactor}%</span>
-              </div>
-              <div className="factor-progress-bar">
-                <div
-                  className="factor-progress-fill"
-                  style={{
-                    width: `${prediction.details.scalingFactor}%`,
-                    background:
-                      prediction.details.scalingFactor >= 50
-                        ? "linear-gradient(90deg, #38bdf8, #0284c7)"
-                        : "linear-gradient(90deg, #475569, #64748b)",
-                  }}
-                />
-              </div>
-            </div>
+            <FactorBar
+              label="📈 Escalado de fase"
+              value={prediction.details.scalingFactor}
+              positiveGradient="linear-gradient(90deg, #38bdf8, #0284c7)"
+            />
           )}
           {prediction.details.momentumFactor != null &&
             prediction.details.momentumFactor !== 50 && (
-              <div className="factor-progress-item">
-                <div className="factor-info">
-                  <span className="factor-label">⚡ Momentum en vivo</span>
-                  <span className="factor-value">{prediction.details.momentumFactor}%</span>
-                </div>
-                <div className="factor-progress-bar">
-                  <div
-                    className="factor-progress-fill"
-                    style={{
-                      width: `${prediction.details.momentumFactor}%`,
-                      background:
-                        prediction.details.momentumFactor >= 50
-                          ? "linear-gradient(90deg, #f97316, #ea580c)"
-                          : "linear-gradient(90deg, #475569, #64748b)",
-                    }}
-                  />
-                </div>
-              </div>
+              <FactorBar
+                label="⚡ Momentum en vivo"
+                value={prediction.details.momentumFactor}
+                positiveGradient="linear-gradient(90deg, #f97316, #ea580c)"
+              />
             )}
         </div>
       )}

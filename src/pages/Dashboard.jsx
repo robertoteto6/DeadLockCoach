@@ -27,10 +27,6 @@ import "./Dashboard.css";
 const DASHBOARD_WIDGET_ORDER_KEY = "deadlockcoach_dashboardWidgetOrder";
 const DEFAULT_WIDGET_ORDER = ["tierList", "tips", "gameStats", "badgeDist", "patches"];
 
-const readStoredValue = (key, fallback) => {
-  return readStorage(key, fallback);
-};
-
 const readStoredJson = (key, fallback) => {
   const parsed = readStorageJSON(key, fallback);
   if (!Array.isArray(parsed)) return fallback;
@@ -96,7 +92,7 @@ export default function Dashboard() {
     useMetaNotifications(patches, heroStats);
   const { tourActive, setTourActive } = useTourContext();
   const [tourCompleted, setTourCompleted] = useState(
-    () => readStoredValue("deadlockcoach_tourCompleted", "false") === "true"
+    () => readStorage("deadlockcoach_tourCompleted", "false") === "true"
   );
   const [customizeMode, setCustomizeMode] = useState(false);
   const [widgetOrder, setWidgetOrder] = useState(() =>

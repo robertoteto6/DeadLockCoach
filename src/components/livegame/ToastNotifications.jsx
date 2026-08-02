@@ -6,7 +6,7 @@ export default function ToastNotifications({ notifications, onDismiss }) {
   if (!notifications || notifications.length === 0) return null;
 
   return (
-    <div className="toast-notifications">
+    <div className="toast-notifications" role="status" aria-live="polite" aria-atomic="true">
       {notifications.map((notification) => (
         <ToastNotification 
           key={notification.id} 

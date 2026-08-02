@@ -62,16 +62,6 @@ export function fuzzySearch(query, items, getKey = (item) => item.name || item) 
     .map((result) => ({ ...result.item, _matchScore: result.score }));
 }
 
-export function escapeHtml(str) {
-  const value = String(str ?? '');
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
 /**
  * Highlight matched parts in text — returns an array of React-safe fragments.
  */

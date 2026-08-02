@@ -56,20 +56,20 @@ export function useFavorites() {
   const { trackFavorite } = useAchievements();
 
   const toggleGeneric = useCallback((field, id, trackOnAdd = false) => {
-    let wasAdded = false;
+    const list = favorites[field] || [];
+    const wasAdded = !list.some((item) => String(item) === String(id));
     setFavorites((prev) => {
-      const list = prev[field] || [];
-      const exists = list.some((item) => String(item) === String(id));
-      wasAdded = !exists;
+      const current = prev[field] || [];
+      const exists = current.some((item) => String(item) === String(id));
       return {
         ...prev,
-        [field]: exists ? list.filter((item) => String(item) !== String(id)) : [...list, id],
+        [field]: exists ? current.filter((item) => String(item) !== String(id)) : [...current, id],
       };
     });
-    if (wasAdded && trackOnAdd) {
+    if (trackOnAdd && wasAdded) {
       trackFavorite();
     }
-  }, [setFavorites, trackFavorite]);
+  }, [setFavorites, trackFavorite, favorites]);
 
   const toggleHero = useCallback((heroId) => toggleGeneric("heroes", heroId, true), [toggleGeneric]);
   const toggleBuild = useCallback((buildId) => toggleGeneric("builds", buildId, true), [toggleGeneric]);
@@ -141,10 +141,11 @@ export function useFavorites() {
 
   // Player profiles functionality
   const addPlayerProfile = useCallback((accountId, playerName, avatarUrl) => {
-    let isAdded = false;
+    const wasAdded = !playerProfiles.some(
+      (profile) => String(profile.accountId) === String(accountId)
+    );
     setPlayerProfiles((prev) => {
       if (prev.some((profile) => String(profile.accountId) === String(accountId))) return prev;
-      isAdded = true;
       return [
         ...prev,
         {
@@ -155,10 +156,10 @@ export function useFavorites() {
         },
       ];
     });
-    if (isAdded) {
+    if (wasAdded) {
       trackFavorite();
     }
-  }, [setPlayerProfiles, trackFavorite]);
+  }, [setPlayerProfiles, trackFavorite, playerProfiles]);
 
   const removePlayerProfile = useCallback((accountId) => {
     setPlayerProfiles((prev) =>

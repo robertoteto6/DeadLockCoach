@@ -1,11 +1,11 @@
-import { downloadBlob, downloadJSON, getItemCategory, ITEM_CATEGORY_LABELS } from "./shared";
+import {
+  csvCell,
+  downloadBlob,
+  downloadJSON,
+  getItemCategory,
+  ITEM_CATEGORY_LABELS,
+} from "./shared";
 
-const quoteCsv = (value) => {
-  const stringValue = String(value ?? "");
-  // Prefix with ' to prevent spreadsheet formula injection (=, +, -, @)
-  const sanitized = /^[=+\-@]/.test(stringValue) ? `'${stringValue}` : stringValue;
-  return `"${sanitized.replace(/"/g, '""')}"`;
-};
 const getWinRate = (stats) =>
   stats && Number(stats.matches) > 0
     ? ((Number(stats.wins || 0) / Number(stats.matches)) * 100).toFixed(2)
@@ -32,7 +32,7 @@ export function exportItems(items, statsMap) {
     ];
   });
 
-  const csvContent = [headers, ...rows].map((row) => row.map(quoteCsv).join(",")).join("\n");
+  const csvContent = [headers, ...rows].map((row) => row.map(csvCell).join(",")).join("\n");
 
   downloadBlob(csvContent, `deadlock-items-${new Date().toISOString().split("T")[0]}.csv`);
 }

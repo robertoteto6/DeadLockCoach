@@ -30,15 +30,3 @@ export function validateEnv(env = import.meta.env) {
   
   return { success: true, data: parsed.data };
 }
-
-export function getValidatedEnv() {
-  const result = validateEnv();
-  if (!result.success) {
-    return {
-      VITE_API_BASE_URL: "",
-      VITE_ASSETS_BASE_URL: "",
-      MODE: "development",
-    };
-  }
-  return result.data;
-}

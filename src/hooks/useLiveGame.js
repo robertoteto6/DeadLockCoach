@@ -10,6 +10,7 @@ import {
 } from '../api/deadlockApi';
 import { useAudioAlerts } from '../utils/audioAlerts';
 import {
+  getGamePhaseFromElapsed,
   normalizeTeam,
   phaseLabel,
   readStorage,
@@ -627,9 +628,7 @@ export function useLiveGame() {
     const startTime = Number(matchData?.startTime);
     if (!Number.isFinite(startTime) || startTime <= 0) return 'early';
     const elapsed = Math.floor((Date.now() - startTime * 1000) / 1000);
-    if (elapsed < 300) return 'early';
-    if (elapsed < 900) return 'mid';
-    return 'late';
+    return getGamePhaseFromElapsed(elapsed);
   }, [matchData]);
 
   // Detect phase changes and game state changes for audio

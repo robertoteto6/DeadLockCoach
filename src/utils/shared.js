@@ -210,6 +210,18 @@ export function readStorageJSONMigrated(key, legacyKeys = [], fallback = null) {
   return fallback;
 }
 
+/**
+ * Sanitize a value for CSV output: quotes embedded quotes and prefixes with '
+ * when the value starts with a formula token to prevent spreadsheet injection.
+ * @param {*} value
+ * @returns {string}
+ */
+export function csvCell(value) {
+  const stringValue = String(value ?? "");
+  const sanitized = /^[=+\-@]/.test(stringValue) ? `'${stringValue}` : stringValue;
+  return `"${sanitized.replace(/"/g, '""')}"`;
+}
+
 const URL_OBJECTS_TO_REVOKE = new Set();
 
 export function downloadBlob(content, filename, mimeType = "text/csv;charset=utf-8;") {
@@ -234,6 +246,18 @@ export function downloadBlob(content, filename, mimeType = "text/csv;charset=utf
 
 export function downloadJSON(data, filename) {
   downloadBlob(JSON.stringify(data, null, 2), filename, "application/json;charset=utf-8;");
+}
+
+/**
+ * Map an elapsed match time (seconds) to a game phase.
+ * Single source of truth for the early/mid/late thresholds.
+ * @param {number} elapsedSeconds
+ * @returns {"early"|"mid"|"late"}
+ */
+export function getGamePhaseFromElapsed(elapsedSeconds) {
+  if (elapsedSeconds < 300) return "early";
+  if (elapsedSeconds < 900) return "mid";
+  return "late";
 }
 
 export function phaseLabel(phase) {

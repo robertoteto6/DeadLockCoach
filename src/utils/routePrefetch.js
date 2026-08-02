@@ -44,10 +44,6 @@ export function prefetchRoute(routeName) {
   });
 }
 
-export function prefetchAllRoutes() {
-  Object.keys(routeImporters).forEach(prefetchRoute);
-}
-
 /**
  * Prefetch route chunks during browser idle time to speed up first navigation.
  * Safe to call multiple times; only schedules once per session.

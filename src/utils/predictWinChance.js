@@ -1,5 +1,5 @@
 import { getHeroRole } from "./coachingEngine";
-import { asArray, getMatchCount, normalizeTeam } from "./shared";
+import { asArray, getGamePhaseFromElapsed, getMatchCount, normalizeTeam } from "./shared";
 
 const DEFAULT_RESULT = {
   winChance: 50,
@@ -33,12 +33,6 @@ function getElapsedSeconds(matchData) {
     return Math.max(0, Math.floor(Date.now() / 1000 - Number(matchData.start_time)));
   }
   return 0;
-}
-
-function getPhase(elapsed) {
-  if (elapsed < 300) return "early";
-  if (elapsed < 900) return "mid";
-  return "late";
 }
 
 function getPhaseWeights(phase) {
@@ -102,7 +96,7 @@ export function predictWinChance(matchData, heroMap, counterStats, allHeroStats 
   }
 
   const elapsed = getElapsedSeconds(matchData);
-  const phase = getPhase(elapsed);
+  const phase = getGamePhaseFromElapsed(elapsed);
   const weights = getPhaseWeights(phase);
 
   const amberScaling = getTeamRoleScores(amberTeam, heroMap);
@@ -166,8 +160,8 @@ export function predictWinChance(matchData, heroMap, counterStats, allHeroStats 
   amberScore += scalingFactor.amber * weights.scaling;
   sapphireScore += scalingFactor.sapphire * weights.scaling;
   pushRelativeFactor(factors, scalingFactor, isAmber, weights.scaling, {
-    advantage: `Escalado favorable en fase ${phaseLabel(phase)}`,
-    disadvantage: `Escalado desfavorable en fase ${phaseLabel(phase)}`,
+    advantage: `Escalado favorable en fase ${phase}`,
+    disadvantage: `Escalado desfavorable en fase ${phase}`,
     threshold: 2,
   });
 
@@ -230,12 +224,6 @@ export function predictWinChance(matchData, heroMap, counterStats, allHeroStats 
         : 50,
     },
   };
-}
-
-function phaseLabel(phase) {
-  if (phase === "early") return "early";
-  if (phase === "late") return "late";
-  return "mid";
 }
 
 function pushRelativeFactor(factors, scorePair, isAmber, weight, { advantage, disadvantage, threshold }) {
@@ -345,6 +333,17 @@ function calculateCounterFactor(amberTeam, sapphireTeam, counterStats) {
     return { amber: 0, sapphire: 0, sampleSize: 0 };
   }
 
+  // Index matchup stats once so the per-pair lookups below are O(1).
+  const counterLookup = new Map();
+  for (const entry of stats) {
+    if (entry?.hero_id == null || entry?.enemy_hero_id == null) continue;
+    counterLookup.set(`${String(entry.hero_id)}|${String(entry.enemy_hero_id)}`, entry);
+  }
+  const getCounterEntry = (heroId, enemyHeroId) =>
+    counterLookup.get(`${String(heroId)}|${String(enemyHeroId)}`) ||
+    counterLookup.get(`${String(enemyHeroId)}|${String(heroId)}`) ||
+    null;
+
   const calculateAdvantage = (team, enemyTeam) => {
     let weightedAdvantage = 0;
     let totalWeight = 0;
@@ -353,11 +352,7 @@ function calculateCounterFactor(amberTeam, sapphireTeam, counterStats) {
       const playerHeroId = player.hero_id;
       enemyTeam.forEach((enemy) => {
         const enemyHeroId = enemy.hero_id;
-        const counterEntry = stats.find(
-          (c) =>
-            (c.hero_id === playerHeroId && c.enemy_hero_id === enemyHeroId) ||
-            (c.hero_id === enemyHeroId && c.enemy_hero_id === playerHeroId)
-        );
+        const counterEntry = getCounterEntry(playerHeroId, enemyHeroId);
 
         if (!counterEntry) return;
 

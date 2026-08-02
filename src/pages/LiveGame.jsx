@@ -162,6 +162,8 @@ export default function LiveGame() {
     const handleKeys = (event) => {
       const isTyping = ["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName);
       if (isTyping) return;
+      // Never swallow browser/system shortcuts (Cmd+R, Ctrl+R, Cmd+M, etc.)
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
 
       if (event.key.toLowerCase() === "r") {
         event.preventDefault();
@@ -193,8 +195,8 @@ export default function LiveGame() {
   const handleSubmitSteamId = async (value) => {
     setIsResolving(true);
     try {
-      await saveSteamId(String(value || ""));
-      setIsEditing(false);
+      const saved = await saveSteamId(String(value || ""));
+      if (saved) setIsEditing(false);
     } finally {
       setIsResolving(false);
     }

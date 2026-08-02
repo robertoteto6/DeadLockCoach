@@ -35,6 +35,9 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  border: none;
+  text-align: left;
+  font-family: inherit;
 }
 
 .live-game-overlay.minimized:hover {

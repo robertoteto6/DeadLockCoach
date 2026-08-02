@@ -5,14 +5,6 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 
-const SOUNDS = {
-  matchStart: "match-start",
-  phaseChange: "phase-change",
-  gameEnd: "game-end",
-  alert: "alert",
-  success: "success",
-};
-
 // Simple beep sounds using Web Audio API
 const getAudioContext = () =>
   typeof window !== "undefined" ? window.AudioContext || window.webkitAudioContext : null;
@@ -237,23 +229,4 @@ export function useAudioAlerts() {
   };
 }
 
-// Event-specific alerts
-export function useGameAudioAlerts(gameState, previousGameState, gamePhase, previousPhase) {
-  const audio = useAudioAlerts();
-
-  // Play sounds on state changes
-  if (previousGameState !== gameState) {
-    if (gameState === "in_game") {
-      audio.playMatchStart();
-    } else if (gameState === "game_ended") {
-      audio.playGameEnd();
-    }
-  }
-
-  if (previousPhase !== gamePhase && gameState === "in_game") {
-    audio.playPhaseChange();
-  }
-}
-
 export default audioAlerts;
-export { SOUNDS };

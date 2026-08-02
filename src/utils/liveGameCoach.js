@@ -7,7 +7,7 @@ import {
   getPhaseCounterTips,
 } from "./coachingEngine";
 import { predictWinChance } from "./predictWinChance";
-import { normalizeTeam as normalizeTeamShared } from "./shared";
+import { getGamePhaseFromElapsed, normalizeTeam as normalizeTeamShared } from "./shared";
 
 const TEAM_AMBER = "amber";
 const TEAM_SAPPHIRE = "sapphire";
@@ -51,9 +51,7 @@ const getCurrentPhase = (matchData, explicitPhase) => {
     (matchData?.startTime
       ? Math.max(0, Math.floor((Date.now() - matchData.startTime * 1000) / 1000))
       : 0);
-  if (elapsed < 300) return "early";
-  if (elapsed < 900) return "mid";
-  return "late";
+  return getGamePhaseFromElapsed(elapsed);
 };
 
 const getWinRate = (entry) => {

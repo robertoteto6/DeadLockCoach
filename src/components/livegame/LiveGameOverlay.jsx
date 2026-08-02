@@ -55,17 +55,23 @@ export default function LiveGameOverlay({
 
   if (isMinimized) {
     return (
-      <div className="live-game-overlay minimized" onClick={() => setIsMinimized(false)}>
+      <button
+        type="button"
+        className="live-game-overlay minimized"
+        onClick={() => setIsMinimized(false)}
+        aria-label="Expandir overlay de la partida"
+        aria-expanded={false}
+      >
         <ActivityIcon className="pulse-icon" />
         {elapsedTime && <span className="mini-timer">{elapsedTime}</span>}
         {prediction ? (
-          <div className={`overlay-mini-prediction-badge ${prediction.winChance >= 50 ? 'favored' : 'unfavored'}`}>
+          <span className={`overlay-mini-prediction-badge ${prediction.winChance >= 50 ? 'favored' : 'unfavored'}`}>
             {prediction.winChance}%
-          </div>
+          </span>
         ) : (
-          <div className={`counter-dot ${counterStatus}`} />
+          <span className={`counter-dot ${counterStatus}`} />
         )}
-      </div>
+      </button>
     );
   }
 
