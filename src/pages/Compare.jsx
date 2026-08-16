@@ -13,6 +13,7 @@ import ImageWithFallback from "../components/common/ImageWithFallback";
 import { asIdMap, asNamedEntityList } from "../utils/shared";
 import { fuzzySearch } from "../utils/fuzzySearch";
 import VirtualList from "../components/common/VirtualList";
+import { TrophyIcon, SearchIcon } from "../components/common/Icon";
 import "./Compare.css";
 
 const COMPARE_GRID_COLS = 4;
@@ -84,11 +85,16 @@ export default function Compare() {
     return rows;
   }, [filteredHeroes]);
 
+  const isHeroSelected = useCallback(
+    (heroId) => urlHeroes.some((id) => String(id) === String(heroId)),
+    [urlHeroes]
+  );
+
   const toggleHero = useCallback(
     (heroId) => {
       let nextHeroes;
-      if (urlHeroes.includes(heroId)) {
-        nextHeroes = urlHeroes.filter((id) => id !== heroId);
+      if (isHeroSelected(heroId)) {
+        nextHeroes = urlHeroes.filter((id) => String(id) !== String(heroId));
       } else {
         if (urlHeroes.length >= 4) return;
         nextHeroes = [...urlHeroes, heroId];
@@ -99,7 +105,7 @@ export default function Compare() {
         setSearchParams({}, { replace: true });
       }
     },
-    [setSearchParams, urlHeroes]
+    [isHeroSelected, setSearchParams, urlHeroes]
   );
 
   const shareComparison = () => {
@@ -152,41 +158,59 @@ export default function Compare() {
   };
 
   const comparisonData = useMemo(() => {
-    return urlHeroes
-      .map((heroId) => {
-        const hero = heroMap[heroId];
-        const stats = statsMap[heroId];
-        if (!hero || !stats) return null;
-        const matches = Number(stats.matches) || 0;
-        if (matches <= 0) return null;
-
+    return urlHeroes.map((heroId) => {
+      const hero =
+        heroMap[heroId] ||
+        heroesList.find((candidate) => String(candidate.id) === String(heroId)) || {
+          id: heroId,
+          name: `Héroe #${heroId}`,
+          images: {},
+        };
+      const stats = statsMap[heroId] || statsMap[String(heroId)];
+      const matches = Number(stats?.matches) || 0;
+      if (!stats || matches <= 0) {
         return {
           hero,
-          winRate: (((Number(stats.wins) || 0) / matches) * 100).toFixed(1),
-          kda: (
-            ((Number(stats.total_kills) || 0) + (Number(stats.total_assists) || 0)) /
-            Math.max(Number(stats.total_deaths) || 0, 1)
-          ).toFixed(2),
-          avgKills: ((Number(stats.total_kills) || 0) / matches).toFixed(1),
-          avgDeaths: ((Number(stats.total_deaths) || 0) / matches).toFixed(1),
-          avgAssists: ((Number(stats.total_assists) || 0) / matches).toFixed(1),
-          avgDamage: Math.round((Number(stats.total_player_damage) || 0) / matches),
-          avgLastHits: Math.round((Number(stats.total_last_hits) || 0) / matches),
-          matches,
+          missing: true,
+          winRate: null,
+          kda: null,
+          avgKills: null,
+          avgDeaths: null,
+          avgAssists: null,
+          avgDamage: null,
+          avgLastHits: null,
+          matches: 0,
         };
-      })
-      .filter(Boolean);
-  }, [urlHeroes, heroMap, statsMap]);
+      }
+
+      return {
+        hero,
+        missing: false,
+        winRate: (((Number(stats.wins) || 0) / matches) * 100).toFixed(1),
+        kda: (
+          ((Number(stats.total_kills) || 0) + (Number(stats.total_assists) || 0)) /
+          Math.max(Number(stats.total_deaths) || 0, 1)
+        ).toFixed(2),
+        avgKills: ((Number(stats.total_kills) || 0) / matches).toFixed(1),
+        avgDeaths: ((Number(stats.total_deaths) || 0) / matches).toFixed(1),
+        avgAssists: ((Number(stats.total_assists) || 0) / matches).toFixed(1),
+        avgDamage: Math.round((Number(stats.total_player_damage) || 0) / matches),
+        avgLastHits: Math.round((Number(stats.total_last_hits) || 0) / matches),
+        matches,
+      };
+    });
+  }, [urlHeroes, heroMap, statsMap, heroesList]);
 
   // Calculate best/worst values for highlighting
   const highlights = useMemo(() => {
-    const winRates = comparisonData.map((d) => parseFloat(d.winRate));
-    const kdas = comparisonData.map((d) => parseFloat(d.kda));
-    const kills = comparisonData.map((d) => parseFloat(d.avgKills));
-    const deaths = comparisonData.map((d) => parseFloat(d.avgDeaths));
-    const assists = comparisonData.map((d) => parseFloat(d.avgAssists));
-    const damage = comparisonData.map((d) => d.avgDamage);
-    const lastHits = comparisonData.map((d) => d.avgLastHits);
+    const withStats = comparisonData.filter((d) => !d.missing);
+    const winRates = withStats.map((d) => parseFloat(d.winRate));
+    const kdas = withStats.map((d) => parseFloat(d.kda));
+    const kills = withStats.map((d) => parseFloat(d.avgKills));
+    const deaths = withStats.map((d) => parseFloat(d.avgDeaths));
+    const assists = withStats.map((d) => parseFloat(d.avgAssists));
+    const damage = withStats.map((d) => d.avgDamage);
+    const lastHits = withStats.map((d) => d.avgLastHits);
 
     return {
       bestWinRate: getBestValue(winRates),
@@ -231,6 +255,17 @@ export default function Compare() {
     return comparisonData.length > 1 && best !== worst && value === worst;
   };
 
+  const renderMetricCell = (data, index, value, formatted, best, worst, extraClass = "") => (
+    <div
+      key={index}
+      className={`compare-cell ${extraClass} ${data.missing ? "compare-missing" : ""} ${
+        !data.missing && showBest(value, best, worst) ? "compare-best" : ""
+      } ${!data.missing && showWorst(value, best, worst) ? "compare-worst" : ""}`.trim()}
+    >
+      {data.missing ? "—" : formatted}
+    </div>
+  );
+
   const hasHeroData = heroesList.length > 0;
   const retryCompare = () => {
     refetchHeroes();
@@ -250,24 +285,32 @@ export default function Compare() {
     <div className="page-content animate-in">
       <Breadcrumb items={[{ label: "Comparador" }]} />
       {error && <ErrorMessage error={error} onRetry={retryCompare} />}
-      <div className="page-header">
-        <h1>⚖️ Comparador de Héroes</h1>
-        <p>Selecciona hasta 4 héroes para comparar sus estadísticas lado a lado.</p>
+      <div className="catalog-header">
+        <div className="catalog-heading">
+          <h1>
+            <TrophyIcon className="catalog-title-icon" />
+            Comparador
+          </h1>
+          <p>Selecciona hasta 4 héroes para comparar sus estadísticas lado a lado.</p>
+        </div>
       </div>
 
       {/* Hero Selection */}
       <div className="glass-card compare-selection">
         <h3>Seleccionar Héroes ({urlHeroes.length}/4)</h3>
         <div className="compare-search">
-          <input
-            type="search"
-            className="input"
-            placeholder="🔍 Buscar héroe..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            id="compare-search"
-            aria-label="Buscar héroe para comparar"
-          />
+          <div className="catalog-search-wrap">
+            <SearchIcon className="catalog-search-icon" size={16} />
+            <input
+              type="search"
+              className="input catalog-search"
+              placeholder="Buscar héroe..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              id="compare-search"
+              aria-label="Buscar héroe para comparar"
+            />
+          </div>
           {search.trim() && (
             <span className="compare-search-count">
               {filteredHeroes.length} resultado{filteredHeroes.length === 1 ? "" : "s"}
@@ -287,11 +330,11 @@ export default function Compare() {
               {row.map((hero) => (
                 <div
                   key={hero.id}
-                  className={`compare-hero-option ${urlHeroes.includes(hero.id) ? "selected" : ""}`}
+                  className={`compare-hero-option ${isHeroSelected(hero.id) ? "selected" : ""}`}
                   onClick={() => toggleHero(hero.id)}
                   role="button"
                   tabIndex={0}
-                  aria-pressed={urlHeroes.includes(hero.id)}
+                  aria-pressed={isHeroSelected(hero.id)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
                       e.preventDefault();
@@ -306,7 +349,7 @@ export default function Compare() {
                     className="compare-hero-img"
                   />
                   <span>{hero.name}</span>
-                  {urlHeroes.includes(hero.id) && <span className="compare-check">✓</span>}
+                  {isHeroSelected(hero.id) && <span className="compare-check">✓</span>}
                 </div>
               ))}
             </div>
@@ -352,6 +395,13 @@ export default function Compare() {
             <div className="compare-row">
               <div className="compare-cell">Tasa de victoria</div>
               {comparisonData.map((data, i) => {
+                if (data.missing) {
+                  return (
+                    <div key={i} className="compare-cell compare-missing">
+                      Sin estadísticas
+                    </div>
+                  );
+                }
                 const val = parseFloat(data.winRate);
                 return (
                   <div
@@ -366,99 +416,87 @@ export default function Compare() {
 
             <div className="compare-row">
               <div className="compare-cell">KDA</div>
-              {comparisonData.map((data, i) => {
-                const val = parseFloat(data.kda);
-                return (
-                  <div
-                    key={i}
-                    className={`compare-cell compare-metric-value ${showBest(val, bestKDA, worstKDA) ? "compare-best" : ""} ${showWorst(val, bestKDA, worstKDA) ? "compare-worst" : ""}`}
-                  >
-                    {data.kda}
-                  </div>
-                );
-              })}
+              {comparisonData.map((data, i) =>
+                renderMetricCell(
+                  data,
+                  i,
+                  parseFloat(data.kda),
+                  data.kda,
+                  bestKDA,
+                  worstKDA,
+                  "compare-metric-value"
+                )
+              )}
             </div>
 
             <div className="compare-row">
               <div className="compare-cell">Bajas promedio</div>
-              {comparisonData.map((data, i) => {
-                const val = parseFloat(data.avgKills);
-                return (
-                  <div
-                    key={i}
-                    className={`compare-cell ${showBest(val, bestKills, worstKills) ? "compare-best" : ""}`}
-                  >
-                    {data.avgKills}
-                  </div>
-                );
-              })}
+              {comparisonData.map((data, i) =>
+                renderMetricCell(data, i, parseFloat(data.avgKills), data.avgKills, bestKills, worstKills)
+              )}
             </div>
 
             <div className="compare-row">
               <div className="compare-cell">Muertes promedio</div>
-              {comparisonData.map((data, i) => {
-                const val = parseFloat(data.avgDeaths);
-                return (
-                  <div
-                    key={i}
-                    className={`compare-cell ${showBest(val, bestDeaths, worstDeaths) ? "compare-best" : ""} ${showWorst(val, bestDeaths, worstDeaths) ? "compare-worst" : ""}`}
-                  >
-                    {data.avgDeaths}
-                  </div>
-                );
-              })}
+              {comparisonData.map((data, i) =>
+                renderMetricCell(
+                  data,
+                  i,
+                  parseFloat(data.avgDeaths),
+                  data.avgDeaths,
+                  bestDeaths,
+                  worstDeaths
+                )
+              )}
             </div>
 
             <div className="compare-row">
               <div className="compare-cell">Asistencias promedio</div>
-              {comparisonData.map((data, i) => {
-                const val = parseFloat(data.avgAssists);
-                return (
-                  <div
-                    key={i}
-                    className={`compare-cell ${showBest(val, bestAssists, worstAssists) ? "compare-best" : ""}`}
-                  >
-                    {data.avgAssists}
-                  </div>
-                );
-              })}
+              {comparisonData.map((data, i) =>
+                renderMetricCell(
+                  data,
+                  i,
+                  parseFloat(data.avgAssists),
+                  data.avgAssists,
+                  bestAssists,
+                  worstAssists
+                )
+              )}
             </div>
 
             <div className="compare-row">
-              <div className="compare-cell">Daño Avg</div>
-              {comparisonData.map((data, i) => {
-                const val = data.avgDamage;
-                return (
-                  <div
-                    key={i}
-                    className={`compare-cell ${showBest(val, bestDamage, worstDamage) ? "compare-best" : ""}`}
-                  >
-                    {val.toLocaleString()}
-                  </div>
-                );
-              })}
+              <div className="compare-cell">Daño medio</div>
+              {comparisonData.map((data, i) =>
+                renderMetricCell(
+                  data,
+                  i,
+                  data.avgDamage,
+                  data.avgDamage?.toLocaleString(),
+                  bestDamage,
+                  worstDamage
+                )
+              )}
             </div>
 
             <div className="compare-row">
-              <div className="compare-cell">Last Hits promedio</div>
-              {comparisonData.map((data, i) => {
-                const val = data.avgLastHits;
-                return (
-                  <div
-                    key={i}
-                    className={`compare-cell ${showBest(val, bestLastHits, worstLastHits) ? "compare-best" : ""}`}
-                  >
-                    {val}
-                  </div>
-                );
-              })}
+              <div className="compare-cell">Últimos golpes promedio</div>
+              {comparisonData.map((data, i) =>
+                renderMetricCell(
+                  data,
+                  i,
+                  data.avgLastHits,
+                  data.avgLastHits,
+                  bestLastHits,
+                  worstLastHits
+                )
+              )}
             </div>
 
             <div className="compare-row">
               <div className="compare-cell">Partidas</div>
               {comparisonData.map((data, i) => (
-                <div key={i} className="compare-cell">
-                  {data.matches.toLocaleString()}
+                <div key={i} className={`compare-cell ${data.missing ? "compare-missing" : ""}`}>
+                  {data.matches > 0 ? data.matches.toLocaleString() : "—"}
                 </div>
               ))}
             </div>

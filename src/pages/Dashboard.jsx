@@ -22,6 +22,7 @@ import {
   writeStorage,
   writeStorageJSON,
 } from "../utils/shared";
+import { HomeIcon } from "../components/common/Icon";
 import "./Dashboard.css";
 
 const DASHBOARD_WIDGET_ORDER_KEY = "deadlockcoach_dashboardWidgetOrder";
@@ -359,9 +360,12 @@ export default function Dashboard() {
         </div>
       )}
       <Breadcrumb items={[{ label: "Dashboard" }]} />
-      <div className="page-header">
-        <div>
-          <h1>📊 Dashboard</h1>
+      <div className="catalog-header">
+        <div className="catalog-heading">
+          <h1>
+            <HomeIcon className="catalog-title-icon" size={28} />
+            Inicio
+          </h1>
           <p>Resumen general del meta y estadísticas de Deadlock</p>
           <div className="dashboard-status-bar">
             {isOffline && (
@@ -382,18 +386,18 @@ export default function Dashboard() {
               disabled={loading}
               aria-label="Actualizar datos del dashboard"
             >
-              🔄 Actualizar
+              Actualizar
             </button>
           </div>
         </div>
-        <div className="page-header-actions">
+        <div className="catalog-actions">
           {!tourCompleted && (
             <div className="tour-buttons">
               <button className="btn btn-primary btn-sm" onClick={startTour}>
-                🎯 Tour Completo
+                Tour completo
               </button>
               <button className="btn btn-ghost btn-sm" onClick={startSimpleTour}>
-                ⚡ Tour Rápido
+                Tour rápido
               </button>
             </div>
           )}
@@ -403,7 +407,7 @@ export default function Dashboard() {
             aria-pressed={customizeMode}
             aria-label={customizeMode ? "Salir de modo personalización" : "Personalizar dashboard"}
           >
-            {customizeMode ? "✓ Guardar" : "⚙️ Personalizar"}
+            {customizeMode ? "Guardar" : "Personalizar"}
           </button>
         </div>
       </div>
@@ -437,7 +441,7 @@ export default function Dashboard() {
               : "Sin héroe top disponible"
           }
         >
-          <span className="stat-label">Héroe Top Win Rate</span>
+          <span className="stat-label">Héroe con mejor tasa de victoria</span>
           <span className="stat-value positive">{topHero?.hero?.name || "—"}</span>
           {topHero && (
             <span className="dashboard-stat-sub positive">{topHero.winRate.toFixed(1)}%</span>

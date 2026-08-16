@@ -17,12 +17,25 @@ import { exportItems, exportItemsJSON } from "../utils/exportItemsData";
 import {
   asArray,
   getItemCategory,
+  ITEM_CATEGORY_LABELS,
   readStorageJSONMigrated,
   writeStorageJSON,
 } from "../utils/shared";
 import { fuzzySearch } from "../utils/fuzzySearch";
 import useKeyboardShortcuts from "../hooks/useKeyboardShortcuts";
 import { useVirtualScroll } from "../hooks/useVirtualScroll";
+import {
+  ShoppingIcon,
+  SearchIcon,
+  StarIcon,
+  FilterIcon,
+  GridIcon,
+  TableIcon,
+  DownloadIcon,
+  ShareIcon,
+  ChevronDownIcon,
+  XIcon,
+} from "../components/common/Icon";
 import "./Items.css";
 
 const TABLE_ROW_HEIGHT = 56;
@@ -62,10 +75,10 @@ const normalizeNumericFilter = (value, { min = 0, max = Number.POSITIVE_INFINITY
   return Number.isFinite(number) && number >= min && number <= max ? String(number) : "";
 };
 
-const CATEGORY_MAP = {
-  weapon: { name: "Arma", badge: "badge-weapon", color: "weapon" },
-  vitality: { name: "Vitalidad", badge: "badge-vitality", color: "vitality" },
-  spirit: { name: "Espíritu", badge: "badge-spirit", color: "spirit" },
+const CATEGORY_BADGE = {
+  weapon: "badge-weapon",
+  vitality: "badge-vitality",
+  spirit: "badge-spirit",
 };
 
 export default function Items() {
@@ -80,7 +93,7 @@ export default function Items() {
     error: statsError,
     refetch: refetchStats,
   } = useApi(fetchItemStats, [fetchItemStats]);
-  const { favorites, toggleItem, isItemFavorite } = useFavorites();
+  const { toggleItem, isItemFavorite } = useFavorites();
   const { addRecentItem } = useRecentItems();
 
   // Read initial state from URL or localStorage
@@ -139,6 +152,8 @@ export default function Items() {
   );
   const [filterPresets, setFilterPresets] = useState(() => readItemFilterPresets());
   const [selectedPreset, setSelectedPreset] = useState(null);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const exportMenuRef = useRef(null);
   const PAGE_SIZE = viewMode === "grid" ? 24 : 50;
 
   const currentFiltersKey = `${debouncedSearch}_${categoryFilter}_${sortBy}_${favFilter}_${minWinRate}_${maxWinRate}_${minCost}_${maxCost}_${minMatches}`;
@@ -189,7 +204,7 @@ export default function Items() {
 
     // Filter by favorites
     if (favFilter) {
-      list = list.filter((i) => favorites.items.includes(i.id));
+      list = list.filter((i) => isItemFavorite(i.id));
     }
 
     // Advanced filters
@@ -253,7 +268,7 @@ export default function Items() {
     sortBy,
     statsMap,
     favFilter,
-    favorites.items,
+    isItemFavorite,
     minWinRate,
     maxWinRate,
     minCost,
@@ -497,6 +512,36 @@ export default function Items() {
     setSelectedPreset(null);
   }, []);
 
+  useEffect(() => {
+    if (!exportMenuOpen) return undefined;
+    const onPointerDown = (event) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(event.target)) {
+        setExportMenuOpen(false);
+      }
+    };
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") setExportMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [exportMenuOpen]);
+
+  const hasActiveFilters = Boolean(
+    search ||
+      sortBy !== "winrate" ||
+      categoryFilter !== "all" ||
+      favFilter ||
+      minWinRate ||
+      maxWinRate ||
+      minCost ||
+      maxCost ||
+      minMatches
+  );
+
   const hasItemData = itemList.length > 0 || asArray(items).length > 0;
   const retryItems = () => {
     refetchItems();
@@ -517,101 +562,209 @@ export default function Items() {
     <div className="page-content animate-in">
       <Breadcrumb items={[{ label: "Ítems" }]} />
       {error && <ErrorMessage error={error} onRetry={retryItems} />}
-      <div className="page-header">
-        <h1>🛒 Ítems</h1>
-        <p>Explora todos los ítems de Deadlock con estadísticas de win rate.</p>
-      </div>
-
-      {/* Controls */}
-      <div className="items-controls">
-        <input
-          type="text"
-          className="input items-search"
-          placeholder="🔍 Buscar ítem..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          id="item-search"
-          aria-label="Buscar ítem"
-        />
-
-        <div className="items-export-buttons">
-          {(search ||
-            sortBy !== "winrate" ||
-            categoryFilter !== "all" ||
-            favFilter ||
-            minWinRate ||
-            maxWinRate ||
-            minCost ||
-            maxCost ||
-            minMatches) && (
+      <div className="catalog-header">
+        <div className="catalog-heading">
+          <h1>
+            <ShoppingIcon className="catalog-title-icon" />
+            Ítems
+          </h1>
+          <p>Explora todos los ítems de Deadlock con estadísticas de win rate.</p>
+        </div>
+        <div className="catalog-actions">
+          <span className="catalog-count">
+            {itemList.length} ítem{itemList.length === 1 ? "" : "s"}
+          </span>
+          <div className="catalog-export" ref={exportMenuRef}>
             <button
+              type="button"
               className="btn btn-ghost btn-sm"
-              onClick={() => {
-                setSearch("");
-                setCategoryFilter("all");
-                setSortBy("winrate");
-                setFavFilter(false);
-                setMinWinRate("");
-                setMaxWinRate("");
-                setMinCost("");
-                setMaxCost("");
-                setMinMatches("");
-                setAdvancedSearchOpen(false);
-              }}
-              aria-label="Limpiar todos los filtros"
-              title="Limpiar todos los filtros"
+              onClick={() => setExportMenuOpen((open) => !open)}
+              aria-expanded={exportMenuOpen}
+              aria-haspopup="menu"
+              aria-label="Exportar estadísticas de ítems"
             >
-              🗑️ Limpiar filtros
+              <DownloadIcon size={16} />
+              Exportar
+              <ChevronDownIcon size={14} />
             </button>
-          )}
+            {exportMenuOpen && (
+              <div className="catalog-export-menu" role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => {
+                    handleExportCSV();
+                    setExportMenuOpen(false);
+                  }}
+                  disabled={!items || !itemStats}
+                >
+                  CSV
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => {
+                    handleExportJSON();
+                    setExportMenuOpen(false);
+                  }}
+                  disabled={!items || !itemStats}
+                >
+                  JSON
+                </button>
+              </div>
+            )}
+          </div>
           <button
-            className="btn btn-ghost btn-sm"
-            onClick={() => setAdvancedSearchOpen(!advancedSearchOpen)}
-            aria-label={
-              advancedSearchOpen ? "Ocultar búsqueda avanzada" : "Mostrar búsqueda avanzada"
-            }
-            title="Búsqueda avanzada"
-          >
-            🔍 Avanzada
-          </button>
-          <button
+            type="button"
             className="btn btn-ghost btn-sm"
             onClick={shareCurrentView}
             aria-label="Copiar enlace de vista actual al portapapeles"
             title="Compartir vista"
           >
-            📋 Compartir
+            <ShareIcon size={16} />
+            Compartir
           </button>
+        </div>
+      </div>
+
+      <div className="catalog-toolbar">
+        <div className="catalog-toolbar-primary">
+          <div className="catalog-search-wrap">
+            <SearchIcon className="catalog-search-icon" size={16} />
+            <input
+              type="search"
+              className="input catalog-search"
+              placeholder="Buscar ítem..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              id="item-search"
+              aria-label="Buscar ítem"
+            />
+          </div>
+          <div className="catalog-toolbar-tools">
+            <label className="sr-only" htmlFor="items-sort-select">
+              Ordenar por
+            </label>
+            <select
+              id="items-sort-select"
+              className="input catalog-sort-select"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+            >
+              <option value="winrate">Tasa de victoria</option>
+              <option value="pickrate">Partidas</option>
+              <option value="cost">Coste</option>
+              <option value="name">Nombre</option>
+            </select>
+            <div className="catalog-view-toggle" role="group" aria-label="Vista">
+              <button
+                type="button"
+                className={viewMode === "table" ? "is-active" : ""}
+                onClick={() => setViewMode("table")}
+                aria-label="Vista de tabla"
+                aria-pressed={viewMode === "table"}
+              >
+                <TableIcon size={16} />
+              </button>
+              <button
+                type="button"
+                className={viewMode === "grid" ? "is-active" : ""}
+                onClick={() => setViewMode("grid")}
+                aria-label="Vista de cuadrícula"
+                aria-pressed={viewMode === "grid"}
+              >
+                <GridIcon size={16} />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="catalog-toolbar-filters">
+          <div className="catalog-chip-group" role="group" aria-label="Categoría">
+            <span className="catalog-chip-label">Categoría</span>
+            <button
+              type="button"
+              className={`catalog-chip ${categoryFilter === "all" ? "is-active" : ""}`}
+              onClick={() => setCategoryFilter("all")}
+              aria-pressed={categoryFilter === "all"}
+            >
+              Todos
+            </button>
+            <button
+              type="button"
+              className={`catalog-chip catalog-chip--weapon ${categoryFilter === "weapon" ? "is-active" : ""}`}
+              onClick={() => setCategoryFilter("weapon")}
+              aria-pressed={categoryFilter === "weapon"}
+            >
+              Arma
+            </button>
+            <button
+              type="button"
+              className={`catalog-chip catalog-chip--vitality ${categoryFilter === "vitality" ? "is-active" : ""}`}
+              onClick={() => setCategoryFilter("vitality")}
+              aria-pressed={categoryFilter === "vitality"}
+            >
+              Vitalidad
+            </button>
+            <button
+              type="button"
+              className={`catalog-chip catalog-chip--spirit ${categoryFilter === "spirit" ? "is-active" : ""}`}
+              onClick={() => setCategoryFilter("spirit")}
+              aria-pressed={categoryFilter === "spirit"}
+            >
+              Espíritu
+            </button>
+          </div>
           <button
-            className="btn btn-ghost btn-sm"
-            onClick={handleExportCSV}
-            disabled={!items || !itemStats}
-            aria-label="Exportar estadísticas de ítems a archivo CSV"
-            title={loading ? "Cargando datos..." : "Exportar CSV"}
+            type="button"
+            className={`catalog-chip ${favFilter ? "is-active" : ""}`}
+            onClick={() => setFavFilter((value) => !value)}
+            aria-pressed={favFilter}
           >
-            📥 CSV
+            <StarIcon size={14} filled={favFilter} />
+            Favoritos
           </button>
+        </div>
+
+        <div className="catalog-toolbar-secondary">
           <button
+            type="button"
             className="btn btn-ghost btn-sm"
-            onClick={handleExportJSON}
-            disabled={!items || !itemStats}
-            aria-label="Exportar estadísticas de ítems a archivo JSON"
-            title={loading ? "Cargando datos..." : "Exportar JSON"}
+            onClick={() => setAdvancedSearchOpen((open) => !open)}
+            aria-label={
+              advancedSearchOpen ? "Ocultar búsqueda avanzada" : "Mostrar búsqueda avanzada"
+            }
+            title="Búsqueda avanzada"
           >
-            📄 JSON
+            <FilterIcon size={14} />
+            Avanzada
           </button>
           <button
+            type="button"
             className="btn btn-ghost btn-sm"
             onClick={saveFilterPreset}
             aria-label="Guardar filtros actuales como preset"
             title="Guardar filtros como preset"
           >
-            💾 Guardar Preset
+            Guardar vista
           </button>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={clearAllFilters}
+              aria-label="Limpiar todos los filtros"
+              title="Limpiar todos los filtros"
+            >
+              Limpiar filtros
+            </button>
+          )}
         </div>
 
         {advancedSearchOpen && (
-          <div className="items-advanced-search glass-card">
+          <div className="catalog-advanced">
             <div className="advanced-search-grid">
               <div className="advanced-search-field">
                 <label htmlFor="items-min-win-rate">Tasa de victoria mínima (%)</label>
@@ -640,7 +793,7 @@ export default function Items() {
                 />
               </div>
               <div className="advanced-search-field">
-                <label htmlFor="items-min-cost">Coste Mínimo</label>
+                <label htmlFor="items-min-cost">Coste mínimo</label>
                 <input
                   id="items-min-cost"
                   type="number"
@@ -652,7 +805,7 @@ export default function Items() {
                 />
               </div>
               <div className="advanced-search-field">
-                <label htmlFor="items-max-cost">Coste Máximo</label>
+                <label htmlFor="items-max-cost">Coste máximo</label>
                 <input
                   id="items-max-cost"
                   type="number"
@@ -664,7 +817,7 @@ export default function Items() {
                 />
               </div>
               <div className="advanced-search-field">
-                <label htmlFor="items-min-matches">Partidas Mínimas</label>
+                <label htmlFor="items-min-matches">Partidas mínimas</label>
                 <input
                   id="items-min-matches"
                   type="number"
@@ -680,144 +833,38 @@ export default function Items() {
         )}
 
         {filterPresets.length > 0 && (
-          <div className="items-presets">
-            <span className="sort-label">Presets:</span>
-            <div className="tabs">
+          <div className="catalog-chip-group">
+            <span className="catalog-chip-label">Presets</span>
+            <button
+              type="button"
+              className={`catalog-chip ${selectedPreset === null ? "is-active" : ""}`}
+              onClick={clearAllFilters}
+              aria-pressed={selectedPreset === null}
+            >
+              Ninguno
+            </button>
+            {filterPresets.map((preset) => (
               <button
-                className={`tab ${selectedPreset === null ? "active" : ""}`}
-                onClick={() => setSelectedPreset(null)}
+                key={preset.id}
+                type="button"
+                className={`catalog-chip ${selectedPreset === preset.id ? "is-active" : ""}`}
+                onClick={() => loadFilterPreset(preset)}
               >
-                Ninguno
+                {preset.name}
               </button>
-              {filterPresets.map((preset) => (
-                <button
-                  key={preset.id}
-                  className={`tab ${selectedPreset === preset.id ? "active" : ""}`}
-                  onClick={() => loadFilterPreset(preset)}
-                >
-                  {preset.name}
-                </button>
-              ))}
-            </div>
+            ))}
             {selectedPreset && (
               <button
+                type="button"
                 className="btn btn-ghost btn-sm"
                 onClick={() => deleteFilterPreset(selectedPreset)}
                 aria-label="Eliminar preset seleccionado"
               >
-                🗑️
+                <XIcon size={16} />
               </button>
             )}
           </div>
         )}
-
-        <div className="items-category-filter">
-          <span className="sort-label">Categoría:</span>
-          <div className="tabs">
-            <button
-              className={`tab ${categoryFilter === "all" ? "active" : ""}`}
-              onClick={() => setCategoryFilter("all")}
-            >
-              Todos
-            </button>
-            <button
-              className={`tab ${categoryFilter === "weapon" ? "active" : ""}`}
-              onClick={() => setCategoryFilter("weapon")}
-            >
-              ⚔️ Arma
-            </button>
-            <button
-              className={`tab ${categoryFilter === "vitality" ? "active" : ""}`}
-              onClick={() => setCategoryFilter("vitality")}
-            >
-              💚 Vitalidad
-            </button>
-            <button
-              className={`tab ${categoryFilter === "spirit" ? "active" : ""}`}
-              onClick={() => setCategoryFilter("spirit")}
-            >
-              💜 Espíritu
-            </button>
-          </div>
-          <span className="filter-count">{itemList.length} ítems</span>
-        </div>
-
-        <div className="items-fav-filter">
-          <label className="checkbox-label">
-            <input
-              type="checkbox"
-              checked={favFilter}
-              onChange={(e) => setFavFilter(e.target.checked)}
-            />
-            <span>Solo favoritos ⭐</span>
-          </label>
-        </div>
-
-        <div className="items-sort">
-          <label className="sort-label" htmlFor="items-sort-select">
-            Ordenar por:
-          </label>
-          <kbd
-            title="Presiona 'S' para cambiar orden"
-            aria-hidden="true"
-            style={{
-              marginLeft: "4px",
-              fontSize: "0.75em",
-              padding: "1px 5px",
-              background: "rgba(255,255,255,0.05)",
-              border: "1px solid rgba(255,255,255,0.1)",
-              borderRadius: "3px",
-              color: "var(--text-muted)",
-              fontFamily: "monospace",
-            }}
-          >
-            S
-          </kbd>
-          <select
-            id="items-sort-select"
-            className="input"
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value)}
-          >
-            <option value="winrate">Tasa de victoria</option>
-            <option value="pickrate">Partidas</option>
-            <option value="cost">Coste</option>
-            <option value="name">Nombre</option>
-          </select>
-        </div>
-
-        <div className="items-view-toggle">
-          <button
-            className={`btn btn-ghost btn-sm ${viewMode === "table" ? "active" : ""}`}
-            onClick={() => setViewMode("table")}
-            aria-label="Vista de tabla"
-          >
-            📋
-          </button>
-          <button
-            className={`btn btn-ghost btn-sm ${viewMode === "grid" ? "active" : ""}`}
-            onClick={() => setViewMode("grid")}
-            aria-label="Vista de cuadrícula"
-          >
-            ⊞
-          </button>
-          <kbd
-            title="Presiona 'V' para alternar vista"
-            style={{
-              marginLeft: "6px",
-              fontSize: "0.75em",
-              padding: "2px 5px",
-              background: "rgba(255,255,255,0.05)",
-              border: "1px solid rgba(255,255,255,0.1)",
-              borderRadius: "3px",
-              color: "var(--text-muted)",
-              fontFamily: "monospace",
-              alignSelf: "center",
-            }}
-          >
-            V
-          </kbd>
-        </div>
       </div>
 
       {/* Items Display */}
@@ -870,9 +917,10 @@ export default function Items() {
                   {virtualTableRows.map(({ item, index, offsetY }) => {
                     const stat = statsMap[item.id];
                     const wr = stat && getMatches(stat) > 0 ? getWinRate(stat) : null;
-                    const cat = CATEGORY_MAP[item.item_slot_type] || {
-                      name: "Desconocida",
-                      badge: "badge-neutral",
+                    const category = getItemCategory(item);
+                    const cat = {
+                      name: ITEM_CATEGORY_LABELS[category],
+                      badge: CATEGORY_BADGE[category],
                     };
                     return (
                       <div
@@ -927,22 +975,24 @@ export default function Items() {
           )}
         </div>
       ) : (
-        <div className={`grid-items ${viewMode === "compact" ? "grid-compact" : ""}`}>
-          {paginatedItems.map((item) => (
-            <ItemCard
-              key={item.id}
-              item={item}
-              stats={statsMap[item.id]}
-              onClick={() => handleItemClick(item)}
-              showFavorite
-              isFavorite={isItemFavorite(item.id)}
-              onToggleFavorite={toggleItem}
-            />
-          ))}
+        <>
+          <div className="grid-items">
+            {paginatedItems.map((item) => (
+              <ItemCard
+                key={item.id}
+                item={item}
+                stats={statsMap[item.id]}
+                onClick={() => handleItemClick(item)}
+                showFavorite
+                isFavorite={isItemFavorite(item.id)}
+                onToggleFavorite={toggleItem}
+              />
+            ))}
+          </div>
           {totalPages > 1 && (
             <Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={setPage} />
           )}
-        </div>
+        </>
       )}
 
       {viewMode !== "table" && itemList.length === 0 && (
@@ -965,7 +1015,7 @@ export default function Items() {
                     setCategoryFilter("weapon");
                   }}
                 >
-                  ⚔️ Arma
+                  Arma
                 </button>
                 <button
                   className="btn btn-ghost btn-sm"
@@ -974,7 +1024,7 @@ export default function Items() {
                     setCategoryFilter("vitality");
                   }}
                 >
-                  💚 Vitalidad
+                  Vitalidad
                 </button>
                 <button
                   className="btn btn-ghost btn-sm"
@@ -983,7 +1033,7 @@ export default function Items() {
                     setCategoryFilter("spirit");
                   }}
                 >
-                  💜 Espíritu
+                  Espíritu
                 </button>
                 <button
                   className="btn btn-ghost btn-sm"

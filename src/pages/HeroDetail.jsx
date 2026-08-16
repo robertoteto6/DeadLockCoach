@@ -911,7 +911,7 @@ export default function HeroDetail() {
                   tooltip="Daño promedio infligido por partida"
                 />
                 <StatBar
-                  label="Last Hits"
+                  label="Últimos golpes"
                   value={avgLastHits}
                   maxValue={300}
                   color="cyan"

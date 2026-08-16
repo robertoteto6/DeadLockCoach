@@ -24,19 +24,36 @@ import {
   writeStorageJSON,
 } from "../utils/shared";
 import VirtualList from "../components/common/VirtualList";
+import {
+  SwordIcon,
+  SearchIcon,
+  StarIcon,
+  FilterIcon,
+  GridIcon,
+  RowsIcon,
+  DownloadIcon,
+  ShareIcon,
+  ChevronDownIcon,
+  XIcon,
+} from "../components/common/Icon";
 import "./Heroes.css";
 
 const HERO_FILTER_PRESETS_KEY = "deadlockcoach_heroFilterPresets";
 const HERO_FILTER_PRESETS_LEGACY_KEY = "heroFilterPresets";
-const COMPACT_GRID_COLS = 6;
-const COMPACT_ROW_HEIGHT = 140;
+const COMPACT_GAP = 16;
+
+const getCompactCols = (width) => {
+  if (width <= 700) return 3;
+  if (width <= 1100) return 4;
+  return 6;
+};
 
 const ROLE_FILTER_OPTIONS = [
   { value: "all", label: "Todos" },
-  { value: "carries", label: "⚔️ Carry" },
-  { value: "tanks", label: "🛡️ Tank" },
-  { value: "supports", label: "💚 Support" },
-  { value: "assassins", label: "🗡️ Asesino" },
+  { value: "carries", label: "Carry" },
+  { value: "tanks", label: "Tanque" },
+  { value: "supports", label: "Soporte" },
+  { value: "assassins", label: "Asesino" },
 ];
 
 const ROLE_FILTER_OPTIONS_MAIN = ROLE_FILTER_OPTIONS.filter((role) => role.value !== "assassins");
@@ -71,7 +88,7 @@ export default function Heroes() {
     refetchHeroes,
     refetchStats,
   } = useData();
-  const { favorites } = useFavorites();
+  const { isHeroFavorite } = useFavorites();
   const { addTag, removeTag, getItemTags, getAllTags } = useCustomTags();
   const { trackPresetCreated } = useAchievements();
   const [tagModalOpen, setTagModalOpen] = useState(false);
@@ -104,7 +121,15 @@ export default function Heroes() {
   const [viewMode, setViewMode] = useState(() => getInitialValue("view", "viewMode", "grid"));
   const [tagFilter, setTagFilter] = useState(() => getInitialValue("tag", "tagFilter", ""));
   const [page, setPage] = useState(() => parsePositivePage(searchParams.get("page")));
-  const [advancedSearchOpen, setAdvancedSearchOpen] = useState(true);
+  const [advancedSearchOpen, setAdvancedSearchOpen] = useState(false);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const exportMenuRef = useRef(null);
+  const compactWrapRef = useRef(null);
+  const [compactLayout, setCompactLayout] = useState(() => {
+    const width = typeof window === "undefined" ? 1200 : window.innerWidth;
+    const cols = getCompactCols(width);
+    return { cols, rowHeight: cols === 3 ? 160 : 168 };
+  });
   const [minWinRate, setMinWinRate] = useState(() =>
     getInitialValue("minWinRate", "minWinRate", "")
   );
@@ -178,7 +203,7 @@ export default function Heroes() {
 
     // Filter by favorites
     if (favFilter) {
-      list = list.filter((i) => favorites.heroes.includes(i.id));
+      list = list.filter((i) => isHeroFavorite(i.id));
     }
 
     // Filter by custom tags
@@ -250,7 +275,7 @@ export default function Heroes() {
     roleFilter,
     tierFilter,
     favFilter,
-    favorites.heroes,
+    isHeroFavorite,
     statsMap,
     minWinRate,
     maxWinRate,
@@ -266,11 +291,54 @@ export default function Heroes() {
   const compactHeroRows = useMemo(() => {
     if (viewMode !== "compact") return [];
     const rows = [];
-    for (let i = 0; i < heroList.length; i += COMPACT_GRID_COLS) {
-      rows.push(heroList.slice(i, i + COMPACT_GRID_COLS));
+    for (let i = 0; i < heroList.length; i += compactLayout.cols) {
+      rows.push(heroList.slice(i, i + compactLayout.cols));
     }
     return rows;
-  }, [heroList, viewMode]);
+  }, [heroList, viewMode, compactLayout.cols]);
+
+  useEffect(() => {
+    if (viewMode !== "compact") return undefined;
+    const node = compactWrapRef.current;
+    if (!node) return undefined;
+
+    const update = () => {
+      const width = node.clientWidth || window.innerWidth;
+      const cols = getCompactCols(width);
+      const cardWidth = (width - COMPACT_GAP * (cols - 1)) / cols;
+      const rowHeight = Math.max(120, Math.round(cardWidth + 8));
+      setCompactLayout((prev) =>
+        prev.cols === cols && prev.rowHeight === rowHeight ? prev : { cols, rowHeight }
+      );
+    };
+
+    update();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", update);
+      return () => window.removeEventListener("resize", update);
+    }
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [viewMode, heroList.length, loading]);
+
+  useEffect(() => {
+    if (!exportMenuOpen) return undefined;
+    const onPointerDown = (event) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(event.target)) {
+        setExportMenuOpen(false);
+      }
+    };
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") setExportMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [exportMenuOpen]);
 
   // Reset page when filters change (handled directly in render above)
 
@@ -363,6 +431,7 @@ export default function Heroes() {
       minWinRate,
       maxWinRate,
       minPickRate,
+      tagFilter,
     };
 
     const savedPresets = readHeroFilterPresets();
@@ -384,6 +453,7 @@ export default function Heroes() {
     minWinRate,
     maxWinRate,
     minPickRate,
+    tagFilter,
     success,
     trackPresetCreated,
   ]);
@@ -414,6 +484,7 @@ export default function Heroes() {
       setMinWinRate(preset.minWinRate);
       setMaxWinRate(preset.maxWinRate);
       setMinPickRate(preset.minPickRate);
+      setTagFilter(typeof preset.tagFilter === "string" ? preset.tagFilter : "");
       setSelectedPreset(preset.id);
       success(`Preset "${preset.name}" cargado`);
     },
@@ -450,7 +521,7 @@ export default function Heroes() {
     ctx.font = "16px Arial";
     ctx.fillText("DeadlockCoach - Exportación de héroes", 20, 30);
 
-    const headers = ["Nombre", "Rol", "Win Rate", "Pick Rate", "KDA", "Matches"];
+    const headers = ["Nombre", "Rol", "Tasa de victoria", "Pick Rate", "KDA", "Partidas"];
     let y = 60;
     ctx.font = "14px Arial";
     ctx.fillStyle = "#aaa";
@@ -490,7 +561,6 @@ export default function Heroes() {
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    URL.revokeObjectURL(url);
     success("Datos exportados como PNG");
   }, [heroList, statsMap, heroStats, success]);
 
@@ -596,6 +666,17 @@ export default function Heroes() {
   });
 
   const hasHeroData = heroList.length > 0 || (Array.isArray(contextHeroesList) && contextHeroesList.length > 0);
+  const hasActiveFilters = Boolean(
+    search ||
+      sortBy !== "winrate" ||
+      roleFilter !== "all" ||
+      tierFilter !== "all" ||
+      favFilter ||
+      tagFilter ||
+      minWinRate ||
+      maxWinRate ||
+      minPickRate
+  );
   const retryHeroes = () => {
     refetchHeroes();
     refetchStats();
@@ -613,6 +694,14 @@ export default function Heroes() {
     return (
       <div className="page-content animate-in">
         <Breadcrumb items={[{ label: "Héroes" }]} />
+        <div className="catalog-header">
+          <div className="catalog-heading">
+            <h1>
+              <SwordIcon className="catalog-title-icon" />
+              Héroes
+            </h1>
+          </div>
+        </div>
         <div className="grid-heroes">
           {Array.from({ length: 8 }).map((_, index) => (
             <HeroCardSkeleton key={index} />
@@ -626,106 +715,268 @@ export default function Heroes() {
     <div className="page-content animate-in">
       <Breadcrumb items={[{ label: "Héroes" }]} />
       {error && <ErrorMessage error={error} onRetry={retryHeroes} />}
-      <div className="page-header">
-        <h1>⚔️ Héroes</h1>
-        <p>Explora todos los héroes de Deadlock con estadísticas actualizadas del meta.</p>
-      </div>
-
-      {/* Controls */}
-      <div className="heroes-export-buttons">
-        <button
-          className="btn btn-ghost btn-sm"
-          onClick={handleExportCSV}
-          disabled={loading || !heroList.length}
-          aria-label="Exportar estadísticas de héroes a archivo CSV"
-          title={loading ? "Cargando datos..." : "Exportar CSV"}
-        >
-          📄 CSV
-        </button>
-        <button
-          className="btn btn-ghost btn-sm"
-          onClick={handleExportJSON}
-          disabled={loading || !heroList.length}
-          aria-label="Exportar estadísticas de héroes a archivo JSON"
-          title={loading ? "Cargando datos..." : "Exportar JSON"}
-        >
-          📄 JSON
-        </button>
-        <button className="btn btn-ghost btn-sm" onClick={exportPNG} aria-label="Exportar PNG">
-          🖼️ PNG
-        </button>
-      </div>
-      <div className="heroes-controls">
-        <button
-          className="btn btn-ghost btn-sm mobile-filters-toggle"
-          onClick={() => setMobileFiltersOpen(true)}
-          aria-label="Abrir filtros"
-        >
-          🔧 Filtros
-        </button>
-        <div className="heroes-search-row">
-          <input
-            type="text"
-            className="input heroes-search"
-            placeholder="🔍 Buscar héroe..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            id="hero-search"
-          />
-          <button
-            className="btn btn-primary heroes-save-preset-btn"
-            onClick={openSavePresetModal}
-            aria-label="Guardar filtros actuales como preset"
-            title="Guardar filtros como preset"
-          >
-            💾 Guardar Vista
-          </button>
+      <div className="catalog-header">
+        <div className="catalog-heading">
+          <h1>
+            <SwordIcon className="catalog-title-icon" />
+            Héroes
+          </h1>
+          <p>Explora todos los héroes de Deadlock con estadísticas actualizadas del meta.</p>
         </div>
-        <div className="heroes-export-buttons">
-          {(search ||
-            sortBy !== "winrate" ||
-            roleFilter !== "all" ||
-            tierFilter !== "all" ||
-            favFilter ||
-            tagFilter ||
-            minWinRate ||
-            maxWinRate ||
-            minPickRate) && (
+        <div className="catalog-actions">
+          <span className="catalog-count">
+            {heroList.length} héroe{heroList.length === 1 ? "" : "s"}
+          </span>
+          <div className="catalog-export" ref={exportMenuRef}>
             <button
+              type="button"
               className="btn btn-ghost btn-sm"
-              onClick={clearAllFilters}
-              aria-label="Limpiar todos los filtros"
-              title="Limpiar todos los filtros"
+              onClick={() => setExportMenuOpen((open) => !open)}
+              aria-expanded={exportMenuOpen}
+              aria-haspopup="menu"
+              aria-label="Exportar estadísticas de héroes"
             >
-              🗑️ Limpiar filtros
+              <DownloadIcon size={16} />
+              Exportar
+              <ChevronDownIcon size={14} />
             </button>
-          )}
+            {exportMenuOpen && (
+              <div className="catalog-export-menu" role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => {
+                    handleExportCSV();
+                    setExportMenuOpen(false);
+                  }}
+                  disabled={loading || !heroList.length}
+                >
+                  CSV
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => {
+                    handleExportJSON();
+                    setExportMenuOpen(false);
+                  }}
+                  disabled={loading || !heroList.length}
+                >
+                  JSON
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => {
+                    exportPNG();
+                    setExportMenuOpen(false);
+                  }}
+                  disabled={loading || !heroList.length}
+                >
+                  PNG
+                </button>
+              </div>
+            )}
+          </div>
           <button
-            className="btn btn-ghost btn-sm"
-            onClick={() => setAdvancedSearchOpen(!advancedSearchOpen)}
-            aria-label={
-              advancedSearchOpen ? "Ocultar búsqueda avanzada" : "Mostrar búsqueda avanzada"
-            }
-            title="Búsqueda avanzada"
-          >
-            🔍 Avanzada
-          </button>
-          <button
+            type="button"
             className="btn btn-ghost btn-sm"
             onClick={shareCurrentView}
             aria-label="Copiar enlace de vista actual al portapapeles"
             title="Compartir vista"
           >
-            📋 Compartir
+            <ShareIcon size={16} />
+            Compartir
           </button>
+          <button
+            type="button"
+            className={`btn btn-sm ${compareMode ? "btn-primary" : "btn-ghost"}`}
+            onClick={() => setCompareMode((value) => !value)}
+            aria-pressed={compareMode}
+          >
+            Comparar
+          </button>
+          {compareMode && selectedHeroesForCompare.length > 0 && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={clearCompareSelection}
+              aria-label="Limpiar selección"
+            >
+              Limpiar ({selectedHeroesForCompare.length})
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="catalog-toolbar catalog-toolbar--drawer">
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm mobile-filters-toggle"
+          onClick={() => setMobileFiltersOpen(true)}
+          aria-label="Abrir filtros"
+        >
+          <FilterIcon size={16} />
+          Filtros
+        </button>
+        <div className="catalog-toolbar-primary">
+          <div className="catalog-search-wrap">
+            <SearchIcon className="catalog-search-icon" size={16} />
+            <input
+              type="search"
+              className="input catalog-search"
+              placeholder="Buscar héroe..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              id="hero-search"
+              aria-label="Buscar héroe"
+            />
+          </div>
+          <div className="catalog-toolbar-tools">
+            <label className="sr-only" htmlFor="hero-sort">
+              Ordenar por
+            </label>
+            <select
+              id="hero-sort"
+              className="input catalog-sort-select"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+            >
+              <option value="winrate">Tasa de victoria</option>
+              <option value="pickrate">Partidas</option>
+              <option value="kda">KDA</option>
+              <option value="name">Nombre</option>
+            </select>
+            <div className="catalog-view-toggle" role="group" aria-label="Vista">
+              <button
+                type="button"
+                className={viewMode === "grid" ? "is-active" : ""}
+                onClick={() => setViewMode("grid")}
+                aria-label="Vista de cuadrícula"
+                aria-pressed={viewMode === "grid"}
+              >
+                <GridIcon size={16} />
+              </button>
+              <button
+                type="button"
+                className={viewMode === "compact" ? "is-active" : ""}
+                onClick={() => setViewMode("compact")}
+                aria-label="Vista compacta"
+                aria-pressed={viewMode === "compact"}
+              >
+                <RowsIcon size={16} />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="catalog-toolbar-filters">
+          <div className="catalog-chip-group" role="group" aria-label="Rol">
+            <span className="catalog-chip-label">Rol</span>
+            {ROLE_FILTER_OPTIONS_MAIN.map((role) => (
+              <button
+                key={role.value}
+                type="button"
+                className={`catalog-chip ${roleFilter === role.value ? "is-active" : ""}`}
+                onClick={() => setRoleFilter(role.value)}
+                aria-pressed={roleFilter === role.value}
+              >
+                {role.label}
+              </button>
+            ))}
+          </div>
+          <div className="catalog-chip-group" role="group" aria-label="Tier Meta">
+            <span className="catalog-chip-label">Tier</span>
+            {["all", "S", "A", "B", "C", "D"].map((tier) => (
+              <button
+                key={tier}
+                type="button"
+                className={`catalog-chip ${tier !== "all" ? `catalog-chip--${tier.toLowerCase()}` : ""} ${tierFilter === tier ? "is-active" : ""}`}
+                onClick={() => setTierFilter(tier)}
+                aria-pressed={tierFilter === tier}
+              >
+                {tier === "all" ? "Todos" : tier}
+              </button>
+            ))}
+          </div>
+          <div className="catalog-chip-group">
+            <button
+              type="button"
+              className={`catalog-chip ${favFilter ? "is-active" : ""}`}
+              onClick={() => setFavFilter((value) => !value)}
+              aria-pressed={favFilter}
+            >
+              <StarIcon size={14} filled={favFilter} />
+              Favoritos
+            </button>
+          </div>
+        </div>
+
+        <div className="catalog-toolbar-secondary">
+          <button
+            type="button"
+            className={`btn btn-ghost btn-sm ${advancedSearchOpen ? "active" : ""}`}
+            onClick={() => setAdvancedSearchOpen((open) => !open)}
+            aria-label={
+              advancedSearchOpen ? "Ocultar búsqueda avanzada" : "Mostrar búsqueda avanzada"
+            }
+            title="Búsqueda avanzada"
+          >
+            <FilterIcon size={14} />
+            Avanzada
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={openSavePresetModal}
+            aria-label="Guardar filtros actuales como preset"
+            title="Guardar filtros como preset"
+          >
+            Guardar vista
+          </button>
+          {allTags.length > 0 && (
+            <label className="sr-only" htmlFor="hero-tag-filter">
+              Tags
+            </label>
+          )}
+          {allTags.length > 0 && (
+            <select
+              id="hero-tag-filter"
+              className="input catalog-tag-select"
+              value={tagFilter}
+              onChange={(e) => setTagFilter(e.target.value)}
+            >
+              <option value="">Todos los tags</option>
+              {allTags.map((tag) => (
+                <option key={tag} value={tag}>
+                  {tag}
+                </option>
+              ))}
+            </select>
+          )}
+          {hasActiveFilters && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={clearAllFilters}
+              aria-label="Limpiar todos los filtros"
+              title="Limpiar todos los filtros"
+            >
+              Limpiar filtros
+            </button>
+          )}
         </div>
 
         {advancedSearchOpen && (
-          <div className="heroes-advanced-search glass-card">
+          <div className="catalog-advanced">
             <div className="advanced-search-grid">
               <div className="advanced-search-field">
-                <label>Tasa de victoria mínima (%)</label>
+                <label htmlFor="hero-min-wr">Tasa de victoria mínima (%)</label>
                 <input
+                  id="hero-min-wr"
                   type="number"
                   className="input"
                   placeholder="Ej: 50"
@@ -736,8 +987,9 @@ export default function Heroes() {
                 />
               </div>
               <div className="advanced-search-field">
-                <label>Tasa de victoria máxima (%)</label>
+                <label htmlFor="hero-max-wr">Tasa de victoria máxima (%)</label>
                 <input
+                  id="hero-max-wr"
                   type="number"
                   className="input"
                   placeholder="Ej: 60"
@@ -748,8 +1000,9 @@ export default function Heroes() {
                 />
               </div>
               <div className="advanced-search-field">
-                <label>Partidas Mínimas</label>
+                <label htmlFor="hero-min-picks">Partidas mínimas</label>
                 <input
+                  id="hero-min-picks"
                   type="number"
                   className="input"
                   placeholder="Ej: 100"
@@ -763,19 +1016,25 @@ export default function Heroes() {
         )}
 
         {filterPresets.length > 0 && (
-          <div className="heroes-presets">
-            <span className="sort-label">Presets:</span>
-            <div className="tabs">
+          <div className="catalog-presets">
+            <span className="catalog-chip-label">Presets</span>
+            <div className="catalog-preset-tabs">
               <button
-                className={`tab ${selectedPreset === null ? "active" : ""}`}
-                onClick={() => setSelectedPreset(null)}
+                type="button"
+                className={`catalog-chip ${selectedPreset === null ? "is-active" : ""}`}
+                onClick={() => {
+                  setSelectedPreset(null);
+                  clearAllFilters({ resetPreset: true });
+                }}
+                aria-pressed={selectedPreset === null}
               >
                 Ninguno
               </button>
               {filterPresets.map((preset) => (
                 <button
                   key={preset.id}
-                  className={`tab ${selectedPreset === preset.id ? "active" : ""}`}
+                  type="button"
+                  className={`catalog-chip ${selectedPreset === preset.id ? "is-active" : ""}`}
                   onClick={() => loadFilterPreset(preset)}
                 >
                   {preset.name}
@@ -784,138 +1043,34 @@ export default function Heroes() {
             </div>
             {selectedPreset && (
               <button
+                type="button"
                 className="btn btn-ghost btn-sm"
                 onClick={() => confirmDeletePreset(selectedPreset)}
                 aria-label="Eliminar preset seleccionado"
               >
-                🗑️
+                <XIcon size={16} />
               </button>
             )}
             <button
+              type="button"
               className="btn btn-ghost btn-sm"
               onClick={exportPresets}
               aria-label="Exportar presets"
               title="Exportar presets"
             >
-              📤 Exportar
+              Exportar
             </button>
             <button
+              type="button"
               className="btn btn-ghost btn-sm"
               onClick={importPresets}
               aria-label="Importar presets"
               title="Importar presets"
             >
-              📥 Importar
+              Importar
             </button>
           </div>
         )}
-
-        <div className="heroes-role-filter">
-          <span className="sort-label">Rol:</span>
-          <div className="tabs">
-            {ROLE_FILTER_OPTIONS_MAIN.map((role) => (
-              <button
-                key={role.value}
-                className={`tab ${roleFilter === role.value ? "active" : ""}`}
-                onClick={() => setRoleFilter(role.value)}
-              >
-                {role.label}
-              </button>
-            ))}
-          </div>
-          <span className="filter-count">{heroList.length} héroes</span>
-        </div>
-
-        <div className="heroes-role-filter">
-          <span className="sort-label">Tier Meta:</span>
-          <div className="tabs">
-            {["all", "S", "A", "B", "C", "D"].map((t) => (
-              <button
-                key={t}
-                className={`tab ${tierFilter === t ? "active" : ""}`}
-                onClick={() => setTierFilter(t)}
-              >
-                {t === "all" ? "Todos" : `${t}-Tier`}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="heroes-fav-filter">
-          <label className="checkbox-label">
-            <input
-              type="checkbox"
-              checked={favFilter}
-              onChange={(e) => setFavFilter(e.target.checked)}
-            />
-            <span>Solo favoritos ⭐</span>
-          </label>
-        </div>
-
-        {allTags.length > 0 && (
-          <div className="heroes-tags-filter">
-            <span className="sort-label">Tags:</span>
-            <select
-              className="input"
-              value={tagFilter}
-              onChange={(e) => setTagFilter(e.target.value)}
-            >
-              <option value="">Todos</option>
-              {allTags.map((tag) => (
-                <option key={tag} value={tag}>
-                  {tag}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-
-        <div className="heroes-sort">
-          <span className="sort-label">Ordenar por:</span>
-          <select className="input" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
-            <option value="winrate">Tasa de victoria</option>
-            <option value="pickrate">Partidas</option>
-            <option value="kda">KDA</option>
-            <option value="name">Nombre</option>
-          </select>
-        </div>
-
-        <div className="heroes-view-toggle">
-          <button
-            className={`btn btn-ghost btn-sm ${viewMode === "grid" ? "active" : ""}`}
-            onClick={() => setViewMode("grid")}
-            aria-label="Vista de cuadrícula"
-          >
-            ⊞
-          </button>
-          <button
-            className={`btn btn-ghost btn-sm ${viewMode === "compact" ? "active" : ""}`}
-            onClick={() => setViewMode("compact")}
-            aria-label="Vista compacta"
-          >
-            ☰
-          </button>
-        </div>
-
-        <div className="heroes-compare-toggle">
-          <label className="checkbox-label">
-            <input
-              type="checkbox"
-              checked={compareMode}
-              onChange={(e) => setCompareMode(e.target.checked)}
-            />
-            <span>⚖️ Modo comparación</span>
-          </label>
-          {compareMode && selectedHeroesForCompare.length > 0 && (
-            <button
-              className="btn btn-ghost btn-sm"
-              onClick={clearCompareSelection}
-              aria-label="Limpiar selección"
-            >
-              Limpiar ({selectedHeroesForCompare.length})
-            </button>
-          )}
-        </div>
       </div>
 
       {/* Mobile Filters Drawer */}
@@ -938,14 +1093,14 @@ export default function Heroes() {
             <div className="mobile-filters-content">
               <div className="mobile-filter-section">
                 <label>Rol</label>
-                <div className="tabs">
+                <div className="catalog-chip-group">
                   {ROLE_FILTER_OPTIONS_MAIN.map((role) => (
                     <button
                       key={role.value}
-                      className={`tab ${roleFilter === role.value ? "active" : ""}`}
-                      onClick={() => {
-                        setRoleFilter(role.value);
-                      }}
+                      type="button"
+                      className={`catalog-chip ${roleFilter === role.value ? "is-active" : ""}`}
+                      onClick={() => setRoleFilter(role.value)}
+                      aria-pressed={roleFilter === role.value}
                     >
                       {role.label}
                     </button>
@@ -954,31 +1109,35 @@ export default function Heroes() {
               </div>
               <div className="mobile-filter-section">
                 <label>Tier Meta</label>
-                <div className="tabs">
-                  {["all", "S", "A", "B", "C", "D"].map((t) => (
+                <div className="catalog-chip-group">
+                  {["all", "S", "A", "B", "C", "D"].map((tier) => (
                     <button
-                      key={t}
-                      className={`tab ${tierFilter === t ? "active" : ""}`}
-                      onClick={() => setTierFilter(t)}
+                      key={tier}
+                      type="button"
+                      className={`catalog-chip ${tierFilter === tier ? "is-active" : ""}`}
+                      onClick={() => setTierFilter(tier)}
+                      aria-pressed={tierFilter === tier}
                     >
-                      {t === "all" ? "Todos" : `${t}-Tier`}
+                      {tier === "all" ? "Todos" : tier}
                     </button>
                   ))}
                 </div>
               </div>
               <div className="mobile-filter-section">
-                <label className="checkbox-label">
-                  <input
-                    type="checkbox"
-                    checked={favFilter}
-                    onChange={(e) => setFavFilter(e.target.checked)}
-                  />
-                  <span>Solo favoritos ⭐</span>
-                </label>
+                <button
+                  type="button"
+                  className={`catalog-chip ${favFilter ? "is-active" : ""}`}
+                  onClick={() => setFavFilter((value) => !value)}
+                  aria-pressed={favFilter}
+                >
+                  <StarIcon size={14} filled={favFilter} />
+                  Favoritos
+                </button>
               </div>
               <div className="mobile-filter-section">
-                <label>Ordenar por</label>
+                <label htmlFor="hero-sort-mobile">Ordenar por</label>
                 <select
+                  id="hero-sort-mobile"
                   className="input"
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value)}
@@ -991,35 +1150,90 @@ export default function Heroes() {
               </div>
               <div className="mobile-filter-section">
                 <label>Vista</label>
-                <div className="heroes-view-toggle">
+                <div className="catalog-view-toggle" role="group" aria-label="Vista">
                   <button
-                    className={`btn btn-ghost btn-sm ${viewMode === "grid" ? "active" : ""}`}
+                    type="button"
+                    className={viewMode === "grid" ? "is-active" : ""}
                     onClick={() => setViewMode("grid")}
+                    aria-label="Vista de cuadrícula"
+                    aria-pressed={viewMode === "grid"}
                   >
-                    ⊞
+                    <GridIcon size={16} />
                   </button>
                   <button
-                    className={`btn btn-ghost btn-sm ${viewMode === "compact" ? "active" : ""}`}
+                    type="button"
+                    className={viewMode === "compact" ? "is-active" : ""}
                     onClick={() => setViewMode("compact")}
+                    aria-label="Vista compacta"
+                    aria-pressed={viewMode === "compact"}
                   >
-                    ☰
+                    <RowsIcon size={16} />
                   </button>
                 </div>
               </div>
-              {(search ||
-                sortBy !== "winrate" ||
-                roleFilter !== "all" ||
-                tierFilter !== "all" ||
-                favFilter ||
-                tagFilter ||
-                minWinRate ||
-                maxWinRate ||
-                minPickRate) && (
+              {allTags.length > 0 && (
+                <div className="mobile-filter-section">
+                  <label htmlFor="hero-tag-filter-mobile">Tags</label>
+                  <select
+                    id="hero-tag-filter-mobile"
+                    className="input"
+                    value={tagFilter}
+                    onChange={(e) => setTagFilter(e.target.value)}
+                  >
+                    <option value="">Todos los tags</option>
+                    {allTags.map((tag) => (
+                      <option key={tag} value={tag}>
+                        {tag}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              <div className="mobile-filter-section">
+                <label htmlFor="hero-min-wr-mobile">Tasa de victoria mínima (%)</label>
+                <input
+                  id="hero-min-wr-mobile"
+                  type="number"
+                  className="input"
+                  placeholder="Ej: 50"
+                  value={minWinRate}
+                  onChange={(e) => setMinWinRate(e.target.value)}
+                  min="0"
+                  max="100"
+                />
+              </div>
+              <div className="mobile-filter-section">
+                <label htmlFor="hero-max-wr-mobile">Tasa de victoria máxima (%)</label>
+                <input
+                  id="hero-max-wr-mobile"
+                  type="number"
+                  className="input"
+                  placeholder="Ej: 60"
+                  value={maxWinRate}
+                  onChange={(e) => setMaxWinRate(e.target.value)}
+                  min="0"
+                  max="100"
+                />
+              </div>
+              <div className="mobile-filter-section">
+                <label htmlFor="hero-min-picks-mobile">Partidas mínimas</label>
+                <input
+                  id="hero-min-picks-mobile"
+                  type="number"
+                  className="input"
+                  placeholder="Ej: 100"
+                  value={minPickRate}
+                  onChange={(e) => setMinPickRate(e.target.value)}
+                  min="0"
+                />
+              </div>
+              {hasActiveFilters && (
                 <button
+                  type="button"
                   className="btn btn-secondary btn-sm mobile-clear-filters"
                   onClick={() => clearAllFilters({ closeMobile: true })}
                 >
-                  🗑️ Limpiar filtros
+                  Limpiar filtros
                 </button>
               )}
             </div>
@@ -1072,7 +1286,7 @@ export default function Heroes() {
             </div>
             <ul>
               <li>Usa términos más cortos o el nombre exacto del héroe</li>
-              <li>Prueba roles Carry, Tank, Support o Asesino</li>
+              <li>Prueba roles Carry, Tanque, Soporte o Asesino</li>
               <li>Desactiva favoritos/tags para ampliar resultados</li>
             </ul>
           </div>
@@ -1080,23 +1294,30 @@ export default function Heroes() {
       ) : (
         <>
           {viewMode === "compact" ? (
-            <div className="heroes-compact-virtual-wrap">
+            <div
+              className="heroes-compact-virtual-wrap"
+              ref={compactWrapRef}
+              style={{ "--heroes-compact-cols": compactLayout.cols }}
+            >
               <div className="heroes-compact-meta">
                 <span>
                   {heroList.length.toLocaleString("es-ES")} héroe
-                  {heroList.length === 1 ? "" : "s"} · vista compacta virtual
+                  {heroList.length === 1 ? "" : "s"} · vista compacta
                 </span>
               </div>
               <VirtualList
                 className="heroes-compact-virtual"
                 items={compactHeroRows}
-                itemHeight={COMPACT_ROW_HEIGHT}
-                height={Math.min(720, Math.max(280, compactHeroRows.length * COMPACT_ROW_HEIGHT))}
+                itemHeight={compactLayout.rowHeight}
+                height={Math.min(
+                  720,
+                  Math.max(280, compactHeroRows.length * compactLayout.rowHeight)
+                )}
                 emptyMessage="No hay héroes que coincidan con los filtros."
                 ariaLabel="Lista compacta de héroes"
                 getItemKey={(row, index) => row.map((h) => h.id).join("-") || index}
                 renderItem={(row) => (
-                  <div className="heroes-compact-row grid-compact">
+                  <div className="heroes-compact-row">
                     {row.map((hero) => (
                       <HeroCard
                         key={hero.id}
@@ -1155,7 +1376,7 @@ export default function Heroes() {
               onClick={handleGoToCompare}
               aria-label={`Comparar ${selectedHeroesForCompare.length} héroes seleccionados`}
             >
-              ⚖️ Comparar ({selectedHeroesForCompare.length})
+              Comparar ({selectedHeroesForCompare.length})
             </button>
           )}
 
@@ -1167,10 +1388,10 @@ export default function Heroes() {
 
       {/* Save Preset Modal */}
       {presetModalOpen && (
-        <div className="modal-overlay" onClick={() => setPresetModalOpen(false)}>
+        <div className="modal-overlay modal-enter" onClick={() => setPresetModalOpen(false)}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Guardar preset de filtros">
             <div className="modal-header">
-              <h3>💾 Guardar Vista</h3>
+              <h3>Guardar vista</h3>
               <button className="modal-close" onClick={() => setPresetModalOpen(false)} aria-label="Cerrar">
                 ✕
               </button>
@@ -1209,10 +1430,10 @@ export default function Heroes() {
 
       {/* Delete Preset Confirmation Modal */}
       {presetToDelete != null && (
-        <div className="modal-overlay" onClick={() => setPresetToDelete(null)}>
+        <div className="modal-overlay modal-enter" onClick={() => setPresetToDelete(null)}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Confirmar eliminación de preset">
             <div className="modal-header">
-              <h3>🗑️ Eliminar preset</h3>
+              <h3>Eliminar preset</h3>
               <button className="modal-close" onClick={() => setPresetToDelete(null)} aria-label="Cerrar">
                 ✕
               </button>
@@ -1237,11 +1458,21 @@ export default function Heroes() {
 
       {/* Tag Modal */}
       {tagModalOpen && (
-        <div className="modal-overlay" onClick={() => setTagModalOpen(false)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-overlay modal-enter" onClick={() => setTagModalOpen(false)}>
+          <div
+            className="modal-content"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Gestionar etiquetas"
+          >
             <div className="modal-header">
-              <h3>🏷️ Gestionar Tags</h3>
-              <button className="modal-close" onClick={() => setTagModalOpen(false)}>
+              <h3>Gestionar tags</h3>
+              <button
+                className="modal-close"
+                onClick={() => setTagModalOpen(false)}
+                aria-label="Cerrar"
+              >
                 ✕
               </button>
             </div>

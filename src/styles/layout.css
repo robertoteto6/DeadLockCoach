@@ -31,13 +31,13 @@
 
 .grid-heroes {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 24px;
 }
 
 .grid-items {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 24px;
 }
 
@@ -81,35 +81,6 @@
   font-size: 0.95rem;
 }
 
-/* ── Heroes Controls ── */
-.heroes-controls {
-  display: flex;
-  align-items: center;
-  gap: var(--space-lg);
-  margin-bottom: var(--space-lg);
-  flex-wrap: wrap;
-}
-
-.heroes-search {
-  max-width: 400px;
-  flex: 1;
-}
-
-.heroes-export-buttons {
-  display: flex;
-  gap: var(--space-sm);
-  margin-left: auto;
-}
-
-.heroes-role-filter,
-.heroes-fav-filter,
-.heroes-sort,
-.heroes-view-toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-}
-
 /* ── Advanced Search ── */
 .advanced-search-grid {
   display: grid;
@@ -138,7 +109,7 @@
   }
 
   .grid-items {
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   }
 }
 
@@ -165,29 +136,7 @@
   }
 
   .grid-items {
-    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  }
-
-  .heroes-controls {
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--space-md);
-  }
-
-  .heroes-search {
-    max-width: 100%;
-  }
-
-  .heroes-export-buttons {
-    justify-content: flex-start;
-  }
-
-  .heroes-role-filter,
-  .heroes-fav-filter,
-  .heroes-sort,
-  .heroes-view-toggle {
-    flex-direction: column;
-    align-items: stretch;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
   }
 
   .tabs {
@@ -276,7 +225,7 @@
   }
 
   .grid-items {
-    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .btn {

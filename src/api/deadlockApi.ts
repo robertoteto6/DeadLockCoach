@@ -76,15 +76,15 @@ export async function getItems(opts: RequestOpts = {}) {
 }
 
 export function getHeroImageUrl(hero: HeroLike | null | undefined) {
-  return hero?.images?.icon_hero_card || hero?.images?.icon_hero_card_webp || null;
+  return hero?.images?.icon_hero_card_webp || hero?.images?.icon_hero_card || null;
 }
 
 export function getHeroIconUrl(hero: HeroLike | null | undefined) {
-  return hero?.images?.icon_image_small || hero?.images?.icon_image_small_webp || null;
+  return hero?.images?.icon_image_small_webp || hero?.images?.icon_image_small || null;
 }
 
 export function getItemImageUrl(item: ItemLike | null | undefined) {
-  return item?.image || item?.image_webp || null;
+  return item?.image_webp || item?.image || null;
 }
 
 export async function getHeroWinRateHistory(heroId: string | number, opts: RequestOpts = {}) {

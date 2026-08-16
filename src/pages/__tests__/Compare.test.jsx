@@ -125,4 +125,17 @@ describe("Compare Page", () => {
     expect(bestCells.length).toBeGreaterThan(0);
     expect(worstCells.length).toBeGreaterThan(0);
   });
+
+  it("keeps selected heroes without stats in the comparison table", () => {
+    mockSearchParams.get.mockImplementation((key) => {
+      if (key === "heroes") return "1,99";
+      return null;
+    });
+
+    renderCompare();
+
+    expect(screen.getAllByText("Haze").length).toBeGreaterThan(0);
+    expect(screen.getByText("Héroe #99")).toBeInTheDocument();
+    expect(screen.getByText("Sin estadísticas")).toBeInTheDocument();
+  });
 });

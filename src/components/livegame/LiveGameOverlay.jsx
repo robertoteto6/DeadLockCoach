@@ -22,6 +22,9 @@ export default function LiveGameOverlay({
   onClose,
   purchasedItems = [],
   prediction,
+  priorityAction,
+  nextObjective,
+  focusTargets,
 }) {
   const [isMinimized, setIsMinimized] = useState(false);
   const [showItems, setShowItems] = useState(true);
@@ -175,14 +178,25 @@ export default function LiveGameOverlay({
         </div>
       )}
 
-      {/* Phase Tips */}
+      {/* Priority tip from the live coach */}
       <div className="overlay-tips">
-        <span className="tips-label">Consejo:</span>
+        <span className="tips-label">{priorityAction?.title || "Consejo"}:</span>
         <p className="tip-text">
-          {gamePhase === "early" && "Prioriza movilidad y sustain"}
-          {gamePhase === "mid" && "Agrúpate y controla objetivos"}
-          {gamePhase === "late" && "Teamfights decisivas - no te separes"}
+          {priorityAction?.body ||
+            (gamePhase === "early"
+              ? "Prioriza movilidad y sustain"
+              : gamePhase === "mid"
+                ? "Agrúpate y controla objetivos"
+                : "Teamfights decisivas - no te separes")}
         </p>
+        {nextObjective && (
+          <p className="tip-text overlay-objective">
+            Objetivo: {nextObjective.title}
+          </p>
+        )}
+        {focusTargets?.hunt && (
+          <p className="tip-text overlay-focus">Caza: {focusTargets.hunt.heroName}</p>
+        )}
       </div>
     </div>
   );

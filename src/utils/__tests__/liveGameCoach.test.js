@@ -1,8 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildCoachCallouts,
   buildCounterAnalysis,
+  buildFocusTargets,
   buildItemRecommendations,
   buildLiveGameCoachModel,
+  buildMatchRecap,
+  buildNextObjective,
+  buildPlayerForm,
+  buildRolePhaseGoals,
+  buildScoreboard,
+  buildWinCondition,
+  extractPurchasedItemIds,
+  inferLaneAssignments,
+  mergeLivePlayers,
   normalizeLivePlayers,
 } from "../liveGameCoach";
 
@@ -71,6 +82,7 @@ describe("buildCounterAnalysis", () => {
 
     expect(counters.find((counter) => counter.enemyName === "Abrams").threat).toBe("danger");
     expect(counters.find((counter) => counter.enemyName === "Seven").threat).toBe("advantage");
+    expect(counters.find((counter) => counter.enemyName === "Abrams").advice).toMatch(/Abrams/);
   });
 });
 
@@ -189,6 +201,81 @@ describe("buildLiveGameCoachModel", () => {
     expect(model.laneTips[0].opponentName).toBe("Abrams");
     expect(model.duoTip).toContain("Kelvin");
     expect(model.priorityAction.tone).toBe("danger");
+    expect(model.actionPlan.length).toBeGreaterThanOrEqual(2);
+    expect(model.laneSource).toBe("manual");
+    expect(model.winCondition?.title).toBeTruthy();
+    expect(model.nextObjective?.title).toBeTruthy();
+    expect(model.focusTargets.respect?.heroName).toBe("Abrams");
+    expect(model.callouts.length).toBeGreaterThan(0);
+  });
+
+  it("infers lane, items and scoreboard from live match fields", () => {
+    const model = buildLiveGameCoachModel({
+      matchData: {
+        ...matchData,
+        players: [
+          {
+            account_id: 101,
+            hero_id: 1,
+            team: "amber",
+            is_local: true,
+            assigned_lane: 1,
+            player_slot: 0,
+            kills: 2,
+            deaths: 1,
+            assists: 3,
+            net_worth: 8000,
+            items: [{ item_id: 10 }],
+          },
+          {
+            account_id: 102,
+            hero_id: 3,
+            team: "amber",
+            assigned_lane: 1,
+            player_slot: 1,
+            kills: 1,
+            deaths: 0,
+            net_worth: 7000,
+          },
+          {
+            account_id: 201,
+            hero_id: 2,
+            team: "sapphire",
+            assigned_lane: 1,
+            player_slot: 6,
+            kills: 4,
+            deaths: 2,
+            net_worth: 11000,
+          },
+          {
+            account_id: 202,
+            hero_id: 4,
+            team: "sapphire",
+            assigned_lane: 2,
+            player_slot: 8,
+            kills: 0,
+            deaths: 1,
+            net_worth: 5000,
+          },
+        ],
+      },
+      heroMap,
+      itemMap,
+      heroItemStats: [{ item_id: 10, wins: 55, matches: 100 }],
+      preferInferredLane: true,
+    });
+
+    expect(model.laneSource).toBe("auto");
+    expect(model.laneOpponents).toEqual(["Abrams"]);
+    expect(model.lanePartner).toBe("Kelvin");
+    expect(model.purchasedItems.map(String)).toContain("10");
+    expect(model.scoreboard).toMatchObject({
+      hasCombat: true,
+      hasEconomy: true,
+      myKills: 3,
+      enemyKills: 4,
+    });
+    expect(model.itemRecommendations[0].why).toBeTruthy();
   });
 
   it("supports spectator-focused match data without changing API shape", () => {
@@ -201,5 +288,132 @@ describe("buildLiveGameCoachModel", () => {
     expect(model.playerHero.name).toBe("Seven");
     expect(model.playerTeam).toBe("sapphire");
     expect(model.enemyTeam).toBe("amber");
+  });
+});
+
+describe("inferLaneAssignments", () => {
+  it("pairs teammates and enemies that share assigned_lane", () => {
+    const players = normalizeLivePlayers(
+      [
+        { hero_id: 1, team: "amber", assigned_lane: 2, is_local: true },
+        { hero_id: 3, team: "amber", assigned_lane: 2 },
+        { hero_id: 2, team: "sapphire", assigned_lane: 2 },
+        { hero_id: 4, team: "sapphire", assigned_lane: 3 },
+      ],
+      heroMap,
+      "amber"
+    );
+
+    expect(inferLaneAssignments(players, 1)).toMatchObject({
+      source: "lane",
+      partnerName: "Kelvin",
+      opponentNames: ["Abrams"],
+    });
+  });
+
+  it("falls back to player_slot pairs when lane is missing", () => {
+    const players = normalizeLivePlayers(
+      [
+        { hero_id: 1, team: "amber", player_slot: 0, is_local: true },
+        { hero_id: 3, team: "amber", player_slot: 1 },
+        { hero_id: 2, team: "sapphire", player_slot: 6 },
+        { hero_id: 4, team: "sapphire", player_slot: 8 },
+      ],
+      heroMap,
+      "amber"
+    );
+
+    expect(inferLaneAssignments(players, 1)).toMatchObject({
+      source: "slot",
+      partnerName: "Kelvin",
+      opponentNames: ["Abrams"],
+    });
+  });
+});
+
+describe("extractPurchasedItemIds", () => {
+  it("reads item ids from nested inventory shapes", () => {
+    const ids = extractPurchasedItemIds(
+      [{ hero_id: 1, is_local: true, items: [{ item_id: 10 }, 12], inventory: [{ id: 11 }] }],
+      1
+    );
+
+    expect(ids.map(String).sort()).toEqual(["10", "11", "12"]);
+  });
+});
+
+describe("mergeLivePlayers", () => {
+  it("keeps previous combat stats when a later poll omits them", () => {
+    const merged = mergeLivePlayers(
+      [{ account_id: 101, hero_id: 1, team: 0 }],
+      [{ account_id: 101, hero_id: 1, team: 0, kills: 5, net_worth: 9000 }]
+    );
+
+    expect(merged[0]).toMatchObject({
+      kills: 5,
+      netWorth: 9000,
+    });
+  });
+});
+
+describe("buildScoreboard", () => {
+  it("returns null without live combat or economy data", () => {
+    expect(buildScoreboard(normalizeLivePlayers(matchData.players, heroMap, "amber"), "amber")).toBeNull();
+  });
+});
+
+describe("role goals, objectives and focus", () => {
+  it("returns role-specific early goals for a carry", () => {
+    expect(buildRolePhaseGoals("carries", "early")[0]).toMatch(/last-hits/i);
+  });
+
+  it("picks the next objective from elapsed time", () => {
+    expect(buildNextObjective(120, "early").id).toBe("guardians");
+    expect(buildNextObjective(600, "mid").id).toBe("urn");
+    expect(buildNextObjective(1300, "late").id).toBe("patron");
+  });
+
+  it("marks a dangerous matchup as respect and a favorable one as hunt", () => {
+    const players = normalizeLivePlayers(matchData.players, heroMap, "amber");
+    const focus = buildFocusTargets({
+      players,
+      phase: "mid",
+      counterAnalysis: [
+        { enemyHeroId: 2, enemyName: "Abrams", threat: "danger", winRate: "20.0" },
+        { enemyHeroId: 4, enemyName: "Seven", threat: "advantage", winRate: "70.0" },
+      ],
+    });
+
+    expect(focus.respect.heroName).toBe("Abrams");
+    expect(focus.hunt.heroName).toBe("Seven");
+  });
+
+  it("flags a feeding local player", () => {
+    const form = buildPlayerForm([
+      { is_local: true, kills: 1, deaths: 6, assists: 1 },
+    ]);
+    expect(form.tone).toBe("warning");
+  });
+
+  it("builds a late losing win condition around picks", () => {
+    const wincon = buildWinCondition({
+      phase: "late",
+      playerHero: { name: "Haze" },
+      prediction: { winChance: 38 },
+    });
+    expect(wincon.title).toMatch(/pick/i);
+  });
+
+  it("creates a recap from a live model", () => {
+    const model = buildLiveGameCoachModel({
+      matchData,
+      heroMap,
+      itemMap,
+      laneOpponents: ["Abrams"],
+    });
+    const recap = buildMatchRecap(model, matchData);
+    expect(recap.heroName).toBe("Haze");
+    expect(recap.takeaways.length).toBeGreaterThan(0);
+    expect(buildCoachCallouts({ priorityAction: model.priorityAction }).length).toBeGreaterThan(0);
   });
 });

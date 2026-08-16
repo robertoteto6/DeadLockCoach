@@ -30,3 +30,48 @@
   color: var(--text-muted);
   letter-spacing: 0.04em;
 }
+
+.hero-card-skeleton {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-tertiary);
+}
+
+.hero-card-skeleton-media {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: 0;
+}
+
+.hero-card-skeleton-compact .hero-card-skeleton-media {
+  aspect-ratio: 1;
+}
+
+.hero-card-skeleton-overlay {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 12px 12px;
+  background: linear-gradient(to top, rgba(10, 10, 15, 0.72), transparent);
+}
+
+.item-card-skeleton {
+  pointer-events: none;
+  cursor: default;
+}
+
+.item-card-skeleton-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-sm);
+}
+
+.item-card-skeleton-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

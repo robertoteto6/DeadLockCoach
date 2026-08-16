@@ -2,8 +2,8 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import LiveGame from "../LiveGame";
 
-vi.mock("../../hooks/useLiveGame", () => ({
-  useLiveGame: () => ({
+const liveGameState = vi.hoisted(() => ({
+  current: {
     steamId: "",
     saveSteamId: vi.fn(),
     gameState: "idle",
@@ -19,7 +19,9 @@ vi.mock("../../hooks/useLiveGame", () => ({
     abilityOrderStats: [],
     heroItemStats: [],
     notifications: [],
+    addNotification: vi.fn(),
     dismissNotification: vi.fn(),
+    getRecentMatches: vi.fn(() => []),
     audioEnabled: true,
     toggleAudio: vi.fn(),
     spectatingMatchId: null,
@@ -28,14 +30,23 @@ vi.mock("../../hooks/useLiveGame", () => ({
     activeMatches: [],
     loadingActiveMatches: false,
     fetchActiveMatches: vi.fn(),
-  }),
+  },
+}));
+
+vi.mock("../../hooks/useLiveGame", () => ({
+  useLiveGame: () => liveGameState.current,
 }));
 
 vi.mock("../../context/DataContext", () => ({
   useData: () => ({
-    heroMap: {},
+    heroMap: {
+      1: { id: 1, name: "Haze" },
+      2: { id: 2, name: "Abrams" },
+    },
     heroStats: [],
-    itemMap: {},
+    itemMap: {
+      10: { id: 10, name: "Healbane", description: "Healing reduction" },
+    },
     heroesLoading: false,
     itemsLoading: false,
   }),
@@ -52,10 +63,48 @@ vi.mock("../../hooks/useFavorites", () => ({
 
 describe("LiveGame", () => {
   it("renders the Coach V2 idle experience", () => {
+    liveGameState.current = {
+      ...liveGameState.current,
+      steamId: "",
+      gameState: "idle",
+      matchData: null,
+      isInGame: false,
+    };
+
     render(<LiveGame />);
 
     expect(screen.getByRole("heading", { name: "Juego en Directo" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Tu cuenta de Steam" })).toBeInTheDocument();
     expect(screen.getByText("Configura tu cuenta para empezar")).toBeInTheDocument();
+  });
+
+  it("renders the live coach plan when a match is active", () => {
+    liveGameState.current = {
+      ...liveGameState.current,
+      steamId: "400239835",
+      gameState: "in_game",
+      isInGame: true,
+      getElapsedTime: vi.fn(() => "3:20"),
+      getGamePhase: vi.fn(() => "early"),
+      matchData: {
+        matchId: 99,
+        playerTeam: "amber",
+        playerHeroId: 1,
+        duration: 200,
+        players: [
+          { account_id: 1, hero_id: 1, team: "amber", is_local: true, assigned_lane: 1 },
+          { account_id: 2, hero_id: 2, team: "sapphire", assigned_lane: 1 },
+        ],
+      },
+      heroItemStats: [{ item_id: 10, wins: 60, matches: 100 }],
+    };
+
+    render(<LiveGame />);
+
+    expect(screen.getByRole("heading", { name: "Haze" })).toBeInTheDocument();
+    expect(screen.getByText("Que hacer ahora")).toBeInTheDocument();
+    expect(screen.getByText("Equipos y linea")).toBeInTheDocument();
+    expect(screen.getByText("Como se gana esto")).toBeInTheDocument();
+    expect(screen.getByText("Siguiente objetivo")).toBeInTheDocument();
   });
 });

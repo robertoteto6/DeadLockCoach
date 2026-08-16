@@ -1,4 +1,6 @@
 import { getHeroImageUrl } from "../../api/deadlockApi";
+import { getHeroRoleLabel } from "../../utils/coachingEngine";
+import { formatCompactNumber } from "../../utils/shared";
 import { ShieldIcon, SwordIcon, UsersIcon } from "../common/Icon";
 
 export default function TeamBoard({
@@ -7,7 +9,12 @@ export default function TeamBoard({
   onToggleLanePartner,
   onSelectCoachedHero,
 }) {
-  const { teamCompositions, playerTeam, laneOpponents, lanePartner } = model;
+  const { teamCompositions, playerTeam, laneOpponents, lanePartner, laneSource, focusTargets, counterAnalysis } =
+    model;
+  const laneHint =
+    laneSource === "auto"
+      ? "Linea detectada. Pulsa un retrato para ajustar."
+      : "Marca rivales de linea o tu duo";
 
   return (
     <section className="team-board-panel">
@@ -16,7 +23,7 @@ export default function TeamBoard({
           <UsersIcon />
           <h2>Equipos y linea</h2>
         </div>
-        <span>Marca rivales de linea o tu duo</span>
+        <span>{laneHint}</span>
       </div>
 
       <div className="team-board-grid">
@@ -27,6 +34,8 @@ export default function TeamBoard({
           isPlayerTeam={playerTeam === "amber"}
           laneOpponents={laneOpponents}
           lanePartner={lanePartner}
+          focusTargets={focusTargets}
+          counterAnalysis={counterAnalysis}
           onToggleLaneOpponent={onToggleLaneOpponent}
           onToggleLanePartner={onToggleLanePartner}
           onSelectCoachedHero={onSelectCoachedHero}
@@ -38,6 +47,8 @@ export default function TeamBoard({
           isPlayerTeam={playerTeam === "sapphire"}
           laneOpponents={laneOpponents}
           lanePartner={lanePartner}
+          focusTargets={focusTargets}
+          counterAnalysis={counterAnalysis}
           onToggleLaneOpponent={onToggleLaneOpponent}
           onToggleLanePartner={onToggleLanePartner}
           onSelectCoachedHero={onSelectCoachedHero}
@@ -54,6 +65,8 @@ function TeamColumn({
   isPlayerTeam,
   laneOpponents,
   lanePartner,
+  focusTargets,
+  counterAnalysis = [],
   onToggleLaneOpponent,
   onToggleLanePartner,
   onSelectCoachedHero,
@@ -69,12 +82,22 @@ function TeamColumn({
         {players.map((player) => {
           const selectedOpponent = laneOpponents.includes(player.heroName);
           const selectedPartner = lanePartner === player.heroName;
+          const isHunt = focusTargets?.hunt?.heroName === player.heroName;
+          const isRespect = focusTargets?.respect?.heroName === player.heroName;
+          const matchup = counterAnalysis.find((entry) => String(entry.enemyHeroId) === String(player.hero_id));
+          const kda =
+            player.kills != null || player.deaths != null
+              ? `${player.kills ?? 0}/${player.deaths ?? 0}/${player.assists ?? 0}`
+              : null;
+          const souls = player.netWorth != null ? formatCompactNumber(player.netWorth) : null;
           return (
             <article
               key={`${player.team}-${player.hero_id}-${player.account_id || player.player_slot || player.heroName}`}
               className={`team-board-player ${player.is_local ? "is-local" : ""} ${
                 selectedOpponent ? "is-lane-opponent" : ""
-              } ${selectedPartner ? "is-lane-partner" : ""}`}
+              } ${selectedPartner ? "is-lane-partner" : ""} ${isHunt ? "is-hunt" : ""} ${
+                isRespect ? "is-respect" : ""
+              }`}
             >
               <button
                 className="team-board-hero-button"
@@ -96,7 +119,19 @@ function TeamColumn({
                 )}
                 <span>
                   <strong>{player.heroName}</strong>
-                  <small>{player.heroRole}</small>
+                  <small>{getHeroRoleLabel(player.heroRole || player.heroName)}</small>
+                  {(kda || souls || selectedOpponent || selectedPartner) && (
+                    <small className="team-board-player-meta">
+                      {kda}
+                      {kda && souls ? " · " : ""}
+                      {souls ? `${souls} almas` : ""}
+                      {selectedOpponent ? " · Linea" : ""}
+                      {selectedPartner ? " · Duo" : ""}
+                      {isHunt ? " · Cazar" : ""}
+                      {isRespect ? " · Respetar" : ""}
+                      {matchup ? ` · ${matchup.winRate}%` : ""}
+                    </small>
+                  )}
                 </span>
               </button>
 

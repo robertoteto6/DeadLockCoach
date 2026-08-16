@@ -3,6 +3,7 @@ import { useAchievements, ACHIEVEMENTS } from "../hooks/useAchievements";
 import { useData } from "../context/DataContext";
 import Breadcrumb from "../components/common/Breadcrumb";
 import { asArray } from "../utils/shared";
+import { TrophyIcon } from "../components/common/Icon";
 import "./Achievements.css";
 
 export default function Achievements() {
@@ -51,9 +52,12 @@ export default function Achievements() {
     <div className="page-content animate-in">
       <Breadcrumb items={[{ label: "Logros" }]} />
       
-      <div className="page-header">
-        <div>
-          <h1>🏆 Logros y Progreso</h1>
+      <div className="catalog-header">
+        <div className="catalog-heading">
+          <h1>
+            <TrophyIcon className="catalog-title-icon" />
+            Logros
+          </h1>
           <p>Supera desafíos en la app para mejorar tu nivel como entrenador de Deadlock.</p>
         </div>
       </div>

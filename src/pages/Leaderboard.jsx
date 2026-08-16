@@ -16,6 +16,7 @@ import ImageWithFallback from "../components/common/ImageWithFallback";
 import { exportLeaderboard } from "../utils/exportData";
 import { asArray, asNamedEntityList } from "../utils/shared";
 import { fuzzySearch } from "../utils/fuzzySearch";
+import { TrophyIcon, SearchIcon } from "../components/common/Icon";
 import "./Leaderboard.css";
 
 const REGIONS = [
@@ -184,29 +185,34 @@ export default function Leaderboard() {
   return (
     <div className="page-content animate-in">
       <Breadcrumb items={[{ label: "Leaderboard" }]} />
-      <div className="page-header">
-        <h1>🏆 Leaderboard</h1>
-        <p>Clasificación global de los mejores jugadores de Deadlock.</p>
+      <div className="catalog-header">
+        <div className="catalog-heading">
+          <h1>
+            <TrophyIcon className="catalog-title-icon" />
+            Clasificación
+          </h1>
+          <p>Clasificación global de los mejores jugadores de Deadlock.</p>
+        </div>
       </div>
 
-      <div className="tabs leaderboard-view-tabs" role="tablist" aria-label="Tipo de leaderboard">
+      <div className="catalog-chip-group leaderboard-view-tabs" role="tablist" aria-label="Tipo de leaderboard">
         <button
           type="button"
           role="tab"
           aria-selected={viewMode === "global"}
-          className={`tab ${viewMode === "global" ? "active" : ""}`}
+          className={`catalog-chip ${viewMode === "global" ? "is-active" : ""}`}
           onClick={setViewGlobal}
         >
-          🌍 Global
+          Global
         </button>
         <button
           type="button"
           role="tab"
           aria-selected={viewMode === "hero"}
-          className={`tab ${viewMode === "hero" ? "active" : ""}`}
+          className={`catalog-chip ${viewMode === "hero" ? "is-active" : ""}`}
           onClick={setViewHero}
         >
-          🦸 Por Héroe
+          Por héroe
         </button>
       </div>
 
@@ -215,15 +221,18 @@ export default function Leaderboard() {
           <label className="hero-selector-label" htmlFor="leaderboard-hero-search">
             Selecciona un héroe para ver su leaderboard específico:
           </label>
-          <input
-            id="leaderboard-hero-search"
-            type="search"
-            className="input leaderboard-hero-search"
-            placeholder="🔍 Filtrar héroes..."
-            value={heroSearch}
-            onChange={(e) => setHeroSearch(e.target.value)}
-            aria-label="Filtrar héroes del leaderboard"
-          />
+          <div className="catalog-search-wrap">
+            <SearchIcon className="catalog-search-icon" size={16} />
+            <input
+              id="leaderboard-hero-search"
+              type="search"
+              className="input catalog-search leaderboard-hero-search"
+              placeholder="Filtrar héroes..."
+              value={heroSearch}
+              onChange={(e) => setHeroSearch(e.target.value)}
+              aria-label="Filtrar héroes del leaderboard"
+            />
+          </div>
           {selectedHeroData && (
             <p className="hero-selector-selected">
               Seleccionado: <strong>{selectedHeroData.name}</strong>

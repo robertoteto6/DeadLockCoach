@@ -104,7 +104,7 @@ vi.mock("../../components/common/Breadcrumb", () => ({
 }));
 
 vi.mock("../../components/common/Pagination", () => ({
-  default: () => null,
+  default: () => <div data-testid="items-pagination">pagination</div>,
 }));
 
 vi.mock("../../components/common/ItemCard", () => ({
@@ -174,5 +174,15 @@ describe("Items page", () => {
     await waitFor(() => {
       expect(screen.getByText("Headshot Booster")).toBeInTheDocument();
     });
+  });
+
+  it("renders grid cards with pagination outside the grid", () => {
+    renderItems();
+    fireEvent.click(screen.getByRole("button", { name: /Vista de cuadrícula/i }));
+
+    const grid = document.querySelector(".grid-items");
+    expect(grid).toBeInTheDocument();
+    expect(screen.getByText("Headshot Booster")).toBeInTheDocument();
+    expect(grid.querySelector('[data-testid="items-pagination"]')).toBeNull();
   });
 });

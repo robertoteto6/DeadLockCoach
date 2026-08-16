@@ -18,5 +18,8 @@
 /* Layout & Responsive Styles */
 @import './styles/layout.css';
 
+/* Shared catalog chrome (headers, toolbars, chips) */
+@import './styles/catalog.css';
+
 /* Utility Classes */
 @import './styles/utilities.css';

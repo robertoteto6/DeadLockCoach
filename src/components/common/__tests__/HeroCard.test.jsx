@@ -86,6 +86,13 @@ describe("HeroCard", () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
+  it("applies the cinematic role accent class", () => {
+    render(<HeroCard hero={hero} stats={stats} />);
+    expect(document.querySelector(".hero-card--carries")).toBeInTheDocument();
+    expect(screen.getByText("Carry")).toBeInTheDocument();
+    expect(screen.getByText("55.0%")).toBeInTheDocument();
+  });
+
   it("keeps favorite clicks isolated while compare mode is active", () => {
     const onCompareToggle = vi.fn();
     render(
@@ -102,5 +109,14 @@ describe("HeroCard", () => {
 
     expect(mocks.toggleHero).toHaveBeenCalledWith(hero.id);
     expect(onCompareToggle).not.toHaveBeenCalled();
+  });
+
+  it("applies the compact class and tag button when requested", () => {
+    const onManageTags = vi.fn();
+    render(<HeroCard hero={hero} stats={stats} compact onManageTags={onManageTags} />);
+
+    expect(document.querySelector(".hero-card--compact")).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Gestionar etiquetas de Haze"));
+    expect(onManageTags).toHaveBeenCalledWith(hero.id);
   });
 });

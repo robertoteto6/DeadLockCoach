@@ -62,7 +62,9 @@ export function WinRateIndicator({ winRate, size = 'md' }) {
   const style = sizeClasses[size] || sizeClasses.md;
 
   return (
-    <Tooltip content={`Win Rate: ${winRate >= 50 ? 'Por encima del promedio' : 'Por debajo del promedio'}`}>
+    <Tooltip
+      content={`Tasa de victoria: ${winRate >= 50 ? "Por encima del promedio" : "Por debajo del promedio"}`}
+    >
       <span
         className={`winrate-indicator ${winRate >= 50 ? 'positive' : 'negative'}`}
         style={style}

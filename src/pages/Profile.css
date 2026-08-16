@@ -8,9 +8,13 @@
   gap: var(--space-md);
 }
 
-.profile-search-input {
+.profile-search-wrap {
   flex: 1;
   max-width: 500px;
+}
+
+.profile-search-input {
+  width: 100%;
 }
 
 .profile-quick-access {
@@ -319,6 +323,23 @@
   transition: all 0.2s ease;
 }
 
+.social-row-button {
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.social-row-button:disabled {
+  cursor: default;
+}
+
+.social-row-button:focus-visible {
+  outline: 2px solid var(--accent-amber);
+  outline-offset: 2px;
+}
+
 .social-row:hover {
   background: rgba(255, 255, 255, 0.04);
   transform: translateX(4px);
@@ -329,6 +350,12 @@
   height: 32px;
   border-radius: var(--radius-sm);
   object-fit: cover;
+  flex-shrink: 0;
+}
+
+.social-hero-img-placeholder {
+  display: inline-block;
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .social-hero-name {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useData } from "../context/DataContext";
 import { useFavorites } from "../hooks/useFavorites";
 import { useLiveGame } from "../hooks/useLiveGame";
@@ -8,11 +8,12 @@ import LiveGameHeader from "../components/livegame/LiveGameHeader";
 import LiveGameOverlay from "../components/livegame/LiveGameOverlay";
 import LiveMatchCoach from "../components/livegame/LiveMatchCoach";
 import ToastNotifications from "../components/livegame/ToastNotifications";
-import { buildLiveGameCoachModel } from "../utils/liveGameCoach";
+import { buildLiveGameCoachModel, buildMatchRecap } from "../utils/liveGameCoach";
 import { readStorageJSON, writeStorageJSON } from "../utils/shared";
 import "./LiveGame.css";
 
 const LIVE_COACH_SESSION_KEY = "deadlockcoach_live_coach_session";
+const LAST_RECAP_KEY = "deadlockcoach_last_coach_recap";
 
 const LIVE_SESSION_MAX_AGE_MS = 4 * 60 * 60 * 1000; // 4 hours
 
@@ -46,14 +47,15 @@ export default function LiveGame() {
     lastUpdated,
     refresh,
     getElapsedTime,
-    getGamePhase,
     isInGame,
     isSearching,
     counterStats,
     abilityOrderStats,
     heroItemStats,
     notifications,
+    addNotification,
     dismissNotification,
+    getRecentMatches,
     audioEnabled,
     toggleAudio,
     spectatingMatchId,
@@ -90,6 +92,11 @@ export default function LiveGame() {
     matchId: savedSession?.matchId ?? null,
     heroName: savedSession?.lanePartnerName ?? null,
   }));
+  const [laneTouchedState, setLaneTouchedState] = useState(() => ({
+    matchId: savedSession?.matchId ?? null,
+    touched:
+      Boolean(savedSession?.lanePartnerName) || (savedSession?.laneOpponentNames?.length ?? 0) > 0,
+  }));
 
   const currentMatchId = matchData?.matchId ?? null;
   const purchasedItems = useMemo(
@@ -104,6 +111,9 @@ export default function LiveGame() {
     () => (lanePartnerState.matchId === currentMatchId ? lanePartnerState.heroName : null),
     [currentMatchId, lanePartnerState]
   );
+  const laneTouched =
+    laneTouchedState.matchId === currentMatchId ? laneTouchedState.touched : false;
+  const lastPriorityRef = useRef(null);
 
   // Persist coach checklist / lane marks for the current match across reloads
   useEffect(() => {
@@ -140,7 +150,7 @@ export default function LiveGame() {
         laneOpponents,
         lanePartner,
         itemCategory,
-        phase: getGamePhase(),
+        preferInferredLane: !laneTouched,
       }),
     [
       matchData,
@@ -154,9 +164,39 @@ export default function LiveGame() {
       laneOpponents,
       lanePartner,
       itemCategory,
-      getGamePhase,
+      laneTouched,
     ]
   );
+
+  useEffect(() => {
+    if (!isInGame || !model.hasMatch) {
+      lastPriorityRef.current = null;
+      return;
+    }
+    const title = model.priorityAction?.title;
+    if (!title) return;
+    if (lastPriorityRef.current === null) {
+      lastPriorityRef.current = title;
+      return;
+    }
+    if (lastPriorityRef.current === title) return;
+    lastPriorityRef.current = title;
+    addNotification({
+      type:
+        model.priorityAction.tone === "danger"
+          ? "warning"
+          : model.priorityAction.tone === "advantage"
+            ? "success"
+            : "info",
+      title: "Nuevo consejo",
+      message: title,
+    });
+  }, [addNotification, isInGame, model.hasMatch, model.priorityAction]);
+
+  useEffect(() => {
+    if (!model.hasMatch || !matchData?.matchId) return;
+    writeStorageJSON(LAST_RECAP_KEY, buildMatchRecap(model, matchData));
+  }, [matchData, model]);
 
   useEffect(() => {
     const handleKeys = (event) => {
@@ -231,6 +271,7 @@ export default function LiveGame() {
 
   const handleToggleLaneOpponent = (player) => {
     if (!player.isEnemy) return;
+    setLaneTouchedState({ matchId: currentMatchId, touched: true });
 
     setLaneOpponentsState((previous) => {
       const heroNames = previous.matchId === currentMatchId ? previous.heroNames : [];
@@ -250,6 +291,7 @@ export default function LiveGame() {
 
   const handleToggleLanePartner = (player) => {
     if (player.isEnemy || player.hero_id === matchData?.playerHeroId) return;
+    setLaneTouchedState({ matchId: currentMatchId, touched: true });
 
     setLanePartnerState((previous) => {
       const partner = previous.matchId === currentMatchId ? previous.heroName : null;
@@ -262,7 +304,9 @@ export default function LiveGame() {
 
   const handleSelectCoachedHero = (player) => {
     setCoachedHeroId(player.hero_id);
+    setLaneTouchedState({ matchId: currentMatchId, touched: false });
     setLanePartnerState({ matchId: currentMatchId, heroName: null });
+    setLaneOpponentsState({ matchId: currentMatchId, heroNames: [] });
   };
 
   const handleSpectateMatch = (match) => {
@@ -324,6 +368,12 @@ export default function LiveGame() {
           activeMatches={activeMatches}
           loadingActiveMatches={loadingActiveMatches}
           heroMap={heroMap}
+          recentMatches={getRecentMatches()}
+          lastRecap={
+            model.hasMatch && matchData
+              ? buildMatchRecap(model, matchData)
+              : readStorageJSON(LAST_RECAP_KEY, null)
+          }
           onEdit={() => setIsEditing(true)}
           onCancel={() => setIsEditing(false)}
           onSubmitSteamId={handleSubmitSteamId}
@@ -347,6 +397,9 @@ export default function LiveGame() {
           getGamePhase={() => model.phase}
           purchasedItems={model.purchasedItems}
           prediction={model.prediction}
+          priorityAction={model.priorityAction}
+          nextObjective={model.nextObjective}
+          focusTargets={model.focusTargets}
           onExpand={() => setOverlayMode(false)}
           onClose={() => setOverlayMode(false)}
         />

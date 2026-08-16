@@ -44,6 +44,10 @@
   gap: var(--space-lg);
   margin-bottom: var(--space-xl);
   flex-wrap: wrap;
+  padding: var(--space-md);
+  background: color-mix(in srgb, var(--bg-primary) 88%, transparent);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
 }
 
 .builds-controls-left {

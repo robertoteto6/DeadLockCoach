@@ -18,6 +18,7 @@ import {
   writeStorage,
   writeStorageJSON,
 } from '../utils/shared';
+import { enrichLivePlayer, mergeLivePlayers } from '../utils/liveGameCoach';
 
 const POLLING_INTERVAL_FAST = 5000;
 const POLLING_INTERVAL_SLOW = 15000;
@@ -26,6 +27,7 @@ const POLLING_INTERVAL_HIDDEN = 60000;
 const ACTIVE_MATCHES_INTERVAL = 30000;
 const ACTIVE_MATCHES_INTERVAL_HIDDEN = 90000;
 const EARLY_GAME_THRESHOLD = 120;
+const METADATA_REFRESH_MS = 45000;
 
 function isDocumentHidden() {
   return typeof document !== "undefined" && document.hidden === true;
@@ -122,6 +124,7 @@ export function useLiveGame() {
   const gameStateRef = useRef(gameState);
   const resolvedSteamIdRef = useRef(resolvedSteamId);
   const lastAnalyzedHeroRef = useRef(null);
+  const lastMetadataFetchRef = useRef(0);
   const gameEndTimeoutRef = useRef(null);
 
   useEffect(() => { matchDataRef.current = matchData; }, [matchData]);
@@ -354,6 +357,7 @@ export function useLiveGame() {
     const isCurrent = () => abortRef.current === controller && !controller.signal.aborted;
 
     const finishCurrentMatch = () => {
+      lastMetadataFetchRef.current = 0;
       const currentMatch = matchDataRef.current;
       if (!currentMatch || gameStateRef.current !== 'in_game') {
         setGameState('idle');
@@ -427,8 +431,12 @@ export function useLiveGame() {
         String(matchDataRef.current?.matchId) === String(latestMatchId)
           ? matchDataRef.current
           : null;
+      if (!previousMatch) lastMetadataFetchRef.current = 0;
+
       let matchDetails = activeMatch || {};
-      if (!previousMatch) {
+      const shouldRefreshMetadata =
+        !previousMatch || Date.now() - lastMetadataFetchRef.current >= METADATA_REFRESH_MS;
+      if (shouldRefreshMetadata) {
         try {
           const metadataResponse = await getMatchMetadata(latestMatchId, {
             signal: controller.signal,
@@ -436,9 +444,11 @@ export function useLiveGame() {
             retries: 0,
           });
           if (!isCurrent()) return null;
+          lastMetadataFetchRef.current = Date.now();
           matchDetails = unwrapMatchMetadata(metadataResponse) || activeMatch || {};
         } catch (metadataError) {
           if (isAbortError(metadataError) || !isCurrent()) return null;
+          lastMetadataFetchRef.current = Date.now();
           if (metadataError?.status !== 429) throw metadataError;
           addNotification({
             type: 'info',
@@ -454,13 +464,11 @@ export function useLiveGame() {
         return null;
       }
 
-      const players = Array.isArray(matchDetails.players)
-        ? matchDetails.players
-        : Array.isArray(previousMatch?.players)
-          ? previousMatch.players
-        : Array.isArray(activeMatch?.players)
-          ? activeMatch.players
-          : [];
+      const players = mergeLivePlayers(
+        matchDetails.players,
+        previousMatch?.players,
+        activeMatch?.players
+      );
       let localPlayer = null;
       if (spectatingMatchId) {
         if (coachedHeroId !== null && coachedHeroId !== undefined) {
@@ -474,13 +482,15 @@ export function useLiveGame() {
 
       const resolvedCoachedHeroId = coachedHeroId ?? localPlayer?.hero_id ?? null;
       const playerTeam = normalizeTeam(localPlayer?.team);
-      const playersWithLocal = players.map((player) => ({
-        ...player,
-        is_local: spectatingMatchId
-          ? String(player.hero_id) === String(resolvedCoachedHeroId)
-          : String(player.account_id) === String(currentResolvedId) ||
-            String(player.steam_id) === String(currentResolvedId),
-      }));
+      const playersWithLocal = players.map((player) =>
+        enrichLivePlayer({
+          ...player,
+          is_local: spectatingMatchId
+            ? String(player.hero_id) === String(resolvedCoachedHeroId)
+            : String(player.account_id) === String(currentResolvedId) ||
+              String(player.steam_id) === String(currentResolvedId),
+        })
+      );
       const duration =
         normalizeDuration(matchDetails) ||
         normalizeDuration(activeMatch) ||
@@ -694,6 +704,7 @@ export function useLiveGame() {
     abilityOrderStats,
     heroItemStats,
     notifications,
+    addNotification,
     dismissNotification,
     getRecentMatches,
     audioEnabled: audio.enabled,

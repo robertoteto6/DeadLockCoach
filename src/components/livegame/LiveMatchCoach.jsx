@@ -1,5 +1,6 @@
 import { getHeroImageUrl } from "../../api/deadlockApi";
 import { getHeroRoleLabel } from "../../utils/coachingEngine";
+import { formatCompactNumber } from "../../utils/shared";
 import CoachActionPanel from "./CoachActionPanel";
 import ItemChecklist from "./ItemChecklist";
 import TeamBoard from "./TeamBoard";
@@ -17,6 +18,7 @@ export default function LiveMatchCoach({
 }) {
   const localPlayer = model.players.find((player) => player.is_local);
   const roleLabel = getHeroRoleLabel(localPlayer?.heroRole || model.playerHero?.name);
+  const scoreboard = model.scoreboard;
 
   return (
     <section className="live-match-coach" aria-label="Asistente de partida en directo">
@@ -46,9 +48,36 @@ export default function LiveMatchCoach({
             {model.playerHero
               ? `Rol estimado: ${roleLabel}`
               : "Esperando datos completos del héroe."}
+            {model.laneSource === "auto" ? " · Línea detectada automáticamente." : ""}
           </p>
+          {scoreboard && (
+            <p className="live-hero-scoreline">
+              {scoreboard.hasCombat
+                ? `Kills ${scoreboard.myKills}-${scoreboard.enemyKills}`
+                : ""}
+              {scoreboard.hasCombat && scoreboard.hasEconomy ? " · " : ""}
+              {scoreboard.hasEconomy
+                ? `Almas ${scoreboard.soulLead >= 0 ? "+" : ""}${formatCompactNumber(scoreboard.soulLead)}`
+                : ""}
+            </p>
+          )}
+          {model.winCondition && (
+            <p className="live-hero-wincon">
+              <strong>{model.winCondition.title}.</strong> {model.nextObjective ? ` ${model.nextObjective.title}.` : ""}
+            </p>
+          )}
         </div>
       </section>
+
+      {model.callouts?.length > 0 && (
+        <ul className="live-callout-strip" aria-label="Avisos del coach">
+          {model.callouts.map((callout) => (
+            <li key={callout.id} className={`live-callout ${callout.tone || "neutral"}`}>
+              {callout.text}
+            </li>
+          ))}
+        </ul>
+      )}
 
       <div className="live-coach-layout">
         <div className="live-coach-main-column">

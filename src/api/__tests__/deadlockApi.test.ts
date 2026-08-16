@@ -38,6 +38,23 @@ describe("deadlockApi compatibility exports", () => {
     expect(deadlockApi.getPatchesBigDays).toEqual(expect.any(Function));
   });
 
+  it("prefers webp assets for hero and item images", () => {
+    expect(
+      deadlockApi.getHeroImageUrl({
+        images: {
+          icon_hero_card: "hero.png",
+          icon_hero_card_webp: "hero.webp",
+        },
+      })
+    ).toBe("hero.webp");
+    expect(
+      deadlockApi.getItemImageUrl({
+        image: "item.png",
+        image_webp: "item.webp",
+      })
+    ).toBe("item.webp");
+  });
+
   it("builds asset URLs with default language", async () => {
     const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => okJson([]));
     vi.stubGlobal("fetch", fetchMock);

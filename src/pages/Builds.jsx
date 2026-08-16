@@ -11,6 +11,7 @@ import Breadcrumb from "../components/common/Breadcrumb";
 import useKeyboardShortcuts from "../hooks/useKeyboardShortcuts";
 import { asArray } from "../utils/shared";
 import { getBuildItems } from "../components/common/buildHelpers";
+import { ClipboardIcon } from "../components/common/Icon";
 import "./Builds.css";
 
 const ROLE_MAP = {
@@ -20,23 +21,6 @@ const ROLE_MAP = {
   assassins: { label: "Asesino", badge: "badge-weapon", color: "var(--accent-red)", icon: "🗡️" },
   unknown: { label: "Flexible", badge: "badge-spirit", color: "var(--text-muted)", icon: "❔" },
 };
-
-function BuildIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      width="48"
-      height="48"
-    >
-      <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
-    </svg>
-  );
-}
 
 function GridIcon() {
   return (
@@ -259,12 +243,12 @@ export default function Builds() {
     <div className="page-content animate-in">
       <Breadcrumb items={[{ label: "Builds" }]} />
       {pageError && <ErrorMessage error={pageError} onRetry={retryBuildsBase} />}
-      <div className="builds-page-header">
-        <div className="builds-header-icon">
-          <BuildIcon />
-        </div>
-        <div className="builds-header-content">
-          <h1>Builds</h1>
+      <div className="catalog-header">
+        <div className="catalog-heading">
+          <h1>
+            <ClipboardIcon className="catalog-title-icon" />
+            Builds
+          </h1>
           <p>Explora builds creados por la comunidad para cada héroe.</p>
         </div>
       </div>
@@ -287,27 +271,27 @@ export default function Builds() {
             ))}
           </select>
 
-          <div className="builds-tabs">
+          <div className="catalog-chip-group" role="group" aria-label="Ordenar builds">
             <button
-              className={`tab ${sortBy === "weekly_favorites" ? "active" : ""}`}
+              type="button"
+              className={`catalog-chip ${sortBy === "weekly_favorites" ? "is-active" : ""}`}
               onClick={() => setSortBy("weekly_favorites")}
             >
-              <span className="tab-icon">🔥</span>
-              <span className="tab-label">Tendencias</span>
+              Tendencias
             </button>
             <button
-              className={`tab ${sortBy === "favorites" ? "active" : ""}`}
+              type="button"
+              className={`catalog-chip ${sortBy === "favorites" ? "is-active" : ""}`}
               onClick={() => setSortBy("favorites")}
             >
-              <span className="tab-icon">⭐</span>
-              <span className="tab-label">Favoritos</span>
+              Favoritos
             </button>
             <button
-              className={`tab ${sortBy === "updated_at" ? "active" : ""}`}
+              type="button"
+              className={`catalog-chip ${sortBy === "updated_at" ? "is-active" : ""}`}
               onClick={() => setSortBy("updated_at")}
             >
-              <span className="tab-icon">🕐</span>
-              <span className="tab-label">Recientes</span>
+              Recientes
             </button>
           </div>
           <kbd title="Presiona 'S' para cambiar orden" style={{ marginLeft: '6px', fontSize: '0.75em', padding: '2px 5px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '3px', color: 'var(--text-muted)', fontFamily: 'monospace', alignSelf: 'center' }}>S</kbd>
@@ -654,7 +638,7 @@ export default function Builds() {
                   </div>
                   <div className="builds-compare-totals">
                     <span className="label">Costo Total</span>
-                    <span className="val">{data.totalCost.toLocaleString()} souls</span>
+                    <span className="val">{data.totalCost.toLocaleString()} almas</span>
                   </div>
                 </div>
               ))}

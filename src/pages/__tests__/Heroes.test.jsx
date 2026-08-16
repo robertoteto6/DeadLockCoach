@@ -49,6 +49,7 @@ vi.mock("../../context/DataContext", () => ({
 vi.mock("../../hooks/useFavorites", () => ({
   useFavorites: () => ({
     favorites: { heroes: [], builds: [], items: [] },
+    isHeroFavorite: () => false,
   }),
 }));
 
@@ -132,6 +133,8 @@ describe("Heroes page", () => {
     expect(screen.getByText("Haze")).toBeInTheDocument();
     expect(screen.getByText("Abrams")).toBeInTheDocument();
     expect(screen.getByText("Lash")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Carry" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Tanque" })).toBeInTheDocument();
   });
 
   it("navigates to hero detail when a card is clicked", () => {
@@ -142,7 +145,7 @@ describe("Heroes page", () => {
 
   it("shows empty state with assassin quick filter when nothing matches", async () => {
     renderHeroes();
-    const search = screen.getByPlaceholderText(/buscar/i);
+    const search = screen.getByLabelText(/buscar héroe/i);
     fireEvent.change(search, { target: { value: "zzzz-no-existe" } });
 
     await waitFor(() => {
@@ -155,5 +158,13 @@ describe("Heroes page", () => {
     await waitFor(() => {
       expect(screen.getByText("Lash")).toBeInTheDocument();
     });
+  });
+
+  it("marks the grid view toggle as pressed", () => {
+    renderHeroes();
+    expect(screen.getByRole("button", { name: /Vista de cuadrícula/i })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
   });
 });

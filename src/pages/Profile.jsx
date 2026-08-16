@@ -13,7 +13,6 @@ import {
   getMMRDistribution,
   getPlayerEnemyStats,
   getPlayerMateStats,
-  getHeroImageUrl,
   getPlayerRankPredict,
   getPlayerRankPredictImageUrl,
   getPlayerAccountStats,
@@ -25,12 +24,17 @@ import { ApiError } from "../api/errors";
 import { WinRateIndicator } from "../components/common/StatBar";
 import { LoadingSpinner } from "../components/common/LoadingSkeleton";
 import Breadcrumb from "../components/common/Breadcrumb";
+import { UserIcon, SearchIcon } from "../components/common/Icon";
 import { exportPlayerStats } from "../utils/exportData";
 import { useToast } from "../components/common/Toast";
 import { asArray, getMatchCount, readStorage, writeStorage } from "../utils/shared";
 import "./Profile.css";
 
 const LAST_PROFILE_KEY = "deadlockcoach_last_profile_id";
+
+function getSocialAccountId(entry) {
+  return entry?.enemy_id ?? entry?.mate_id ?? entry?.account_id ?? entry?.player_id ?? null;
+}
 
 export default function Profile() {
   const { heroMap } = useData();
@@ -48,6 +52,7 @@ export default function Profile() {
   const [compareProfile, setCompareProfile] = useState(null);
   const [compareStats, setCompareStats] = useState(null);
   const [compareMMR, setCompareMMR] = useState(null);
+  const [socialProfiles, setSocialProfiles] = useState({});
   const loadedAccountRef = useRef("");
   const {
     data: searchResults,
@@ -289,6 +294,35 @@ export default function Profile() {
   const searchResultsList = useMemo(() => asArray(searchResults), [searchResults]);
   const enemyStatsList = useMemo(() => asArray(enemyStats), [enemyStats]);
   const mateStatsList = useMemo(() => asArray(mateStats), [mateStats]);
+
+  useEffect(() => {
+    const ids = [
+      ...new Set(
+        [...enemyStatsList, ...mateStatsList]
+          .map(getSocialAccountId)
+          .filter((id) => id != null && String(id).trim() !== "")
+          .map(String)
+      ),
+    ];
+    if (ids.length === 0) return undefined;
+
+    let cancelled = false;
+    getSteamProfiles(ids)
+      .then((result) => {
+        if (cancelled) return;
+        const map = {};
+        asArray(result).forEach((entry) => {
+          const id = entry?.account_id ?? entry?.accountId;
+          if (id != null) map[String(id)] = entry;
+        });
+        setSocialProfiles(map);
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [enemyStatsList, mateStatsList]);
   const mmrHistoryList = useMemo(() => asArray(mmrHistory), [mmrHistory]);
 
   // Sort player hero stats by matches
@@ -323,27 +357,36 @@ export default function Profile() {
   return (
     <div className="page-content animate-in">
       <Breadcrumb items={[{ label: "Perfil" }]} />
-      <div className="page-header">
-        <h1>👤 Perfil del Jugador</h1>
-        <p>
-          Busca tu perfil por nombre de Steam o SteamID3 para ver tus estadísticas y match history.
-        </p>
+      <div className="catalog-header">
+        <div className="catalog-heading">
+          <h1>
+            <UserIcon className="catalog-title-icon" />
+            Perfil del Jugador
+          </h1>
+          <p>
+            Busca tu perfil por nombre de Steam o SteamID3 para ver tus estadísticas e historial de
+            partidas.
+          </p>
+        </div>
       </div>
 
       {/* Search */}
       <div className="glass-card profile-search-section">
         <div className="profile-search-row">
-          <input
-            type="text"
-            className="input profile-search-input"
-            placeholder="Nombre de Steam o SteamID3 (ej: 123456789)..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            onKeyDown={handleKeyDown}
-            id="player-search"
-            autoComplete="off"
-            aria-label="Buscar jugador por nombre de Steam o SteamID"
-          />
+          <div className="catalog-search-wrap profile-search-wrap">
+            <SearchIcon className="catalog-search-icon" size={16} />
+            <input
+              type="text"
+              className="input catalog-search profile-search-input"
+              placeholder="Nombre de Steam o SteamID3..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={handleKeyDown}
+              id="player-search"
+              autoComplete="off"
+              aria-label="Buscar jugador por nombre de Steam o SteamID"
+            />
+          </div>
           <button
             type="button"
             className="btn btn-primary"
@@ -459,12 +502,19 @@ export default function Profile() {
                   </button>
                   <button
                     className="btn btn-ghost btn-sm"
-                    onClick={() => setCompareMode(!compareMode)}
+                    onClick={() => {
+                      if (compareMode) {
+                        clearCompare();
+                      } else {
+                        setCompareMode(true);
+                      }
+                    }}
                     aria-label={
                       compareMode ? "Salir de modo comparación" : "Activar modo comparación"
                     }
+                    aria-pressed={compareMode}
                   >
-                    ⚖️ Comparar
+                    Comparar
                   </button>
                 </div>
               </div>
@@ -666,7 +716,7 @@ export default function Profile() {
                     <tr>
                       <th>Héroe</th>
                       <th>Partidas</th>
-                      <th>Win Rate</th>
+                      <th>Tasa de victoria</th>
                       <th>Bajas promedio</th>
                       <th>Muertes promedio</th>
                       <th>Asistencias promedio</th>
@@ -985,30 +1035,14 @@ export default function Profile() {
                   <LoadingSpinner text="Cargando enemigos..." />
                 ) : enemyStatsList.length > 0 ? (
                   <div className="social-list">
-                    {enemyStatsList.slice(0, 15).map((enemy) => {
-                      const hero = heroMap[enemy.hero_id];
-                      const matches = getMatchCount(enemy);
-                      const wr = matches > 0 ? (Number(enemy.wins) / matches) * 100 : 0;
-                      return (
-                        <div key={enemy.hero_id ?? enemy.account_id} className="social-row">
-                          <img
-                            src={getHeroImageUrl(hero)}
-                            alt={hero?.name || ""}
-                            className="social-hero-img"
-                            onError={(e) => {
-                              e.target.style.display = "none";
-                            }}
-                          />
-                          <span className="social-hero-name">
-                            {hero?.name || `Héroe #${enemy.hero_id}`}
-                          </span>
-                          <span className="social-matches">{matches} partidas</span>
-                          <span className={`social-winrate ${wr >= 50 ? "positive" : "negative"}`}>
-                            {wr.toFixed(1)}% WR
-                          </span>
-                        </div>
-                      );
-                    })}
+                    {enemyStatsList.slice(0, 15).map((enemy) => (
+                      <SocialPlayerRow
+                        key={getSocialAccountId(enemy) ?? enemy.hero_id}
+                        entry={enemy}
+                        profiles={socialProfiles}
+                        onOpen={loadPlayerData}
+                      />
+                    ))}
                   </div>
                 ) : (
                   <div className="empty-state">
@@ -1025,30 +1059,14 @@ export default function Profile() {
                   <LoadingSpinner text="Cargando compañeros..." />
                 ) : mateStatsList.length > 0 ? (
                   <div className="social-list">
-                    {mateStatsList.slice(0, 15).map((mate) => {
-                      const hero = heroMap[mate.hero_id];
-                      const matches = getMatchCount(mate);
-                      const wr = matches > 0 ? (Number(mate.wins) / matches) * 100 : 0;
-                      return (
-                        <div key={mate.hero_id ?? mate.account_id} className="social-row">
-                          <img
-                            src={getHeroImageUrl(hero)}
-                            alt={hero?.name || ""}
-                            className="social-hero-img"
-                            onError={(e) => {
-                              e.target.style.display = "none";
-                            }}
-                          />
-                          <span className="social-hero-name">
-                            {hero?.name || `Héroe #${mate.hero_id}`}
-                          </span>
-                          <span className="social-matches">{matches} partidas</span>
-                          <span className={`social-winrate ${wr >= 50 ? "positive" : "negative"}`}>
-                            {wr.toFixed(1)}% WR
-                          </span>
-                        </div>
-                      );
-                    })}
+                    {mateStatsList.slice(0, 15).map((mate) => (
+                      <SocialPlayerRow
+                        key={getSocialAccountId(mate) ?? mate.hero_id}
+                        entry={mate}
+                        profiles={socialProfiles}
+                        onOpen={loadPlayerData}
+                      />
+                    ))}
                   </div>
                 ) : (
                   <div className="empty-state">
@@ -1062,6 +1080,37 @@ export default function Profile() {
         </>
       )}
     </div>
+  );
+}
+
+function SocialPlayerRow({ entry, profiles, onOpen }) {
+  const accountId = getSocialAccountId(entry);
+  const profile = accountId != null ? profiles[String(accountId)] : null;
+  const name =
+    profile?.personaname ||
+    (accountId != null ? `Jugador #${accountId}` : "Jugador desconocido");
+  const avatar = profile?.avatarfull || profile?.avatarmedium || profile?.avatar;
+  const matches = getMatchCount(entry);
+  const wr = matches > 0 ? (Number(entry.wins) / matches) * 100 : 0;
+
+  return (
+    <button
+      type="button"
+      className="social-row social-row-button"
+      onClick={() => accountId && onOpen(String(accountId))}
+      disabled={!accountId}
+    >
+      {avatar ? (
+        <img src={avatar} alt="" className="social-hero-img" />
+      ) : (
+        <span className="social-hero-img social-hero-img-placeholder" aria-hidden="true" />
+      )}
+      <span className="social-hero-name">{name}</span>
+      <span className="social-matches">{matches} partidas</span>
+      <span className={`social-winrate ${wr >= 50 ? "positive" : "negative"}`}>
+        {wr.toFixed(1)}%
+      </span>
+    </button>
   );
 }
 

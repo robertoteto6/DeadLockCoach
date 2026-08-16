@@ -1,6 +1,6 @@
 import { getHeroImageUrl } from "../../api/deadlockApi";
-import { isAmberPlayer, isSapphirePlayer } from "../../utils/shared";
-import { ActivityIcon, TrophyIcon } from "../common/Icon";
+import { formatDuration, isAmberPlayer, isSapphirePlayer } from "../../utils/shared";
+import { ActivityIcon, BookOpenIcon, TrophyIcon } from "../common/Icon";
 import PlayerSetupPanel from "./PlayerSetupPanel";
 
 export default function IdleLiveHub({
@@ -19,6 +19,8 @@ export default function IdleLiveHub({
   isPlayerFavorite,
   onRefreshActiveMatches,
   onSpectateMatch,
+  recentMatches = [],
+  lastRecap = null,
 }) {
   return (
     <div className="live-idle-hub">
@@ -41,10 +43,65 @@ export default function IdleLiveHub({
           <h2>{steamId ? "Esperando tu partida activa" : "Configura tu cuenta para empezar"}</h2>
           <p>
             El coach se activará cuando detecte una partida en vivo y priorizará tu héroe, línea,
-            compras y amenazas inmediatas.
+            compras, objetivos y amenazas inmediatas.
           </p>
         </div>
       </section>
+
+      {lastRecap?.takeaways?.length > 0 && (
+        <section className="live-recap-panel" aria-label="Recap de la ultima partida">
+          <div className="section-heading-row">
+            <div>
+              <BookOpenIcon />
+              <h2>Ultimo recap del coach</h2>
+            </div>
+            {lastRecap.heroName && <span>{lastRecap.heroName}</span>}
+          </div>
+          {lastRecap.winCondition && <p className="live-recap-wincon">{lastRecap.winCondition}</p>}
+          <ul>
+            {lastRecap.takeaways.map((takeaway) => (
+              <li key={takeaway}>{takeaway}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {recentMatches.length > 0 && (
+        <section className="live-recent-panel" aria-label="Partidas recientes">
+          <div className="section-heading-row">
+            <div>
+              <ActivityIcon />
+              <h2>Tus partidas recientes</h2>
+            </div>
+          </div>
+          <ul className="live-recent-list">
+            {recentMatches.slice(0, 4).map((entry) => {
+              const hero = heroMap?.[entry.heroId];
+              return (
+                <li key={entry.matchId} className="live-recent-item">
+                  {hero ? (
+                    <img
+                      src={getHeroImageUrl(hero)}
+                      alt={hero.name}
+                      onError={(event) => {
+                        event.currentTarget.style.display = "none";
+                      }}
+                    />
+                  ) : (
+                    <span className="spectator-hero-placeholder" />
+                  )}
+                  <span>
+                    <strong>{hero?.name || `Heroe #${entry.heroId ?? "?"}`}</strong>
+                    <small>
+                      #{entry.matchId} · {formatDuration(entry.duration)}
+                    </small>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       <section className="spectator-secondary-panel">
         <div className="section-heading-row">

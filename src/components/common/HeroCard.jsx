@@ -3,7 +3,8 @@ import { getHeroImageUrl, getHeroStats } from "../../api/deadlockApi";
 import { useFavorites } from "../../hooks/useFavorites";
 import { useToast } from "./Toast";
 import ImageWithFallback from "./ImageWithFallback";
-import { getHeroRole, analyzeWinRate } from "../../utils/coachingEngine";
+import { StarIcon, TagIcon } from "./Icon";
+import { getHeroRole, getHeroRoleLabel, analyzeWinRate } from "../../utils/coachingEngine";
 import "./HeroCard.css";
 
 export default function HeroCard({
@@ -28,9 +29,11 @@ export default function HeroCard({
   const avgAssists = hasMatches ? ((Number(stats.total_assists) || 0) / matches).toFixed(1) : null;
   const isFav = isHeroFavorite(hero.id);
   const heroRole = getHeroRole(hero.name);
+  const roleLabel = getHeroRoleLabel(heroRole);
   const tier = winRate ? analyzeWinRate(parseFloat(winRate)) : null;
   const [animating, setAnimating] = useState(false);
   const animationTimerRef = useRef(null);
+  const winRateValue = winRate != null ? parseFloat(winRate) : null;
 
   useEffect(() => {
     return () => {
@@ -39,21 +42,6 @@ export default function HeroCard({
       }
     };
   }, []);
-
-  const getRoleIcon = (role) => {
-    switch (role) {
-      case "carries":
-        return "⚔️";
-      case "tanks":
-        return "🛡️";
-      case "supports":
-        return "💚";
-      case "assassins":
-        return "🗡️";
-      default:
-        return "❔";
-    }
-  };
 
   const handleFavoriteClick = (e) => {
     e.stopPropagation();
@@ -86,91 +74,19 @@ export default function HeroCard({
     onClick?.();
   };
 
-  const cardStateClass = `${selected ? "selected" : ""} ${compareMode ? "compare-mode" : ""}`;
-
-  if (compact) {
-    return (
-      <article
-        className={`hero-card hero-card-compact glass-card ${cardStateClass} ${animating ? "animate-success" : ""}`}
-        onMouseEnter={handlePrefetch}
-      >
-        <button
-          className="hero-card-main"
-          onClick={handleActivate}
-          type="button"
-          aria-pressed={compareMode ? selected : undefined}
-          aria-label={
-            compareMode
-              ? `${selected ? "Deseleccionar" : "Seleccionar"} ${hero.name} para comparar`
-              : `Ver detalles de ${hero.name}`
-          }
-        >
-          <div className="hero-card-image-compact">
-            <ImageWithFallback
-              src={getHeroImageUrl(hero)}
-              alt={hero.name}
-              fallbackIcon="⚔️"
-              className="hero-card-img-inner-compact"
-              loading="lazy"
-            />
-            <span className="hero-role-badge-compact" aria-hidden="true">
-              {getRoleIcon(heroRole)}
-            </span>
-            {winRate && (
-              <span
-                className={`hero-winrate-compact ${parseFloat(winRate) >= 50 ? "positive" : "negative"}`}
-              >
-                {winRate}%
-              </span>
-            )}
-            {tier && (
-              <div
-                className="hero-tier-badge-compact"
-                style={{ background: tier.color, color: "#0a0a0f" }}
-                title={`Tier Meta: ${tier.tier}`}
-              >
-                {tier.tier}
-              </div>
-            )}
-          </div>
-          <div className="hero-card-info-compact">
-            <h3 className="hero-card-name-compact">{hero.name}</h3>
-          </div>
-        </button>
-        {showFavorite && (
-          <button
-            className={`hero-favorite-btn hero-favorite-btn-compact ${isFav ? "active" : ""}`}
-            onClick={handleFavoriteClick}
-            aria-label={
-              isFav ? `Quitar ${hero.name} de favoritos` : `Añadir ${hero.name} a favoritos`
-            }
-            type="button"
-          >
-            <span className="favorite-icon" aria-hidden="true">
-              {isFav ? "★" : "☆"}
-            </span>
-          </button>
-        )}
-        {onManageTags && (
-          <button
-            className="hero-tag-btn hero-tag-btn-compact"
-            onClick={() => onManageTags(hero.id)}
-            title="Gestionar tags"
-            aria-label={`Gestionar etiquetas de ${hero.name}`}
-            type="button"
-          >
-            🏷️
-          </button>
-        )}
-      </article>
-    );
-  }
+  const cardClass = [
+    "hero-card",
+    compact ? "hero-card--compact" : "",
+    `hero-card--${heroRole || "unknown"}`,
+    selected ? "is-selected" : "",
+    compareMode ? "is-compare" : "",
+    animating ? "animate-success" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
-    <article
-      className={`hero-card glass-card ${cardStateClass} ${animating ? "animate-success" : ""}`}
-      onMouseEnter={handlePrefetch}
-    >
+    <article className={cardClass} onMouseEnter={handlePrefetch}>
       <button
         className="hero-card-main"
         onClick={handleActivate}
@@ -182,73 +98,76 @@ export default function HeroCard({
             : `Ver detalles de ${hero.name}`
         }
       >
-        <div className="hero-card-image">
+        <div className="hero-card-media">
           <ImageWithFallback
             src={getHeroImageUrl(hero)}
-            alt={hero.name}
+            alt=""
             fallbackIcon="⚔️"
-            className="hero-card-img-inner"
+            className="hero-card-img"
             loading="lazy"
           />
-          <span className="hero-role-badge" aria-hidden="true">
-            {getRoleIcon(heroRole)}
-          </span>
           {tier && (
-            <div
-              className="hero-tier-badge"
+            <span
+              className="hero-card-tier"
               style={{ background: tier.color, color: "#0a0a0f" }}
               title={`Tier Meta: ${tier.tier}`}
             >
               {tier.tier}
-            </div>
+            </span>
           )}
+          <span className="hero-card-role" title={roleLabel}>
+            {roleLabel}
+          </span>
           <div className="hero-card-overlay">
-            {winRate && (
-              <span
-                className={`hero-winrate ${parseFloat(winRate) >= 50 ? "positive" : "negative"}`}
-              >
-                {winRate}%
-              </span>
-            )}
-          </div>
-        </div>
-        <div className="hero-card-info">
-          <h3 className="hero-card-name">{hero.name}</h3>
-          {stats && (
-            <div className="hero-card-stats">
-              <span className="hero-kda">
-                {avgKills}/{avgDeaths}/{avgAssists}
-              </span>
+            <h3 className="hero-card-name">{hero.name}</h3>
+            <div className="hero-card-meta">
+              {winRate && (
+                <span
+                  className={`hero-card-wr ${winRateValue >= 50 ? "is-positive" : "is-negative"}`}
+                >
+                  {winRate}%
+                </span>
+              )}
               {pickRate > 0 && (
-                <span className="hero-picks">{pickRate.toLocaleString("es-ES")} partidas</span>
+                <span className="hero-card-picks">{pickRate.toLocaleString("es-ES")}</span>
               )}
             </div>
-          )}
+            {!compact && stats && (
+              <div className="hero-card-extra">
+                <span className="hero-card-kda">
+                  {avgKills}/{avgDeaths}/{avgAssists}
+                </span>
+                {pickRate > 0 && (
+                  <span className="hero-card-matches">
+                    {pickRate.toLocaleString("es-ES")} partidas
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </button>
       {showFavorite && (
         <button
-          className={`hero-favorite-btn ${isFav ? "active" : ""}`}
+          className={`hero-card-fav ${isFav ? "is-active" : ""}`}
           onClick={handleFavoriteClick}
           aria-label={
             isFav ? `Quitar ${hero.name} de favoritos` : `Añadir ${hero.name} a favoritos`
           }
           type="button"
         >
-          <span className="favorite-icon" aria-hidden="true">
-            {isFav ? "★" : "☆"}
-          </span>
+          <StarIcon size={16} filled={isFav} />
         </button>
       )}
       {onManageTags && (
         <button
-          className="hero-tag-btn"
+          className="hero-card-tag"
           onClick={() => onManageTags(hero.id)}
           title="Gestionar tags"
           aria-label={`Gestionar etiquetas de ${hero.name}`}
           type="button"
         >
-          🏷️
+          <TagIcon size={15} />
         </button>
       )}
     </article>

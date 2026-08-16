@@ -14,6 +14,7 @@ import {
   isSapphirePlayer,
   phaseLabel,
 } from "../utils/shared";
+import { RadioIcon } from "../components/common/Icon";
 import "./ActiveMatches.css";
 
 const MATCHES_PER_PAGE = 12;
@@ -126,9 +127,14 @@ export default function ActiveMatches() {
     <div className="page-content animate-in">
       <Breadcrumb items={[{ label: "Partidas Activas" }]} />
 
-      <div className="page-header">
-        <h1>🔴 Partidas en Vivo</h1>
-        <p>Observa las partidas que se están jugando ahora mismo en Deadlock.</p>
+      <div className="catalog-header">
+        <div className="catalog-heading">
+          <h1>
+            <RadioIcon className="catalog-title-icon" />
+            Partidas Activas
+          </h1>
+          <p>Observa las partidas que se están jugando ahora mismo en Deadlock.</p>
+        </div>
       </div>
 
       {matchesError && <ErrorMessage error={matchesError} onRetry={refetchMatches} />}

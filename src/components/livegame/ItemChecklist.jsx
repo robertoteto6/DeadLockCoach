@@ -59,6 +59,7 @@ export default function ItemChecklist({
               </div>
               <span className="item-checklist-name">{entry.item.name}</span>
               <span className="item-checklist-meta">{entry.winRate}% WR</span>
+              {entry.why && <span className="item-checklist-why">{entry.why}</span>}
               {entry.reactiveTag && <span className="item-checklist-tag">{entry.reactiveTag}</span>}
               {entry.matchesPhase && !entry.reactiveTag && (
                 <span className="item-checklist-tag phase">Buena para esta fase</span>

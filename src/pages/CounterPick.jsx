@@ -21,6 +21,7 @@ import {
 } from "../utils/shared";
 import { fuzzySearch } from "../utils/fuzzySearch";
 import VirtualList from "../components/common/VirtualList";
+import { TargetIcon, ShareIcon } from "../components/common/Icon";
 import "./CounterPick.css";
 
 const MAX_SELECTED_ENEMIES = 6;
@@ -394,15 +395,18 @@ export default function CounterPick() {
     <div className="page-content animate-in">
       <Breadcrumb items={[{ label: "Counter-Pick" }]} />
       {heroesError && <ErrorMessage error={heroesError} onRetry={refetchHeroes} />}
-      <div className="page-header cp-page-header">
-        <div>
-          <h1>🎯 Asesor de Counter-Pick</h1>
+      <div className="catalog-header">
+        <div className="catalog-heading">
+          <h1>
+            <TargetIcon className="catalog-title-icon" />
+            Counter-Pick
+          </h1>
           <p>
             Selecciona los héroes enemigos y te recomendaremos los mejores counter-picks basados en
             datos estadísticos.
           </p>
         </div>
-        <div className="cp-header-actions">
+        <div className="catalog-actions">
           <select
             value={eloFilter}
             onChange={(e) => setEloFilter(parseEloParam(e.target.value))}
@@ -421,7 +425,8 @@ export default function CounterPick() {
             disabled={selectedEnemies.length === 0}
             title="Copiar enlace de esta composición"
           >
-            🔗 Compartir
+            <ShareIcon size={16} />
+            Compartir
           </button>
           {selectedEnemies.length > 0 && (
             <button type="button" className="btn btn-ghost btn-sm" onClick={clearEnemies}>
