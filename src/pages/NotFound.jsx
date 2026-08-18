@@ -1,20 +1,22 @@
 import { Link } from "react-router-dom";
+import { useI18n } from "../i18n/I18nProvider";
 import "./NotFound.css";
 
-const SUGGESTED_LINKS = [
-  { to: "/heroes", icon: "⚔️", label: "Héroes" },
-  { to: "/items", icon: "🛒", label: "Ítems" },
-  { to: "/builds", icon: "🔧", label: "Builds" },
-  { to: "/counter-pick", icon: "🛡️", label: "Counter-Pick" },
-  { to: "/leaderboard", icon: "🏆", label: "Leaderboard" },
-  { to: "/profile", icon: "👤", label: "Perfil" },
-  { to: "/compare", icon: "📊", label: "Comparador" },
-  { to: "/live-game", icon: "🎮", label: "Juego en Directo" },
-  { to: "/active-matches", icon: "🔴", label: "Partidas Activas" },
-  { to: "/achievements", icon: "🎖️", label: "Logros" },
-];
-
 export default function NotFound() {
+  const { t } = useI18n();
+  const suggestedLinks = [
+    { to: "/heroes", icon: "⚔️", label: t("nav.heroes") },
+    { to: "/items", icon: "🛒", label: t("nav.items") },
+    { to: "/builds", icon: "🔧", label: t("nav.builds") },
+    { to: "/counter-pick", icon: "🛡️", label: t("nav.counterPick") },
+    { to: "/leaderboard", icon: "🏆", label: t("nav.leaderboard") },
+    { to: "/profile", icon: "👤", label: t("nav.profile") },
+    { to: "/compare", icon: "📊", label: t("nav.compare") },
+    { to: "/live-game", icon: "🎮", label: t("nav.liveGame") },
+    { to: "/active-matches", icon: "🔴", label: t("nav.activeMatches") },
+    { to: "/achievements", icon: "🎖️", label: t("nav.achievements") },
+  ];
+
   return (
     <div className="not-found">
       <div className="not-found-content glass-card">
@@ -22,17 +24,17 @@ export default function NotFound() {
           🔍
         </span>
         <h1>404</h1>
-        <h2>Página no encontrada</h2>
-        <p>La página que buscas no existe o ha sido movida.</p>
+        <h2>{t("notFound.title")}</h2>
+        <p>{t("notFound.body")}</p>
 
         <Link to="/" className="btn btn-primary not-found-home-btn">
-          Volver al Dashboard
+          {t("notFound.home")}
         </Link>
 
         <div className="not-found-links">
-          <p className="not-found-links-title">¿Quizás buscabas una de estas secciones?</p>
+          <p className="not-found-links-title">{t("notFound.maybe")}</p>
           <div className="not-found-links-grid">
-            {SUGGESTED_LINKS.map((link) => (
+            {suggestedLinks.map((link) => (
               <Link key={link.to} to={link.to} className="not-found-link-card">
                 <span className="not-found-link-icon" aria-hidden="true">
                   {link.icon}
@@ -45,9 +47,7 @@ export default function NotFound() {
 
         <div className="not-found-search-hint">
           <span aria-hidden="true">💡</span>
-          <span>
-            Puedes usar la búsqueda global (Ctrl+K / ⌘K) para encontrar héroes, ítems o páginas.
-          </span>
+          <span>{t("notFound.hint")}</span>
         </div>
       </div>
     </div>

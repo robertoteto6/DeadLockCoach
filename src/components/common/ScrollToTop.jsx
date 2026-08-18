@@ -1,8 +1,10 @@
 import { useState, useEffect } from "react";
+import { useI18n } from "../../i18n/I18nProvider";
 import { scrollToPosition } from "../../utils/shared";
 import "./ScrollToTop.css";
 
 export default function ScrollToTop() {
+  const { t } = useI18n();
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -18,7 +20,7 @@ export default function ScrollToTop() {
       type="button"
       className="scroll-to-top"
       onClick={() => scrollToPosition({ top: 0 })}
-      aria-label="Volver arriba"
+      aria-label={t("scrollTop")}
     >
       ↑
     </button>

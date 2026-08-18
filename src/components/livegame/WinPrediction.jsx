@@ -1,4 +1,5 @@
 import { TrendingUpIcon, TrendingDownIcon, MinusIcon, TargetIcon } from "../common/Icon";
+import { useI18n } from "../../i18n/I18nProvider";
 import "./WinPrediction.css";
 
 const NEGATIVE_GRADIENT = "linear-gradient(90deg, #475569, #64748b)";
@@ -24,6 +25,7 @@ function FactorBar({ label, value, positiveGradient }) {
 }
 
 export default function WinPrediction({ prediction }) {
+  const { t } = useI18n();
   if (!prediction) return null;
   const teamScaling = prediction.teamScaling || null;
 
@@ -41,11 +43,11 @@ export default function WinPrediction({ prediction }) {
   const getConfidenceText = (confidence) => {
     switch (confidence) {
       case "high":
-        return "Alta confianza";
+        return t("live.confidenceHigh");
       case "medium":
-        return "Confianza media";
+        return t("live.confidenceMedium");
       default:
-        return "Baja confianza";
+        return t("live.confidenceLow");
     }
   };
 
@@ -63,22 +65,22 @@ export default function WinPrediction({ prediction }) {
 
   const phaseHint =
     prediction.phase === "early"
-      ? "Fase: Early"
+      ? t("live.phaseEarly")
       : prediction.phase === "late"
-        ? "Fase: Late"
+        ? t("live.phaseLate")
         : prediction.phase === "mid"
-          ? "Fase: Mid"
+          ? t("live.phaseMid")
           : null;
 
   return (
     <div
       className={`win-prediction ${getTrendColor()} ${prediction.confidence === "high" ? "high-confidence" : ""}`}
       role="region"
-      aria-label="Predicción de victoria"
+      aria-label={t("live.prediction")}
     >
       <div className="prediction-header">
         <TargetIcon size={20} />
-        <h3>Predicción de Victoria</h3>
+        <h3>{t("live.predictionTitle")}</h3>
         <span
           className="confidence-badge"
           style={{
@@ -99,7 +101,7 @@ export default function WinPrediction({ prediction }) {
           <span className="percentage" aria-live="polite">
             {prediction.winChance}%
           </span>
-          <span className="label">Probabilidad de victoria</span>
+          <span className="label">{t("live.winChance")}</span>
         </div>
       </div>
 
@@ -107,7 +109,7 @@ export default function WinPrediction({ prediction }) {
       <div
         className="prediction-bar"
         role="img"
-        aria-label={`Tu equipo ${prediction.winChance} por ciento, enemigo ${prediction.enemyWinChance} por ciento`}
+        aria-label={t("live.barAria", { mine: prediction.winChance, enemy: prediction.enemyWinChance })}
       >
         <div className="winrate-bar-container live-prediction-bar">
           <div
@@ -116,7 +118,7 @@ export default function WinPrediction({ prediction }) {
               width: `${prediction.winChance}%`,
             }}
           >
-            Tu equipo: {prediction.winChance}%
+            {t("live.yourTeamPct", { pct: prediction.winChance })}
           </div>
           <div
             className="winrate-bar team-enemy"
@@ -124,7 +126,7 @@ export default function WinPrediction({ prediction }) {
               width: `${prediction.enemyWinChance}%`,
             }}
           >
-            Enemigo: {prediction.enemyWinChance}%
+            {t("live.enemyTeamPct", { pct: prediction.enemyWinChance })}
           </div>
         </div>
       </div>
@@ -132,30 +134,30 @@ export default function WinPrediction({ prediction }) {
       {/* Detailed Pillars */}
       {prediction.details && (
         <div className="prediction-details-breakdown">
-          <h4>Desglose del Análisis:</h4>
+          <h4>{t("live.breakdown")}</h4>
           <FactorBar
-            label="🏆 Meta & WR de Héroes"
+            label={t("live.metaWr")}
             value={prediction.details.winRateFactor}
             positiveGradient="linear-gradient(90deg, var(--accent-cyan, #00d4ff), #4f46e5)"
           />
           <FactorBar
-            label="⚖️ Composición de Roles"
+            label={t("live.roleComp")}
             value={prediction.details.compositionFactor}
             positiveGradient="linear-gradient(90deg, var(--accent-green, #2ed573), #0d9488)"
           />
           <FactorBar
-            label="⚔️ Matchups de Counters"
+            label={t("live.matchupCounters")}
             value={prediction.details.counterFactor}
             positiveGradient="linear-gradient(90deg, var(--accent-amber, #f5a623), #ea580c)"
           />
           <FactorBar
-            label="🛡️ Diversidad & Sinergia"
+            label={t("live.diversity")}
             value={prediction.details.balanceFactor}
             positiveGradient="linear-gradient(90deg, var(--accent-purple, #a855f7), #6d28d9)"
           />
           {prediction.details.scalingFactor != null && (
             <FactorBar
-              label="📈 Escalado de fase"
+              label={t("live.scaling")}
               value={prediction.details.scalingFactor}
               positiveGradient="linear-gradient(90deg, #38bdf8, #0284c7)"
             />
@@ -163,7 +165,7 @@ export default function WinPrediction({ prediction }) {
           {prediction.details.momentumFactor != null &&
             prediction.details.momentumFactor !== 50 && (
               <FactorBar
-                label="⚡ Momentum en vivo"
+                label={t("live.momentum")}
                 value={prediction.details.momentumFactor}
                 positiveGradient="linear-gradient(90deg, #f97316, #ea580c)"
               />
@@ -174,30 +176,30 @@ export default function WinPrediction({ prediction }) {
       {/* Scaling Timeline Curve */}
       {teamScaling && (
         <div className="scaling-timeline-section">
-          <h4>📊 Curva de Escalado & Poder de Equipos</h4>
+          <h4>{t("live.scalingTitle")}</h4>
           <div className="scaling-timeline-grid">
             {['early', 'mid', 'late'].map((phase) => {
               const myVal = teamScaling.myScores[phase];
               const enemyVal = teamScaling.enemyScores[phase];
               const isFavored = myVal >= enemyVal;
-              const phaseLabel = phase === 'early' 
-                ? 'Inicio (0-10m)' 
-                : phase === 'mid' 
-                  ? 'Mitad (10-25m)' 
-                  : 'Final (25m+)';
+              const phaseLabel = phase === 'early'
+                ? t("live.phaseEarlyRange")
+                : phase === 'mid'
+                  ? t("live.phaseMidRange")
+                  : t("live.phaseLateRange");
               return (
                 <div key={phase} className={`scaling-phase-card ${phase} ${isFavored ? 'favored' : 'unfavored'}`}>
                   <span className="phase-card-title">{phaseLabel}</span>
                   <div className="phase-bars-comparison">
                     <div className="phase-bar-item mine">
-                      <span className="team-indicator">Tus Héroes</span>
+                      <span className="team-indicator">{t("live.yourHeroes")}</span>
                       <div className="bar-outer">
                         <div className="bar-inner my-team" style={{ width: `${myVal}%` }} />
                       </div>
                       <span className="score-val">{myVal}%</span>
                     </div>
                     <div className="phase-bar-item enemy">
-                      <span className="team-indicator">Enemigos</span>
+                      <span className="team-indicator">{t("live.enemies")}</span>
                       <div className="bar-outer">
                         <div className="bar-inner enemy-team" style={{ width: `${enemyVal}%` }} />
                       </div>
@@ -206,8 +208,8 @@ export default function WinPrediction({ prediction }) {
                   </div>
                   <div className="phase-outcome-tip">
                     {isFavored 
-                      ? '🟢 Composición con ventaja en esta fase' 
-                      : '🔴 Desventaja en esta fase. ¡Jugad con cautela!'
+                      ? t("live.phaseAdv")
+                      : t("live.phaseDis")
                     }
                   </div>
                 </div>
@@ -220,7 +222,7 @@ export default function WinPrediction({ prediction }) {
       {/* Factors */}
       {prediction.factors.length > 0 && (
         <div className="prediction-factors">
-          <h4>Factores Clave:</h4>
+          <h4>{t("live.keyFactors")}</h4>
           <ul>
             {prediction.factors.map((factor, idx) => (
               <li key={idx} className={factor.type}>
@@ -233,7 +235,7 @@ export default function WinPrediction({ prediction }) {
       )}
 
       <p className="prediction-disclaimer">
-        Basado en estadísticas de héroes y composición de equipos
+        {t("live.basedOn")}
       </p>
     </div>
   );

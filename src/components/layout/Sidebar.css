@@ -250,9 +250,28 @@ html.reduce-motion .settings-dropdown {
 
 .settings-dropdown h4,
 .settings-dropdown .settings-title {
-  font-size: 0.9rem;
+  font-size: 0.95rem;
   color: var(--text-primary);
   margin-bottom: var(--space-md);
+}
+
+.settings-subtitle {
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin: var(--space-md) 0 var(--space-sm);
+}
+
+.language-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.language-switch .btn {
+  width: 100%;
 }
 
 .settings-section {

@@ -1,5 +1,6 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { t } from "../i18n";
 import { readStorageJSON, writeStorageJSON } from "../utils/shared";
 
 const ACHIEVEMENTS_KEY = "deadlockcoach_achievements";
@@ -123,20 +124,40 @@ function getNextSessionStreak(lastSession, currentDate, previousStreak) {
   return previousKey === yesterdayKey ? (previousStreak || 0) + 1 : 1;
 }
 
+function resolveAchievementTarget(def, heroCount = 0) {
+  if (def.id === "hero_master" && Number(heroCount) > 0) {
+    return Number(heroCount);
+  }
+  return def.target;
+}
+
+export function getAchievementCopy(id) {
+  return {
+    name: t(`achievements.items.${id}.name`),
+    description: t(`achievements.items.${id}.description`),
+    icon: ACHIEVEMENT_META[id]?.icon || "🔧",
+  };
+}
+
 export const ACHIEVEMENTS = ACHIEVEMENT_DEFS.map((def) => {
   const meta = ACHIEVEMENT_META[def.id] || { name: def.id, description: "", icon: "🔧" };
   return {
     id: def.id,
-    name: meta.name,
-    description: meta.description,
+    get name() {
+      return t(`achievements.items.${def.id}.name`) || meta.name;
+    },
+    get description() {
+      return t(`achievements.items.${def.id}.description`) || meta.description;
+    },
     icon: meta.icon,
-    condition: (stats) => def.getCurrent(stats) >= def.target,
+    condition: (stats, heroCount) => def.getCurrent(stats) >= resolveAchievementTarget(def, heroCount),
     target: def.target,
     getCurrent: def.getCurrent,
   };
 });
 
-export function useAchievements() {
+export function useAchievements(options = {}) {
+  const heroCount = Number(options.heroCount) > 0 ? Number(options.heroCount) : 0;
   const [achievements, setAchievements] = useState(() => normalizeAchievements(readStorageJSON(ACHIEVEMENTS_KEY, [])));
 
   const [stats, setStats] = useState(() =>
@@ -180,12 +201,12 @@ export function useAchievements() {
   const pendingAchievements = useMemo(() => {
     const result = [];
     ACHIEVEMENTS.forEach((def) => {
-      if (!achievements.includes(def.id) && def.condition(stats)) {
+      if (!achievements.includes(def.id) && def.condition(stats, heroCount)) {
         result.push(def);
       }
     });
     return result;
-  }, [stats, achievements]);
+  }, [stats, achievements, heroCount]);
 
   useEffect(() => {
     if (pendingAchievements.length > 0) {
@@ -233,10 +254,11 @@ export function useAchievements() {
       if (!def) return { current: 0, target: 1, percentage: 0 };
 
       const current = def.getCurrent(stats);
-      const percentage = Math.min((current / def.target) * 100, 100);
-      return { current, target: def.target, percentage };
+      const target = resolveAchievementTarget(def, heroCount);
+      const percentage = Math.min((current / target) * 100, 100);
+      return { current, target, percentage };
     },
-    [stats]
+    [stats, heroCount]
   );
 
   const getCompletionPercentage = useCallback(() => {

@@ -8,16 +8,19 @@ import ImageWithFallback from "../components/common/ImageWithFallback";
 import { PageLoader } from "../components/common/LoadingSkeleton";
 import ErrorMessage from "../components/common/ErrorMessage";
 import Breadcrumb from "../components/common/Breadcrumb";
+import { useToast } from "../components/common/Toast";
 import useKeyboardShortcuts from "../hooks/useKeyboardShortcuts";
-import { asArray } from "../utils/shared";
+import { asArray, timestampToDate } from "../utils/shared";
+import useFocusTrap from "../hooks/useFocusTrap";
 import { getBuildItems } from "../components/common/buildHelpers";
 import { ClipboardIcon } from "../components/common/Icon";
+import { useI18n } from "../i18n/I18nProvider";
 import "./Builds.css";
 
 const ROLE_MAP = {
   carries: { label: "Carry", badge: "badge-weapon", color: "var(--color-weapon)", icon: "⚔️" },
-  tanks: { label: "Tank", badge: "badge-vitality", color: "var(--color-vitality)", icon: "🛡️" },
-  supports: { label: "Support", badge: "badge-spirit", color: "var(--color-spirit)", icon: "💚" },
+  tanks: { label: "Tanque", badge: "badge-vitality", color: "var(--color-vitality)", icon: "🛡️" },
+  supports: { label: "Soporte", badge: "badge-spirit", color: "var(--color-spirit)", icon: "💚" },
   assassins: { label: "Asesino", badge: "badge-weapon", color: "var(--accent-red)", icon: "🗡️" },
   unknown: { label: "Flexible", badge: "badge-spirit", color: "var(--text-muted)", icon: "❔" },
 };
@@ -98,6 +101,8 @@ function CompareIcon() {
 }
 
 export default function Builds() {
+  const { t, formatDate, formatNumber } = useI18n();
+  const { info } = useToast();
   const {
     heroes,
     heroesList,
@@ -117,6 +122,7 @@ export default function Builds() {
   const [selectedBuilds, setSelectedBuilds] = useState([]);
   const [viewMode, setViewMode] = useState("grid");
   const [isComparisonModalOpen, setIsComparisonModalOpen] = useState(false);
+  const compareModalRef = useFocusTrap(isComparisonModalOpen);
 
   // Clear selected builds when filters change to avoid stale selection
   useEffect(() => {
@@ -199,16 +205,28 @@ export default function Builds() {
         if (prev.includes(buildId)) {
           return prev.filter((id) => id !== buildId);
         }
-        if (prev.length >= 3) return prev;
+        if (prev.length >= 3) {
+          info(t("builds.maxCompare"));
+          return prev;
+        }
         return [...prev, buildId];
       });
     },
-    []
+    [info, t]
   );
 
   const clearBuildSelection = useCallback(() => {
     setSelectedBuilds([]);
   }, []);
+
+  useEffect(() => {
+    if (!isComparisonModalOpen) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") setIsComparisonModalOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isComparisonModalOpen]);
 
   useKeyboardShortcuts({
     onCycleSort: () => {
@@ -241,15 +259,15 @@ export default function Builds() {
 
   return (
     <div className="page-content animate-in">
-      <Breadcrumb items={[{ label: "Builds" }]} />
+      <Breadcrumb items={[{ label: t("nav.builds") }]} />
       {pageError && <ErrorMessage error={pageError} onRetry={retryBuildsBase} />}
       <div className="catalog-header">
         <div className="catalog-heading">
           <h1>
             <ClipboardIcon className="catalog-title-icon" />
-            Builds
+            {t("builds.title")}
           </h1>
-          <p>Explora builds creados por la comunidad para cada héroe.</p>
+          <p>{t("builds.subtitle")}</p>
         </div>
       </div>
 
@@ -261,9 +279,9 @@ export default function Builds() {
             value={selectedHero}
             onChange={(e) => setSelectedHero(e.target.value)}
             id="build-hero-select"
-            aria-label="Filtrar builds por héroe"
+            aria-label={t("builds.filterHero")}
           >
-            <option value="">Todos los héroes</option>
+            <option value="">{t("builds.allHeroes")}</option>
             {heroList.map((h) => (
               <option key={h.id} value={h.id}>
                 {h.name}
@@ -271,7 +289,7 @@ export default function Builds() {
             ))}
           </select>
 
-          <div className="catalog-chip-group" role="group" aria-label="Ordenar builds">
+          <div className="catalog-chip-group" role="group" aria-label={t("builds.sortBuilds")}>
             <button
               type="button"
               className={`catalog-chip ${sortBy === "weekly_favorites" ? "is-active" : ""}`}
@@ -294,34 +312,40 @@ export default function Builds() {
               Recientes
             </button>
           </div>
-          <kbd title="Presiona 'S' para cambiar orden" style={{ marginLeft: '6px', fontSize: '0.75em', padding: '2px 5px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '3px', color: 'var(--text-muted)', fontFamily: 'monospace', alignSelf: 'center' }}>S</kbd>
+          <kbd title={t("builds.sortShortcut")} style={{ marginLeft: '6px', fontSize: '0.75em', padding: '2px 5px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '3px', color: 'var(--text-muted)', fontFamily: 'monospace', alignSelf: 'center' }}>S</kbd>
         </div>
 
         <div className="builds-controls-right">
           <div className="builds-view-toggle">
             <button
+              type="button"
               className={`btn btn-ghost btn-sm ${viewMode === "grid" ? "active" : ""}`}
               onClick={() => setViewMode("grid")}
-              aria-label="Vista de cuadrícula"
-              title="Vista de cuadrícula"
+              aria-label={t("builds.gridView")}
+              aria-pressed={viewMode === "grid"}
+              title={t("builds.gridView")}
             >
               <GridIcon />
             </button>
             <button
+              type="button"
               className={`btn btn-ghost btn-sm ${viewMode === "list" ? "active" : ""}`}
               onClick={() => setViewMode("list")}
-              aria-label="Vista de lista"
-              title="Vista de lista"
+              aria-label={t("builds.listView")}
+              aria-pressed={viewMode === "list"}
+              title={t("builds.listView")}
             >
               <ListIcon />
             </button>
-            <kbd title="Presiona 'V' para alternar vista" style={{ marginLeft: '6px', fontSize: '0.75em', padding: '2px 5px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '3px', color: 'var(--text-muted)', fontFamily: 'monospace', alignSelf: 'center' }}>V</kbd>
+            <kbd title={t("builds.viewShortcut")} style={{ marginLeft: '6px', fontSize: '0.75em', padding: '2px 5px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '3px', color: 'var(--text-muted)', fontFamily: 'monospace', alignSelf: 'center' }}>V</kbd>
           </div>
 
           <button
+            type="button"
             className={`btn btn-ghost btn-sm builds-compare-btn ${compareMode ? "active" : ""}`}
             onClick={() => setCompareMode(!compareMode)}
-            title={compareMode ? "Salir de modo comparación" : "Activar modo comparación"}
+            aria-pressed={compareMode}
+            title={compareMode ? t("builds.compareOff") : t("builds.compareOn")}
           >
             <CompareIcon />
             <span>Comparar</span>
@@ -331,7 +355,7 @@ export default function Builds() {
             <button
               className="btn btn-ghost btn-sm"
               onClick={clearBuildSelection}
-              title="Limpiar selección"
+              title={t("builds.clear")}
             >
               Limpiar ({selectedBuilds.length}/3)
             </button>
@@ -347,7 +371,7 @@ export default function Builds() {
           </span>
           {selectedBuilds.length >= 2 && (
             <button className="btn btn-primary btn-sm" onClick={() => setIsComparisonModalOpen(true)}>
-              Ver comparación
+              {t("builds.viewCompare")}
             </button>
           )}
         </div>
@@ -382,7 +406,7 @@ export default function Builds() {
                       <button
                         className={`build-select-toggle ${isSelected ? "checked" : ""}`}
                         onClick={() => toggleBuildSelection(buildId)}
-                        aria-label={isSelected ? "Deseleccionar build" : "Seleccionar build"}
+                        aria-label={isSelected ? t("builds.deselectBuild") : t("builds.selectBuild")}
                         type="button"
                       >
                         {isSelected && <CheckIcon />}
@@ -413,7 +437,7 @@ export default function Builds() {
                       <div className="build-card-header">
                         <div className="build-card-titles">
                           <h3 className="build-name">
-                            {build.hero_build?.name || "Build sin nombre"}
+                            {build.hero_build?.name || t("builds.unnamed")}
                           </h3>
                           {hero && (
                             <span
@@ -464,9 +488,9 @@ export default function Builds() {
                       <div className="build-card-footer">
                         {build.hero_build?.last_updated_timestamp && (
                           <span className="build-date">
-                            {new Date(
-                              build.hero_build.last_updated_timestamp * 1000
-                            ).toLocaleDateString("es-ES")}
+                            {formatDate(
+                              timestampToDate(build.hero_build.last_updated_timestamp)
+                            )}
                           </span>
                         )}
                         <span className="build-version">v{build.hero_build?.version || "?"}</span>
@@ -486,7 +510,7 @@ export default function Builds() {
                     <button
                       className={`build-select-toggle ${isSelected ? "checked" : ""}`}
                       onClick={() => toggleBuildSelection(buildId)}
-                      aria-label={isSelected ? "Deseleccionar build" : "Seleccionar build"}
+                      aria-label={isSelected ? t("builds.deselectBuild") : t("builds.selectBuild")}
                       type="button"
                     >
                       {isSelected && <CheckIcon />}
@@ -509,7 +533,7 @@ export default function Builds() {
                     <div className="build-list-main">
                       <div className="build-list-titles">
                         <h3 className="build-name">
-                          {build.hero_build?.name || "Build sin nombre"}
+                          {build.hero_build?.name || t("builds.unnamed")}
                         </h3>
                         {hero && (
                           <span
@@ -560,9 +584,9 @@ export default function Builds() {
                       <div className="build-list-date">
                         {build.hero_build?.last_updated_timestamp && (
                           <span className="build-date">
-                            {new Date(
-                              build.hero_build.last_updated_timestamp * 1000
-                            ).toLocaleDateString("es-ES")}
+                            {formatDate(
+                              timestampToDate(build.hero_build.last_updated_timestamp)
+                            )}
                           </span>
                         )}
                         <span className="build-version">v{build.hero_build?.version || "?"}</span>
@@ -575,7 +599,7 @@ export default function Builds() {
           ) : (
             <div className="empty-state" style={{ gridColumn: "1 / -1" }}>
               <span className="empty-icon">📋</span>
-              <p>No se encontraron builds{selectedHero ? " para este héroe" : ""}</p>
+              <p>{selectedHero ? t("builds.emptyHero") : t("builds.empty")}</p>
             </div>
           )}
         </div>
@@ -584,13 +608,21 @@ export default function Builds() {
       {/* Build Comparison Modal */}
       {isComparisonModalOpen && (
         <div className="builds-compare-modal-overlay" onClick={() => setIsComparisonModalOpen(false)}>
-          <div className="builds-compare-modal" onClick={(e) => e.stopPropagation()}>
+          <div
+            className="builds-compare-modal"
+            onClick={(e) => e.stopPropagation()}
+            ref={compareModalRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("builds.compareAria")}
+          >
             <div className="builds-compare-modal-header">
-              <h3>⚖️ Comparación de Builds ({selectedBuildData.length})</h3>
+              <h3>{t("builds.compareTitle", { count: selectedBuildData.length })}</h3>
               <button
+                type="button"
                 className="builds-compare-modal-close"
                 onClick={() => setIsComparisonModalOpen(false)}
-                aria-label="Cerrar modal"
+                aria-label={t("builds.closeModal")}
               >
                 ✕
               </button>
@@ -608,16 +640,16 @@ export default function Builds() {
                       />
                     )}
                     <div className="builds-compare-col-info">
-                      <h4>{data.build.hero_build?.name || "Build sin nombre"}</h4>
+                      <h4>{data.build.hero_build?.name || t("builds.unnamed")}</h4>
                       <span>
-                        {data.hero?.name || "Héroe desconocido"} • v{data.build.hero_build?.version || "?"}
+                        {data.hero?.name || t("builds.unknownHero")} • v{data.build.hero_build?.version || "?"}
                       </span>
                     </div>
                   </div>
                   <div className="builds-compare-col-items">
                     {data.items.length === 0 ? (
                       <p style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>
-                        Sin ítems en este build
+                        {t("builds.noItems")}
                       </p>
                     ) : (
                       data.items.map((item, itemIdx) => (
@@ -638,7 +670,9 @@ export default function Builds() {
                   </div>
                   <div className="builds-compare-totals">
                     <span className="label">Costo Total</span>
-                    <span className="val">{data.totalCost.toLocaleString()} almas</span>
+                    <span className="val">
+                      {t("builds.souls", { count: formatNumber(data.totalCost) })}
+                    </span>
                   </div>
                 </div>
               ))}

@@ -1,4 +1,5 @@
 import { Component } from "react";
+import { subscribeLocale, t } from "../../i18n";
 import "./ErrorBoundary.css";
 
 export default class ErrorBoundary extends Component {
@@ -17,6 +18,14 @@ export default class ErrorBoundary extends Component {
       return { hasError: false, error: null, resetKey: props.resetKey };
     }
     return null;
+  }
+
+  componentDidMount() {
+    this.unsubscribeLocale = subscribeLocale(() => this.forceUpdate());
+  }
+
+  componentWillUnmount() {
+    this.unsubscribeLocale?.();
   }
 
   componentDidCatch(error, errorInfo) {
@@ -39,14 +48,14 @@ export default class ErrorBoundary extends Component {
             <span className="error-icon" aria-hidden="true">
               !
             </span>
-            <h2>Algo salió mal</h2>
+            <h2>{t("errors.boundaryTitle")}</h2>
             <p>
               {compact
-                ? "Ha ocurrido un error en esta página. Puedes reintentar o ir a otra sección."
-                : "Ha ocurrido un error inesperado. Intenta recargar la página."}
+                ? t("errors.boundaryPage")
+                : t("errors.boundaryApp")}
             </p>
             <button className="btn btn-primary" type="button" onClick={this.handleRetry}>
-              Intentar de nuevo
+              {t("errors.tryAgain")}
             </button>
             {!compact && (
               <button
@@ -54,12 +63,12 @@ export default class ErrorBoundary extends Component {
                 type="button"
                 onClick={() => window.location.reload()}
               >
-                Recargar página
+                {t("common.reload")}
               </button>
             )}
             {import.meta.env.DEV && this.state.error && (
               <details className="error-boundary-details">
-                <summary>Detalles del error (solo desarrollo)</summary>
+                <summary>{t("errors.details")}</summary>
                 <pre>
                   {this.state.error.message}
                   {"\n\n"}

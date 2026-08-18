@@ -121,4 +121,22 @@ describe("useAchievements", () => {
     // 1 achievement unlocked out of 17 total
     expect(result.current.getCompletionPercentage()).toBe((1 / 17) * 100);
   });
+
+  it("unlocks hero_master against the live roster size", () => {
+    localStorage.setItem(
+      "deadlockcoach_stats",
+      JSON.stringify({
+        viewedHeroes: [1, 2, 3],
+      })
+    );
+
+    const { result } = renderHook(() => useAchievements({ heroCount: 3 }));
+
+    expect(result.current.getAchievementProgress("hero_master")).toEqual({
+      current: 3,
+      target: 3,
+      percentage: 100,
+    });
+    expect(result.current.achievements).toContain("hero_master");
+  });
 });

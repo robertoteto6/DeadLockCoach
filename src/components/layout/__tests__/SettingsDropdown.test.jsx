@@ -23,7 +23,17 @@ describe('SettingsDropdown', () => {
 
   it('renders correctly', () => {
     render(<SettingsDropdown {...defaultProps} />);
+    expect(screen.getByText('Ajustes')).toBeInTheDocument();
     expect(screen.getByText('Accesibilidad')).toBeInTheDocument();
+  });
+
+  it('lets the user switch language', () => {
+    render(<SettingsDropdown {...defaultProps} />);
+    fireEvent.click(screen.getByRole('button', { name: 'English' }));
+    expect(screen.getByText('Settings')).toBeInTheDocument();
+    expect(screen.getByText('Language')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Español' }));
+    expect(screen.getByText('Ajustes')).toBeInTheDocument();
   });
 
   it('displays colorblind mode options', () => {

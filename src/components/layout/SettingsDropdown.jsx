@@ -1,3 +1,5 @@
+import { useI18n } from "../../i18n/I18nProvider";
+
 export default function SettingsDropdown({
   isOpen,
   animating,
@@ -14,6 +16,8 @@ export default function SettingsDropdown({
   onStartTour,
   settingsRef,
 }) {
+  const { locale, setLocale, t } = useI18n();
+
   if (!isOpen) return null;
   return (
     <div
@@ -21,26 +25,48 @@ export default function SettingsDropdown({
       ref={settingsRef}
       role="dialog"
       aria-modal="true"
-      aria-label="Configuración de accesibilidad"
+      aria-label={t("settings.dialog")}
     >
-      <h2 className="settings-title">Accesibilidad</h2>
+      <h2 className="settings-title">{t("settings.title")}</h2>
       <div className="settings-section">
-        <label htmlFor="colorblind-mode-select">Modo daltónico:</label>
+        <label id="language-switch-label">{t("settings.language")}</label>
+        <div className="language-switch" role="group" aria-labelledby="language-switch-label">
+          <button
+            type="button"
+            className={`btn btn-ghost btn-sm ${locale === "es" ? "active" : ""}`}
+            onClick={() => setLocale("es")}
+            aria-pressed={locale === "es"}
+          >
+            {t("settings.languageEs")}
+          </button>
+          <button
+            type="button"
+            className={`btn btn-ghost btn-sm ${locale === "en" ? "active" : ""}`}
+            onClick={() => setLocale("en")}
+            aria-pressed={locale === "en"}
+          >
+            {t("settings.languageEn")}
+          </button>
+        </div>
+      </div>
+      <h3 className="settings-subtitle">{t("settings.accessibility")}</h3>
+      <div className="settings-section">
+        <label htmlFor="colorblind-mode-select">{t("settings.colorblind")}</label>
         <select
           id="colorblind-mode-select"
           className="input settings-select"
           value={colorblindMode}
           onChange={(e) => setColorblind(e.target.value)}
         >
-          <option value="none">Normal</option>
-          <option value="protanopia">Protanopia (sin rojo)</option>
-          <option value="deuteranopia">Deuteranopia (sin verde)</option>
-          <option value="tritanopia">Tritanopia (sin azul)</option>
-          <option value="achromatopsia">Monocromático</option>
+          <option value="none">{t("settings.colorblindNone")}</option>
+          <option value="protanopia">{t("settings.colorblindProtanopia")}</option>
+          <option value="deuteranopia">{t("settings.colorblindDeuteranopia")}</option>
+          <option value="tritanopia">{t("settings.colorblindTritanopia")}</option>
+          <option value="achromatopsia">{t("settings.colorblindAchromatopsia")}</option>
         </select>
       </div>
       <div className="settings-section">
-        <label>Tamaño de fuente:</label>
+        <label>{t("settings.fontSize")}</label>
         <div className="font-size-controls">
           {["small", "normal", "large"].map((size) => (
             <button
@@ -51,10 +77,10 @@ export default function SettingsDropdown({
               aria-pressed={fontSize === size}
               aria-label={
                 size === "small"
-                  ? "Usar fuente pequeña"
+                  ? t("settings.fontSmall")
                   : size === "large"
-                    ? "Usar fuente grande"
-                    : "Usar fuente normal"
+                    ? t("settings.fontLarge")
+                    : t("settings.fontNormal")
               }
             >
               {size === "small" ? "A-" : size === "large" ? "A+" : "A"}
@@ -65,19 +91,19 @@ export default function SettingsDropdown({
       <div className="settings-section">
         <label className="checkbox-label">
           <input type="checkbox" checked={highContrast} onChange={onContrastToggle} />
-          <span>Alto contraste</span>
+          <span>{t("settings.highContrast")}</span>
         </label>
       </div>
       <div className="settings-section">
         <label className="checkbox-label">
           <input type="checkbox" checked={reduceMotion} onChange={onReduceMotionToggle} />
-          <span>Reducir animaciones</span>
+          <span>{t("settings.reduceMotion")}</span>
         </label>
       </div>
       <div className="settings-section">
         <label className="checkbox-label">
           <input type="checkbox" checked={tourEnabled} onChange={onTourToggle} />
-          <span>Habilitar tour</span>
+          <span>{t("settings.enableTour")}</span>
         </label>
       </div>
       <div className="settings-section">
@@ -87,7 +113,7 @@ export default function SettingsDropdown({
           disabled={!tourEnabled}
           type="button"
         >
-          🎯 Iniciar tour
+          {t("settings.startTour")}
         </button>
       </div>
     </div>

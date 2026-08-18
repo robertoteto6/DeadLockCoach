@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import {
   analyzeBestAbilityOrder,
   analyzeTeamComposition,
@@ -7,34 +8,19 @@ import {
   getPhaseCounterTips,
 } from "./coachingEngine";
 import { predictWinChance } from "./predictWinChance";
-import { getGamePhaseFromElapsed, normalizeTeam as normalizeTeamShared } from "./shared";
+import {
+  getGamePhaseFromElapsed,
+  getMatchElapsedSeconds,
+  normalizeTeam as normalizeTeamShared,
+} from "./shared";
+
+export { getMatchElapsedSeconds };
 
 const TEAM_AMBER = "amber";
 const TEAM_SAPPHIRE = "sapphire";
 
-const PHASE_GOALS = {
-  early: [
-    "Asegura almas y deniega orbes antes de forzar intercambios largos.",
-    "Compra sustain o movilidad si la linea esta igualada.",
-    "Marca tu rival de linea para ajustar las recomendaciones reactivas.",
-  ],
-  mid: [
-    "Agrupate tras limpiar la oleada y juega alrededor de objetivos.",
-    "Completa el primer item reactivo contra la amenaza principal.",
-    "Busca peleas con superioridad numerica, no duelos aislados.",
-  ],
-  late: [
-    "No te separes del equipo: una muerte decide objetivos grandes.",
-    "Prioriza supervivencia si la prediccion o los counters son desfavorables.",
-    "Guarda control y movilidad para el carry enemigo o la iniciacion rival.",
-  ],
-};
-
-const PHASE_TITLES = {
-  early: "Gana la linea con almas",
-  mid: "Convierte oleadas en objetivos",
-  late: "Pelea junto al equipo",
-};
+const getPhaseGoals = () => t("coaching.live.phaseGoals") || {};
+const getPhaseTitles = () => t("coaching.live.phaseTitles") || {};
 
 const HEAL_THREATS = [
   "abrams",
@@ -113,17 +99,6 @@ const lookupHero = (heroMap, heroId) => {
   return heroMap[heroId] || heroMap[String(heroId)] || heroMap[Number(heroId)] || null;
 };
 
-export function getMatchElapsedSeconds(matchData) {
-  const startTime = Number(matchData?.startTime ?? matchData?.start_time);
-  if (Number.isFinite(startTime) && startTime > 1e9) {
-    return Math.max(0, Math.floor(Date.now() / 1000 - startTime));
-  }
-  return Math.max(
-    0,
-    Number(matchData?.duration ?? matchData?.duration_s ?? matchData?.duration_seconds) || 0
-  );
-}
-
 const getWinRate = (entry) => {
   const matches = Number(entry?.matches) || 0;
   if (!matches) return 50;
@@ -188,7 +163,7 @@ const getReactiveItemSignal = (item, threatNames = [], threatRoles = []) => {
       itemDescription.includes("healing reduction") ||
       itemDescription.includes("anti-heal"))
   ) {
-    return { tag: "Anti-curacion", boost: 15 };
+    return { tag: t("coaching.live.tags.antiHeal"), boost: 15 };
   }
   if (
     hasSpiritThreat &&
@@ -197,7 +172,7 @@ const getReactiveItemSignal = (item, threatNames = [], threatRoles = []) => {
       itemName.includes("silencer") ||
       itemName.includes("debuff reducer"))
   ) {
-    return { tag: "Resistencia Spirit", boost: 12 };
+    return { tag: t("coaching.live.tags.spiritResist"), boost: 12 };
   }
   if (
     hasMobilityThreat &&
@@ -205,7 +180,7 @@ const getReactiveItemSignal = (item, threatNames = [], threatRoles = []) => {
       itemName.includes("knockdown") ||
       itemDescription.includes("slow"))
   ) {
-    return { tag: "Control de movilidad", boost: 10 };
+    return { tag: t("coaching.live.tags.mobility"), boost: 10 };
   }
 
   return { tag: null, boost: 0 };
@@ -399,7 +374,7 @@ export function normalizeLivePlayers(players = [], heroMap = {}, playerTeam = TE
       ...live,
       team,
       isEnemy: team !== normalizedPlayerTeam,
-      heroName: hero?.name || `Heroe #${player.hero_id ?? "?"}`,
+      heroName: hero?.name || t("common.unknownHero", { id: player.hero_id ?? "?" }),
       heroRole: hero ? getHeroRole(hero.name) : "unknown",
     };
   });
@@ -442,10 +417,10 @@ export function buildItemRecommendations({
       const winRate = getWinRate(entry);
       const isPurchased = normalizedPurchasedItems.some((id) => idsEqual(id, item.id));
       const why = reactive.tag
-        ? `${reactive.tag} contra la linea o amenaza marcada.`
+        ? t("coaching.live.whyReactive", { tag: reactive.tag })
         : matchesPhase
-          ? "Encaja con las prioridades de esta fase."
-          : `${winRate.toFixed(1)}% WR en este heroe.`;
+          ? t("coaching.live.whyPhase")
+          : t("coaching.live.whyWr", { wr: winRate.toFixed(1) });
 
       return {
         item,
@@ -476,7 +451,7 @@ export function buildCounterAnalysis({ matchData, heroMap = {}, counterStats = [
 
   return enemyPlayers.map((enemy) => {
     const enemyHero = lookupHero(heroMap, enemy.hero_id);
-    const enemyName = enemyHero?.name || `Heroe #${enemy.hero_id}`;
+    const enemyName = enemyHero?.name || t("common.unknownHero", { id: enemy.hero_id });
     const enemyRole = enemyHero ? getHeroRole(enemyHero.name) : "unknown";
     const counterEntry = normalizedCounterStats.find(
       (entry) =>
@@ -496,12 +471,12 @@ export function buildCounterAnalysis({ matchData, heroMap = {}, counterStats = [
     const threat = winRate < 45 ? "danger" : winRate > 55 ? "advantage" : "neutral";
     const advice =
       threat === "danger"
-        ? `Evita el 1v1 contra ${enemyName} y espera ayuda o tu item reactivo.`
+        ? t("coaching.live.avoid1v1", { name: enemyName })
         : threat === "advantage"
-          ? `Puedes buscar a ${enemyName}: el matchup te favorece.`
+          ? t("coaching.live.seekMatchup", { name: enemyName })
           : playerHero
             ? getLaneMatchupTips(playerHero.name, enemyName)
-            : `Matchup equilibrado contra ${enemyName}.`;
+            : t("coaching.live.evenMatchup", { name: enemyName });
 
     return {
       enemyName,
@@ -547,80 +522,12 @@ export function buildScoreboard(players = [], playerTeam = TEAM_AMBER) {
   };
 }
 
-const ROLE_PHASE_GOALS = {
-  carries: {
-    early: [
-      "Prioriza last-hits y deniega orbes. Evita duelos largos si el asesino enemigo esta cerca.",
-      "Compra sustain o movilidad antes de forzar el 1v1.",
-      "Llega al primer item de dano con el menor numero de muertes posible.",
-    ],
-    mid: [
-      "Completa tu item de dano y agrupa tras limpiar la oleada.",
-      "Pide vision y peel antes de entrar a un objetivo grande.",
-      "No persigas kills si hay un Walker o Urna disponible.",
-    ],
-    late: [
-      "Pelea detras del tanque. Una muerte tuya decide Patron.",
-      "Guarda dash y ultimate para el carry o el iniciador enemigo.",
-      "No farmees aislado: pide agrupacion antes de cada objetivo.",
-    ],
-  },
-  tanks: {
-    early: [
-      "Presiona la linea y deniega farm, pero no persigas bajo el Guardian.",
-      "Crea espacio para tu carry: inicia solo si tu duo puede seguir.",
-      "Compra resistencias segun el dano que mas te duele.",
-    ],
-    mid: [
-      "Inicia objetivos y cubre la retirada. Tu valor es el espacio, no el KDA.",
-      "No gastes el engage sin vision de los flanqueadores.",
-      "Acompana al carry a campamentos si va atrasado.",
-    ],
-    late: [
-      "Abre la pelea sobre el carry enemigo o protege al tuyo, no ambos a la vez.",
-      "Body-block escapes y guarda control para el reset rival.",
-      "Si vais perdiendo, no inicies 5v6: espera pick o vision.",
-    ],
-  },
-  supports: {
-    early: [
-      "Asegura oleadas y no robes las almas del carry.",
-      "Compra utilidad reactiva: anti-heal, vision o peel.",
-      "Cubre a tu duo cuando rote o empuje el Guardian.",
-    ],
-    mid: [
-      "Llega antes a los objetivos y da vision en las entradas.",
-      "Guarda el peel para el carry, no para el primer intercambio.",
-      "Si el enemigo cura mucho, prioriza Healbane.",
-    ],
-    late: [
-      "Tu trabajo es que el carry sobreviva al primer engage.",
-      "No inicies tu mismo si no tienes follow-up claro.",
-      "Posicionate fuera del combo rival y guarda el save.",
-    ],
-  },
-  assassins: {
-    early: [
-      "Busca el 1v1 solo cuando el rival gaste escape o parry.",
-      "No intentes bucear 1v2 cerca del Guardian enemigo.",
-      "Compra control de movilidad si el carry rival es escurridizo.",
-    ],
-    mid: [
-      "Rota a la linea mas debil y corta retiradas, no pelees de frente.",
-      "Guarda el burst para el carry o el soporte aislado.",
-      "Si fallas el engage, resetea. No alargues la pelea.",
-    ],
-    late: [
-      "Elimina al carry o al soporte clave al empezar la pelea.",
-      "No entres el primero si el tanque enemigo puede pelearte.",
-      "Despues del pick, vuelve al equipo para el objetivo.",
-    ],
-  },
-};
+const getRolePhaseGoals = () => t("coaching.live.roleGoals") || {};
 
 export function buildRolePhaseGoals(role, phase) {
-  const roleGoals = ROLE_PHASE_GOALS[role] || PHASE_GOALS;
-  return roleGoals[phase] || PHASE_GOALS[phase] || PHASE_GOALS.early;
+  const phaseGoals = getPhaseGoals();
+  const roleGoals = getRolePhaseGoals()[role] || phaseGoals;
+  return roleGoals[phase] || phaseGoals[phase] || phaseGoals.early;
 }
 
 export function buildNextObjective(elapsedSeconds = 0, phase = "early") {
@@ -628,32 +535,32 @@ export function buildNextObjective(elapsedSeconds = 0, phase = "early") {
   if (elapsed < 480) {
     return {
       id: "guardians",
-      title: "Guardianes y almas",
-      body: "Empuja la oleada, deniega orbes y toma el Guardian solo con ventaja.",
-      eta: "0-8 min",
+      title: t("coaching.live.objectives.guardians.title"),
+      body: t("coaching.live.objectives.guardians.body"),
+      eta: t("coaching.live.objectives.guardians.eta"),
     };
   }
   if (elapsed < 720) {
     return {
       id: "urn",
-      title: "Urna y rotaciones",
-      body: "Limpia y rota. La Urna gana partidas; no la contestes 2v4.",
-      eta: "8-12 min",
+      title: t("coaching.live.objectives.urn.title"),
+      body: t("coaching.live.objectives.urn.body"),
+      eta: t("coaching.live.objectives.urn.eta"),
     };
   }
   if (elapsed < 1200) {
     return {
       id: "midboss",
-      title: "Walkers y Mid-boss",
-      body: "Tras una pelea ganada, toma Walker o Mid-boss. No reseteeis a base vacios.",
-      eta: "12-20 min",
+      title: t("coaching.live.objectives.midboss.title"),
+      body: t("coaching.live.objectives.midboss.body"),
+      eta: t("coaching.live.objectives.midboss.eta"),
     };
   }
   return {
     id: "patron",
-    title: phase === "late" ? "Patron y peleas de 6" : "Objetivos finales",
-    body: "Agrupaos para Patron. Una muerte aislada entrega el cierre.",
-    eta: "20+ min",
+    title: t(phase === "late" ? "coaching.live.objectives.patronLate.title" : "coaching.live.objectives.patron.title"),
+    body: t("coaching.live.objectives.patron.body"),
+    eta: t("coaching.live.objectives.patron.eta"),
   };
 }
 
@@ -694,10 +601,10 @@ export function buildFocusTargets({ players = [], counterAnalysis = [], phase = 
       kind,
       advice:
         kind === "respect"
-          ? `No 1v1 contra ${name}. Espera ayuda o tu item reactivo.`
+          ? t("coaching.live.respectFocus", { name })
           : phase === "late"
-            ? `En peleas, prioriza a ${name} antes que al tanque.`
-            : `Busca a ${name} cuando este aislado o sin escape.`,
+            ? t("coaching.live.huntLate", { name })
+            : t("coaching.live.huntMid", { name }),
     };
   };
 
@@ -717,15 +624,15 @@ export function buildPlayerForm(players = []) {
   if (deaths >= 4 && kills + assists < deaths) {
     return {
       tone: "warning",
-      title: "Estas regalando muertes",
-      body: `${kills}/${deaths}/${assists}. Juega mas corto, pide vision y no inicies el siguiente intercambio.`,
+      title: t("coaching.live.feedingTitle"),
+      body: t("coaching.live.feedingBody", { kda: `${kills}/${deaths}/${assists}` }),
     };
   }
   if (kills >= 4 && kills > deaths + 1) {
     return {
       tone: "advantage",
-      title: "Llevas el ritmo",
-      body: `${kills}/${deaths}/${assists}. Convierte la ventaja en objetivos, no en persigue-muertes.`,
+      title: t("coaching.live.rollingTitle"),
+      body: t("coaching.live.rollingBody", { kda: `${kills}/${deaths}/${assists}` }),
     };
   }
   return null;
@@ -748,57 +655,57 @@ export function buildWinCondition({
   if (phase === "late" && behind) {
     return {
       tone: "warning",
-      title: "Ganad por un pick, no por una pelea larga",
-      body: "Estais cuesta arriba. No forceis Patron 5v6. Buscad una muerte aislada y Mid-boss o Walker.",
+      title: t("coaching.live.pickNotFightTitle"),
+      body: t("coaching.live.pickNotFightBody"),
     };
   }
   if (phase === "late" && favored) {
     return {
       tone: "advantage",
-      title: "Cerrad agrupados",
-      body: "Teneis favor. Pelead de 6, tomad Patron y no deis un reset gratis al carry rival.",
+      title: t("coaching.live.closeGroupedTitle"),
+      body: t("coaching.live.closeGroupedBody"),
     };
   }
   if (insights.some((insight) => /tanks|penetraci/i.test(insight.text))) {
     return {
       tone: "warning",
-      title: "Romped el frontline",
-      body: "El rival aguanta mucho. Completad penetracion o anti-heal antes de pelear de frente.",
+      title: t("coaching.live.breakFrontlineTitle"),
+      body: t("coaching.live.breakFrontlineBody"),
     };
   }
   if (role === "carries" && phase === "early") {
     return {
       tone: "neutral",
-      title: "Ganad llegando a items",
-      body: "Vuestra condicion es farm seguro. Llegad al segundo item con pocas muertes y entonces peleais.",
+      title: t("coaching.live.reachItemsTitle"),
+      body: t("coaching.live.reachItemsBody"),
     };
   }
   if (focusTargets?.hunt && phase !== "early") {
     return {
       tone: "advantage",
-      title: `Ganad cazando a ${focusTargets.hunt.heroName}`,
+      title: t("coaching.live.huntWinTitle", { name: focusTargets.hunt.heroName }),
       body: focusTargets.hunt.advice,
     };
   }
   if (topThreat?.threat === "danger") {
     return {
       tone: "warning",
-      title: `No dejeis que ${topThreat.enemyName} decida`,
-      body: "Jugad cerca, compra reactiva y evita el 1v1 hasta tener ventaja numerica.",
+      title: t("coaching.live.denyCarryTitle", { name: topThreat.enemyName }),
+      body: t("coaching.live.denyCarryBody"),
     };
   }
   if (scoreboard?.hasEconomy && scoreboard.soulLeadPct < -8) {
     return {
       tone: "warning",
-      title: "Ganad recuperando almas",
-      body: "La economia esta en contra. Oleadas y campamentos seguros antes que peleas.",
+      title: t("coaching.live.recoverSoulsTitle"),
+      body: t("coaching.live.recoverSoulsBody"),
     };
   }
 
   return {
     tone: favored ? "advantage" : "neutral",
-    title: PHASE_TITLES[phase] || PHASE_TITLES.early,
-    body: (PHASE_GOALS[phase] || PHASE_GOALS.early)[0],
+    title: getPhaseTitles()[phase] || getPhaseTitles().early,
+    body: (getPhaseGoals()[phase] || getPhaseGoals().early)[0],
   };
 }
 
@@ -823,14 +730,14 @@ export function buildCoachCallouts({
     callouts.push({
       id: "hunt",
       tone: "advantage",
-      text: `Caza a ${focusTargets.hunt.heroName}`,
+      text: t("coaching.live.huntCallout", { name: focusTargets.hunt.heroName }),
     });
   }
   if (focusTargets?.respect) {
     callouts.push({
       id: "respect",
       tone: "danger",
-      text: `Respeta a ${focusTargets.respect.heroName}`,
+      text: t("coaching.live.respectCallout", { name: focusTargets.respect.heroName }),
     });
   }
   if (playerForm) {
@@ -883,8 +790,8 @@ function buildActionPlan({
       {
         kind: "now",
         tone: "neutral",
-        title: "Selecciona tu heroe objetivo",
-        body: "Cuando se detecte tu heroe, el coach priorizara amenazas, compras y plan de fase.",
+        title: t("coaching.live.selectHeroTitle"),
+        body: t("coaching.live.selectHeroBody"),
       },
     ];
   }
@@ -899,11 +806,11 @@ function buildActionPlan({
     pushAction({
       kind: "now",
       tone: "danger",
-      title: `Respeta a ${topThreat.enemyName}`,
+      title: t("coaching.live.respectCallout", { name: topThreat.enemyName }),
       body:
         laneTips[0]?.text ||
         topThreat.advice ||
-        "Juega cerca de tu equipo y evita intercambios largos hasta tener tu item reactivo.",
+        t("coaching.live.respectThreatBody"),
     });
   }
 
@@ -911,8 +818,8 @@ function buildActionPlan({
     pushAction({
       kind: actions.length ? "next" : "now",
       tone: "warning",
-      title: "Recupera almas",
-      body: "Vas por detras en economia. Limpia oleadas y campamentos seguros antes de pelear.",
+      title: t("coaching.live.recoverSoulsNow"),
+      body: t("coaching.live.recoverSoulsNowBody"),
     });
   }
 
@@ -929,8 +836,8 @@ function buildActionPlan({
     pushAction({
       kind: actions.length ? "next" : "now",
       tone: "warning",
-      title: "Frena las muertes",
-      body: "El marcador de muertes esta en contra. No inicies y espera vision o ventaja numerica.",
+      title: t("coaching.live.stopDeathsTitle"),
+      body: t("coaching.live.stopDeathsBody"),
     });
   }
 
@@ -938,7 +845,7 @@ function buildActionPlan({
     pushAction({
       kind: actions.length ? "next" : "now",
       tone: "advantage",
-      title: `Caza a ${focusTargets.hunt.heroName}`,
+      title: t("coaching.live.huntCallout", { name: focusTargets.hunt.heroName }),
       body: focusTargets.hunt.advice,
     });
   }
@@ -947,15 +854,15 @@ function buildActionPlan({
     pushAction({
       kind: actions.length ? "next" : "now",
       tone: "warning",
-      title: `Compra reactiva: ${nextItem.item.name}`,
-      body: `${nextItem.reactiveTag} contra la amenaza marcada. Priorizalo antes de forzar otra pelea.`,
+      title: t("coaching.live.buyReactive", { item: nextItem.item.name }),
+      body: t("coaching.live.buyReactiveBody", { tag: nextItem.reactiveTag }),
     });
   } else if (nextItem && !nextItem.isPurchased) {
     pushAction({
       kind: actions.length ? "next" : "now",
       tone: "neutral",
-      title: `Siguiente compra: ${nextItem.item.name}`,
-      body: nextItem.why || `${nextItem.winRate}% WR. Completala tras la siguiente oleada.`,
+      title: t("coaching.live.nextBuy", { item: nextItem.item.name }),
+      body: nextItem.why || t("coaching.live.nextBuyBody", { wr: nextItem.winRate }),
     });
   }
 
@@ -963,15 +870,15 @@ function buildActionPlan({
     pushAction({
       kind: actions.length ? "next" : "now",
       tone: "warning",
-      title: "Partida cuesta arriba",
-      body: "Reduce riesgos, juega oleadas seguras y espera ventaja numerica antes de pelear.",
+      title: t("coaching.live.behindTitle"),
+      body: t("coaching.live.behindBody"),
     });
   } else if (prediction?.winChance > 58 && phase !== "early") {
     pushAction({
       kind: actions.length ? "next" : "now",
       tone: "advantage",
-      title: "Convierte la ventaja",
-      body: "Teneis favor. Agrupaos, tomad objetivos y no regaleis resetes al equipo rival.",
+      title: t("coaching.live.convertLeadTitle"),
+      body: t("coaching.live.convertLeadBody"),
     });
   }
 
@@ -980,7 +887,7 @@ function buildActionPlan({
     pushAction({
       kind: "later",
       tone: insight.type === "danger" ? "danger" : insight.type === "warning" ? "warning" : "neutral",
-      title: "Ajuste de composicion",
+      title: t("coaching.live.compositionTitle"),
       body: insight.text,
     });
   }
@@ -989,8 +896,11 @@ function buildActionPlan({
     pushAction({
       kind: "later",
       tone: "neutral",
-      title: "Orden de habilidades",
-      body: `Prioriza ${bestAbilityOrder.order.join(" - ")} (${bestAbilityOrder.winRate}% WR).`,
+      title: t("coaching.live.abilityOrderTitle"),
+      body: t("coaching.live.abilityOrderBody", {
+        order: bestAbilityOrder.order.join(" - "),
+        wr: bestAbilityOrder.winRate,
+      }),
     });
   }
 
@@ -1003,18 +913,22 @@ function buildActionPlan({
     });
   }
 
-  const phaseGoals = roleGoals || PHASE_GOALS[phase] || PHASE_GOALS.early;
+  const phaseGoals = roleGoals || getPhaseGoals()[phase] || getPhaseGoals().early;
   if (actions.length === 0) {
     pushAction({
       kind: "now",
       tone: prediction?.winChance > 55 ? "advantage" : "neutral",
-      title: PHASE_TITLES[phase],
+      title: getPhaseTitles()[phase],
       body: phaseGoals[0],
     });
   }
 
   const fallbackKinds = ["now", "next", "later"];
-  const fallbackTitles = ["Que hacer ahora", "Siguiente foco", "Mantén esto"];
+  const fallbackTitles = [
+    t("coaching.live.fallbackNow"),
+    t("coaching.live.fallbackNext"),
+    t("coaching.live.fallbackLater"),
+  ];
   phaseGoals.forEach((goal, index) => {
     if (actions.length >= 3) return;
     pushAction({
@@ -1148,8 +1062,8 @@ export function buildLiveGameCoachModel({
   });
   const priorityAction = actionPlan[0] || {
     tone: "neutral",
-    title: "Selecciona tu heroe objetivo",
-    body: "Cuando se detecte tu heroe, el coach priorizara amenazas, compras y plan de fase.",
+    title: t("coaching.live.selectHeroTitle"),
+    body: t("coaching.live.selectHeroBody"),
   };
   const callouts = hasMatch
     ? buildCoachCallouts({ priorityAction, nextObjective, focusTargets, playerForm })

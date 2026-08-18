@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useApi } from "../hooks/useApi";
 import { useData } from "../context/DataContext";
 import useDebounce from "../hooks/useDebounce";
+import useExternalSearchParams from "../hooks/useExternalSearchParams";
 import {
   getLeaderboard,
   getLeaderboardByHero,
@@ -17,17 +18,11 @@ import { exportLeaderboard } from "../utils/exportData";
 import { asArray, asNamedEntityList } from "../utils/shared";
 import { fuzzySearch } from "../utils/fuzzySearch";
 import { TrophyIcon, SearchIcon } from "../components/common/Icon";
+import { useI18n } from "../i18n/I18nProvider";
 import "./Leaderboard.css";
 
-const REGIONS = [
-  { value: "Europe", label: "🇪🇺 Europa" },
-  { value: "NorthAmerica", label: "🇺🇸 Norteamérica" },
-  { value: "SouthAmerica", label: "🌎 Sudamérica" },
-  { value: "Asia", label: "🌏 Asia" },
-  { value: "Oceania", label: "🌏 Oceanía" },
-];
-
-const REGION_VALUES = new Set(REGIONS.map((r) => r.value));
+const REGION_VALUES_LIST = ["Europe", "NorthAmerica", "SouthAmerica", "Asia", "Oceania"];
+const REGION_VALUES = new Set(REGION_VALUES_LIST);
 const PAGE_SIZE = 25;
 
 function getEntryName(entry) {
@@ -64,6 +59,7 @@ function parsePage(value) {
 }
 
 export default function Leaderboard() {
+  const { t } = useI18n();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [region, setRegion] = useState(() => parseRegion(searchParams.get("region")));
@@ -77,6 +73,15 @@ export default function Leaderboard() {
 
   const { heroes, heroesList, heroMap, heroesLoading } = useData();
 
+  const applySearchParams = useCallback((params) => {
+    setRegion(parseRegion(params.get("region")));
+    setViewMode(parseViewMode(params.get("view")));
+    setSelectedHero(parseHeroId(params.get("hero")));
+    setSearch(params.get("q") || "");
+    setPage(parsePage(params.get("page")));
+  }, []);
+  const markUrlWritten = useExternalSearchParams(searchParams, applySearchParams);
+
   // Keep URL shareable for region / view / hero / page / search
   useEffect(() => {
     const next = new URLSearchParams();
@@ -87,10 +92,20 @@ export default function Leaderboard() {
     if (debouncedSearch.trim()) next.set("q", debouncedSearch.trim());
 
     const nextStr = next.toString();
+    markUrlWritten(nextStr);
     if (nextStr !== searchParams.toString()) {
       setSearchParams(next, { replace: true });
     }
-  }, [region, viewMode, selectedHero, page, debouncedSearch, searchParams, setSearchParams]);
+  }, [
+    region,
+    viewMode,
+    selectedHero,
+    page,
+    debouncedSearch,
+    markUrlWritten,
+    searchParams,
+    setSearchParams,
+  ]);
 
   const fetchGlobalLeaderboard = useCallback((opts) => getLeaderboard(region, opts), [region]);
 
@@ -184,18 +199,18 @@ export default function Leaderboard() {
 
   return (
     <div className="page-content animate-in">
-      <Breadcrumb items={[{ label: "Leaderboard" }]} />
+      <Breadcrumb items={[{ label: t("nav.leaderboard") }]} />
       <div className="catalog-header">
         <div className="catalog-heading">
           <h1>
             <TrophyIcon className="catalog-title-icon" />
-            Clasificación
+            {t("leaderboard.title")}
           </h1>
-          <p>Clasificación global de los mejores jugadores de Deadlock.</p>
+          <p>{t("leaderboard.subtitle")}</p>
         </div>
       </div>
 
-      <div className="catalog-chip-group leaderboard-view-tabs" role="tablist" aria-label="Tipo de leaderboard">
+      <div className="catalog-chip-group leaderboard-view-tabs" role="tablist" aria-label={t("leaderboard.type")}>
         <button
           type="button"
           role="tab"
@@ -203,7 +218,7 @@ export default function Leaderboard() {
           className={`catalog-chip ${viewMode === "global" ? "is-active" : ""}`}
           onClick={setViewGlobal}
         >
-          Global
+          {t("leaderboard.global")}
         </button>
         <button
           type="button"
@@ -212,14 +227,14 @@ export default function Leaderboard() {
           className={`catalog-chip ${viewMode === "hero" ? "is-active" : ""}`}
           onClick={setViewHero}
         >
-          Por héroe
+          {t("leaderboard.byHero")}
         </button>
       </div>
 
       {viewMode === "hero" && (
         <div className="glass-card hero-selector">
           <label className="hero-selector-label" htmlFor="leaderboard-hero-search">
-            Selecciona un héroe para ver su leaderboard específico:
+            {t("leaderboard.pickHero")}
           </label>
           <div className="catalog-search-wrap">
             <SearchIcon className="catalog-search-icon" size={16} />
@@ -227,10 +242,10 @@ export default function Leaderboard() {
               id="leaderboard-hero-search"
               type="search"
               className="input catalog-search leaderboard-hero-search"
-              placeholder="Filtrar héroes..."
+              placeholder={t("leaderboard.filterHeroes")}
               value={heroSearch}
               onChange={(e) => setHeroSearch(e.target.value)}
-              aria-label="Filtrar héroes del leaderboard"
+              aria-label={t("leaderboard.filterAria")}
             />
           </div>
           {selectedHeroData && (
@@ -265,23 +280,23 @@ export default function Leaderboard() {
             ))}
           </div>
           {filteredHeroList.length === 0 && (
-            <p className="leaderboard-empty-inline">No hay héroes que coincidan con la búsqueda.</p>
+            <p className="leaderboard-empty-inline">{t("leaderboard.emptyHeroes")}</p>
           )}
         </div>
       )}
 
       <div className="leaderboard-controls">
-        <div className="tabs" role="tablist" aria-label="Región">
-          {REGIONS.map((r) => (
+        <div className="tabs" role="tablist" aria-label={t("leaderboard.region")}>
+          {REGION_VALUES_LIST.map((value) => (
             <button
-              key={r.value}
+              key={value}
               type="button"
               role="tab"
-              aria-selected={region === r.value}
-              className={`tab ${region === r.value ? "active" : ""}`}
-              onClick={() => handleRegionChange(r.value)}
+              aria-selected={region === value}
+              className={`tab ${region === value ? "active" : ""}`}
+              onClick={() => handleRegionChange(value)}
             >
-              {r.label}
+              {t(`leaderboard.regions.${value}`)}
             </button>
           ))}
         </div>
@@ -290,7 +305,7 @@ export default function Leaderboard() {
           className="btn btn-ghost btn-sm"
           onClick={() => exportLeaderboard(filteredLeaderboard, region)}
           disabled={!filteredLeaderboard.length}
-          aria-label="Exportar leaderboard a CSV"
+          aria-label={t("leaderboard.exportAria")}
         >
           📥 Exportar CSV
         </button>
@@ -303,7 +318,7 @@ export default function Leaderboard() {
           <span className="empty-icon" aria-hidden="true">
             🦸
           </span>
-          <p>Elige un héroe para ver su ranking regional.</p>
+          <p>{t("leaderboard.chooseHero")}</p>
         </div>
       )}
 
@@ -314,7 +329,7 @@ export default function Leaderboard() {
             className="input leaderboard-search-input"
             placeholder="🔍 Buscar jugador o ID..."
             value={search}
-            aria-label="Buscar jugador en el leaderboard"
+            aria-label={t("leaderboard.searchPlayers")}
             onChange={(e) => handleSearchChange(e.target.value)}
           />
           {debouncedSearch && (
@@ -335,14 +350,14 @@ export default function Leaderboard() {
           </span>
           <p>No hay jugadores que coincidan con “{debouncedSearch}”.</p>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => handleSearchChange("")}>
-            Limpiar búsqueda
+            {t("leaderboard.clearSearch")}
           </button>
         </div>
       ) : currentLeaderboardData.length > 0 ? (
         <div className="glass-card">
           {loading && (
             <p className="leaderboard-refreshing" role="status">
-              Actualizando clasificación…
+              {t("leaderboard.updating")}
             </p>
           )}
           <table className="data-table">
@@ -352,7 +367,7 @@ export default function Leaderboard() {
                 <th scope="col">Jugador</th>
                 <th scope="col">Insignia</th>
                 <th scope="col">Rango competitivo</th>
-                <th scope="col">Héroes destacados</th>
+                <th scope="col">{t("leaderboard.featured")}</th>
               </tr>
             </thead>
             <tbody>
@@ -370,7 +385,7 @@ export default function Leaderboard() {
                           : ""
                       }`
                     : "—";
-                const displayName = getEntryName(entry) || "Jugador anónimo";
+                const displayName = getEntryName(entry) || t("common.anonymousPlayer");
                 const accountId = getEntryAccountId(entry);
                 const rowKey = `${accountId || displayName}-${entry.rank ?? "sin-rango"}-${i}`;
 
@@ -411,7 +426,7 @@ export default function Leaderboard() {
                     <td data-label="Rango competitivo">
                       <span className="leaderboard-mmr">{competitiveRank}</span>
                     </td>
-                    <td data-label="Héroes destacados">
+                    <td data-label={t("leaderboard.featured")}>
                       {topHeroes.length > 0 ? (
                         <div className="leaderboard-top-heroes">
                           {topHeroes.map((hero) => (
@@ -445,7 +460,7 @@ export default function Leaderboard() {
           <span className="empty-icon" aria-hidden="true">
             🏆
           </span>
-          <p>No se encontraron datos de leaderboard para esta región</p>
+          <p>{t("leaderboard.empty")}</p>
         </div>
       ) : null}
     </div>

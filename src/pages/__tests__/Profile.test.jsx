@@ -59,6 +59,10 @@ vi.mock("../../components/common/Breadcrumb", () => ({
   default: () => <nav aria-label="breadcrumb" />,
 }));
 
+vi.mock("../../components/common/ErrorMessage", () => ({
+  default: ({ error }) => <div>{String(error)}</div>,
+}));
+
 vi.mock("../../components/common/StatBar", () => ({
   WinRateIndicator: ({ winRate }) => <span>{winRate}%</span>,
 }));
@@ -128,5 +132,28 @@ describe("Profile page", () => {
       expect(api.getPlayerMatchHistory).toHaveBeenCalled();
       expect(api.getSteamProfiles).toHaveBeenCalled();
     });
+  });
+
+  it("shows Steam name results even when a profile is already loaded", async () => {
+    api.searchSteamPlayer.mockResolvedValue([
+      { account_id: 777, personaname: "OtroJugador", avatarfull: "" },
+    ]);
+
+    renderProfile("/profile?id=12345");
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "TestPlayer" })).toBeInTheDocument();
+    });
+
+    const input = screen.getByPlaceholderText(/Nombre de Steam o SteamID3/i);
+    await act(async () => {
+      fireEvent.change(input, { target: { value: "Otro" } });
+    });
+
+    await waitFor(() => {
+      expect(api.searchSteamPlayer).toHaveBeenCalled();
+      expect(screen.getByText("OtroJugador")).toBeInTheDocument();
+    });
+    expect(screen.getByRole("button", { name: /Nueva búsqueda/i })).toBeInTheDocument();
   });
 });

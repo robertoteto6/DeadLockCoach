@@ -1,7 +1,9 @@
 import { scrollToPosition } from "../../utils/shared";
+import { useI18n } from "../../i18n/I18nProvider";
 import "./Pagination.css";
 
 export default function Pagination({ currentPage, totalPages, onPageChange }) {
+  const { t } = useI18n();
   const safeTotalPages = Math.max(0, Math.floor(Number(totalPages) || 0));
   const safeCurrentPage = Math.min(
     Math.max(1, Math.floor(Number(currentPage) || 1)),
@@ -27,18 +29,18 @@ export default function Pagination({ currentPage, totalPages, onPageChange }) {
   }
 
   return (
-    <nav className="pagination" aria-label="Paginación">
+    <nav className="pagination" aria-label={t("pagination.nav")}>
       <button
         className="pagination-btn"
         disabled={safeCurrentPage === 1}
         onClick={() => handlePageChange(safeCurrentPage - 1)}
-        aria-label="Página anterior"
+        aria-label={t("pagination.prev")}
       >
         ←
       </button>
       {start > 1 && (
         <>
-          <button className="pagination-btn" onClick={() => handlePageChange(1)} aria-label="Ir a página 1">1</button>
+          <button className="pagination-btn" onClick={() => handlePageChange(1)} aria-label={t("pagination.first")}>1</button>
           {start > 2 && <span className="pagination-dots" aria-hidden="true">...</span>}
         </>
       )}
@@ -47,7 +49,7 @@ export default function Pagination({ currentPage, totalPages, onPageChange }) {
           key={p}
           className={`pagination-btn ${p === safeCurrentPage ? 'active' : ''}`}
           onClick={() => handlePageChange(p)}
-          aria-label={`Ir a página ${p}`}
+          aria-label={t("pagination.goTo", { page: p })}
           aria-current={p === safeCurrentPage ? 'page' : undefined}
         >
           {p}
@@ -56,14 +58,14 @@ export default function Pagination({ currentPage, totalPages, onPageChange }) {
       {end < safeTotalPages && (
         <>
           {end < safeTotalPages - 1 && <span className="pagination-dots" aria-hidden="true">...</span>}
-          <button className="pagination-btn" onClick={() => handlePageChange(safeTotalPages)} aria-label={`Ir a página ${safeTotalPages}`}>{safeTotalPages}</button>
+          <button className="pagination-btn" onClick={() => handlePageChange(safeTotalPages)} aria-label={t("pagination.goTo", { page: safeTotalPages })}>{safeTotalPages}</button>
         </>
       )}
       <button
         className="pagination-btn"
         disabled={safeCurrentPage === safeTotalPages}
         onClick={() => handlePageChange(safeCurrentPage + 1)}
-        aria-label="Página siguiente"
+        aria-label={t("pagination.next")}
       >
         →
       </button>

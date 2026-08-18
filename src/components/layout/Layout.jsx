@@ -6,39 +6,47 @@ import OfflineIndicator from "../common/OfflineIndicator";
 import ErrorBoundary from "../common/ErrorBoundary";
 import { useScrollRestoration, useScrollToTopOnNavigate } from "../../hooks/useScrollRestoration";
 import { useAchievements } from "../../hooks/useAchievements";
+import { useData } from "../../context/DataContext";
+import { useI18n } from "../../i18n/I18nProvider";
 import Confetti from "../common/Confetti";
 import "./Layout.css";
 
-const pageTitles = {
-  "/": "Inicio",
-  "/heroes": "Héroes",
-  "/items": "Ítems",
-  "/builds": "Builds",
-  "/counter-pick": "Counter-Pick",
-  "/leaderboard": "Clasificación",
-  "/profile": "Perfil",
-  "/compare": "Comparador",
-  "/live-game": "Juego en Directo",
-  "/active-matches": "Partidas Activas",
-  "/achievements": "Logros",
-};
-
 export default function Layout() {
+  const { t } = useI18n();
+  const pageTitles = useMemo(
+    () => ({
+      "/": t("nav.home"),
+      "/heroes": t("nav.heroes"),
+      "/items": t("nav.items"),
+      "/builds": t("nav.builds"),
+      "/counter-pick": t("nav.counterPick"),
+      "/leaderboard": t("nav.leaderboard"),
+      "/profile": t("nav.profile"),
+      "/compare": t("nav.compare"),
+      "/live-game": t("nav.liveGame"),
+      "/active-matches": t("nav.activeMatches"),
+      "/achievements": t("nav.achievements"),
+    }),
+    [t]
+  );
   useScrollRestoration();
   useScrollToTopOnNavigate();
   const location = useLocation();
   const [customAnnouncement, setCustomAnnouncement] = useState(null);
-  const { newAchievement, dismissNewAchievement } = useAchievements();
+  const { heroesList } = useData();
+  const { newAchievement, dismissNewAchievement } = useAchievements({
+    heroCount: Array.isArray(heroesList) ? heroesList.length : 0,
+  });
 
   const pageTitle = useMemo(() => {
     const segments = location.pathname.split("/").filter(Boolean);
     const base = segments[0] || "";
     const path = `/${base}`;
-    if (base === "heroes" && segments.length > 1) return "Detalle de héroe";
-    return pageTitles[path] || "Página";
-  }, [location.pathname]);
+    if (base === "heroes" && segments.length > 1) return t("nav.heroDetail");
+    return pageTitles[path] || t("nav.page");
+  }, [location.pathname, pageTitles, t]);
 
-  const defaultAnnouncement = useMemo(() => `Navegando a: ${pageTitle}`, [pageTitle]);
+  const defaultAnnouncement = useMemo(() => t("nav.navigatingTo", { page: pageTitle }), [pageTitle, t]);
 
   const announcement =
     customAnnouncement?.pathname === location.pathname
@@ -49,24 +57,24 @@ export default function Layout() {
   useEffect(() => {
     const customTitle =
       customAnnouncement?.pathname === location.pathname
-        ? customAnnouncement.message.replace(/^Navegando a:\s*/, "")
+        ? customAnnouncement.message.replace(/^Navegando a:\s*|^Navigating to:\s*/i, "")
         : null;
     const title = customTitle || pageTitle;
-    document.title = title ? `${title} · DeadLockCoach` : "DeadLockCoach";
-  }, [customAnnouncement, location.pathname, pageTitle]);
+    document.title = title ? t("app.title", { page: title }) : t("app.defaultTitle");
+  }, [customAnnouncement, location.pathname, pageTitle, t]);
 
   useEffect(() => {
     const handleUpdateTitle = (e) => {
       if (e.detail) {
         setCustomAnnouncement({
           pathname: location.pathname,
-          message: `Navegando a: ${e.detail}`,
+          message: t("nav.navigatingTo", { page: e.detail }),
         });
       }
     };
     window.addEventListener("app-title-update", handleUpdateTitle);
     return () => window.removeEventListener("app-title-update", handleUpdateTitle);
-  }, [location.pathname]);
+  }, [location.pathname, t]);
 
   // Auto-dismiss achievements toast after 4.5s
   useEffect(() => {
@@ -102,7 +110,7 @@ export default function Layout() {
               🏆
             </div>
             <div className="achievement-toast-content">
-              <h4 className="achievement-toast-title">¡Logro Desbloqueado!</h4>
+              <h4 className="achievement-toast-title">{t("achievements.unlocked")}</h4>
               <div className="achievement-toast-detail">
                 <span className="achievement-detail-icon">{newAchievement.icon}</span>
                 <div>
@@ -114,7 +122,7 @@ export default function Layout() {
             <button
               className="achievement-toast-close"
               onClick={dismissNewAchievement}
-              aria-label="Cerrar notificación"
+              aria-label={t("toast.close")}
             >
               ✕
             </button>

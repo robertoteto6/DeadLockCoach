@@ -24,10 +24,20 @@ import { ApiError } from "../api/errors";
 import { WinRateIndicator } from "../components/common/StatBar";
 import { LoadingSpinner } from "../components/common/LoadingSkeleton";
 import Breadcrumb from "../components/common/Breadcrumb";
+import ErrorMessage from "../components/common/ErrorMessage";
 import { UserIcon, SearchIcon } from "../components/common/Icon";
+import { useI18n } from "../i18n/I18nProvider";
 import { exportPlayerStats } from "../utils/exportData";
 import { useToast } from "../components/common/Toast";
-import { asArray, getMatchCount, readStorage, writeStorage } from "../utils/shared";
+import {
+  asArray,
+  formatDuration,
+  getMatchCount,
+  isPlayerMatchWin,
+  readStorage,
+  timestampToDate,
+  writeStorage,
+} from "../utils/shared";
 import "./Profile.css";
 
 const LAST_PROFILE_KEY = "deadlockcoach_last_profile_id";
@@ -36,9 +46,16 @@ function getSocialAccountId(entry) {
   return entry?.enemy_id ?? entry?.mate_id ?? entry?.account_id ?? entry?.player_id ?? null;
 }
 
+function firstSteamProfile(value) {
+  const list = asArray(value);
+  if (list.length > 0) return list[0];
+  return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+}
+
 export default function Profile() {
+  const { t, formatDate, formatNumber } = useI18n();
   const { heroMap } = useData();
-  const { success, info } = useToast();
+  const { success, info, error: showError } = useToast();
   const { addPlayerProfile, removePlayerProfile, isPlayerFavorite, playerProfiles } =
     useFavorites();
   const { trackProfileView, trackComparison } = useAchievements();
@@ -57,39 +74,42 @@ export default function Profile() {
   const {
     data: searchResults,
     loading: searchLoading,
+    error: searchError,
     execute: doSearch,
   } = useLazyApi(searchSteamPlayer);
   const {
     data: matchHistory,
     loading: historyLoading,
+    error: historyError,
     execute: fetchHistory,
   } = useLazyApi(getPlayerMatchHistory);
   const {
     data: playerStats,
     loading: statsLoading,
+    error: statsError,
     execute: fetchStats,
-  } = useLazyApi((id) => getPlayerHeroStats(id));
-  const { data: profile, execute: fetchProfile } = useLazyApi((id) => getSteamProfiles(id));
+  } = useLazyApi(getPlayerHeroStats);
+  const { data: profile, execute: fetchProfile } = useLazyApi(getSteamProfiles);
   const {
     data: mmrHistory,
     loading: mmrLoading,
     execute: fetchMMR,
-  } = useLazyApi((id) => getPlayerMMRHistory(id));
+  } = useLazyApi(getPlayerMMRHistory);
   const {
     data: mmrDistribution,
     loading: mmrDistLoading,
     execute: fetchMMRDistribution,
-  } = useLazyApi(() => getMMRDistribution());
+  } = useLazyApi(getMMRDistribution);
   const {
     data: enemyStats,
     loading: enemyLoading,
     execute: fetchEnemyStats,
-  } = useLazyApi((id) => getPlayerEnemyStats(id));
+  } = useLazyApi(getPlayerEnemyStats);
   const {
     data: mateStats,
     loading: mateLoading,
     execute: fetchMateStats,
-  } = useLazyApi((id) => getPlayerMateStats(id));
+  } = useLazyApi(getPlayerMateStats);
 
   // Advanced Analytis & Patreon features
   const [rankPredict, setRankPredict] = useState(null);
@@ -247,17 +267,17 @@ export default function Profile() {
     if (playerProfile && accountId) {
       if (isPlayerFavorite(accountId)) {
         removePlayerProfile(accountId);
-        info("Jugador eliminado de favoritos");
+        info(t("profile.removedFav"));
       } else {
         addPlayerProfile(accountId, playerProfile?.personaname, playerProfile?.avatarfull);
-        success("Jugador añadido a favoritos");
+        success(t("profile.addedFav"));
       }
     }
   };
 
   const startCompare = async () => {
     if (!accountId || !compareAccountId || accountId === compareAccountId) {
-      info("Selecciona un jugador diferente para comparar");
+      info(t("profile.compareDifferent"));
       return;
     }
     setCompareMode(true);
@@ -267,14 +287,19 @@ export default function Profile() {
       getPlayerHeroStats(compareAccountId),
       getPlayerMMRHistory(compareAccountId),
     ]);
-    const compProfile = results[0].status === "fulfilled" ? results[0].value?.[0] : null;
-    const compStats = results[1].status === "fulfilled" ? results[1].value : null;
+    const compProfile = results[0].status === "fulfilled" ? firstSteamProfile(results[0].value) : null;
+    const compStats = results[1].status === "fulfilled" ? asArray(results[1].value) : [];
     const compMMRHistory = results[2].status === "fulfilled" ? asArray(results[2].value) : [];
+
+    if (!compProfile && compStats.length === 0) {
+      showError(t("profile.compareLoadFail"));
+      return;
+    }
 
     setCompareProfile(compProfile);
     setCompareStats(compStats);
     setCompareMMR(compMMRHistory.length > 0 ? compMMRHistory[compMMRHistory.length - 1].mmr : null);
-    success("Modo comparación activado");
+    success(t("profile.compareEnabled"));
   };
 
   const clearCompare = () => {
@@ -283,6 +308,22 @@ export default function Profile() {
     setCompareProfile(null);
     setCompareStats(null);
     setCompareMMR(null);
+  };
+
+  const clearProfile = () => {
+    loadedAccountRef.current = "";
+    setAccountId("");
+    setSearchQuery("");
+    setSearchParams({}, { replace: true });
+    setActiveTab("stats");
+    clearCompare();
+    setRankPredict(null);
+    setPlayerCard(null);
+    setPlayerAccountStats(null);
+    setPatreonError(false);
+    setSelectedHeroMMR("");
+    setHeroMMRHistory(null);
+    setHeroMMRDist(null);
   };
 
   const handleKeyDown = (e) => {
@@ -356,16 +397,15 @@ export default function Profile() {
 
   return (
     <div className="page-content animate-in">
-      <Breadcrumb items={[{ label: "Perfil" }]} />
+      <Breadcrumb items={[{ label: t("nav.profile") }]} />
       <div className="catalog-header">
         <div className="catalog-heading">
           <h1>
             <UserIcon className="catalog-title-icon" />
-            Perfil del Jugador
+            {t("profile.playerTitle")}
           </h1>
           <p>
-            Busca tu perfil por nombre de Steam o SteamID3 para ver tus estadísticas e historial de
-            partidas.
+            {t("profile.playerSubtitle")}
           </p>
         </div>
       </div>
@@ -378,13 +418,13 @@ export default function Profile() {
             <input
               type="text"
               className="input catalog-search profile-search-input"
-              placeholder="Nombre de Steam o SteamID3..."
+              placeholder={t("profile.searchPlaceholder")}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               onKeyDown={handleKeyDown}
               id="player-search"
               autoComplete="off"
-              aria-label="Buscar jugador por nombre de Steam o SteamID"
+              aria-label={t("profile.searchAria")}
             />
           </div>
           <button
@@ -393,9 +433,19 @@ export default function Profile() {
             onClick={handleSearch}
             disabled={searchLoading}
           >
-            {searchLoading ? "..." : "Buscar"}
+            {searchLoading ? "..." : t("profile.searchBtn")}
           </button>
+          {accountId && (
+            <button type="button" className="btn btn-ghost" onClick={clearProfile}>
+              {t("profile.newSearch")}
+            </button>
+          )}
         </div>
+        {searchError && (
+          <p className="profile-search-error" role="alert">
+            {searchError}
+          </p>
+        )}
 
         {!accountId && (lastProfileId || playerProfiles.length > 0) && (
           <div className="profile-quick-access">
@@ -405,7 +455,7 @@ export default function Profile() {
                 className="btn btn-ghost btn-sm"
                 onClick={() => loadPlayerData(lastProfileId)}
               >
-                ↩ Último perfil ({lastProfileId})
+                {t("profile.lastProfileNamed", { id: lastProfileId })}
               </button>
             )}
             {playerProfiles.slice(0, 4).map((profile) => (
@@ -423,9 +473,9 @@ export default function Profile() {
         )}
 
         {/* Search Results */}
-        {searchResultsList.length > 0 && !accountId && (
+        {searchResultsList.length > 0 && !/^\d+$/.test(searchQuery.trim()) && (
           <div className="profile-search-results">
-            <h4>Resultados:</h4>
+            <h4>{t("profile.searchResults")}</h4>
             {searchResultsList.map((player) => (
               <div
                 key={player.account_id}
@@ -463,6 +513,9 @@ export default function Profile() {
       {/* Profile Content */}
       {accountId && (
         <>
+          {(historyError || statsError) && (
+            <ErrorMessage error={historyError || statsError} />
+          )}
           <div className="profile-banner-grid animate-in">
             {/* Player Banner */}
             {playerProfile && (
@@ -472,13 +525,13 @@ export default function Profile() {
                     <img src={playerProfile.avatarfull} alt="" className="profile-avatar" loading="lazy" width="80" height="80" />
                   )}
                   <div className="profile-banner-info">
-                    <h2>{playerProfile.personaname || `Jugador #${accountId}`}</h2>
+                    <h2>{playerProfile.personaname || t("common.unknownPlayer", { id: accountId })}</h2>
                     <span className="profile-steam-id">SteamID3: {accountId}</span>
                     {playerCard && (
                       <div className="profile-card-badges" style={{ display: "flex", gap: "var(--space-xs)", marginTop: "8px", flexWrap: "wrap" }}>
                         {playerCard.level && (
                           <span className="badge badge-level" style={{ background: "var(--accent-amber-dim)", color: "var(--accent-amber)", border: "1px solid rgba(245, 166, 35, 0.3)" }}>
-                            Nivel {playerCard.level}
+                            {t("profile.level", { n: playerCard.level })}
                           </span>
                         )}
                         {playerCard.badges?.map((badge, idx) => (
@@ -495,7 +548,7 @@ export default function Profile() {
                     className={`btn btn-ghost btn-sm ${isPlayerFavorite(accountId) ? "active" : ""}`}
                     onClick={toggleFavorite}
                     aria-label={
-                      isPlayerFavorite(accountId) ? "Eliminar de favoritos" : "Añadir a favoritos"
+                      isPlayerFavorite(accountId) ? t("profile.removeFav") : t("profile.addFav")
                     }
                   >
                     {isPlayerFavorite(accountId) ? "⭐" : "☆"}
@@ -510,11 +563,11 @@ export default function Profile() {
                       }
                     }}
                     aria-label={
-                      compareMode ? "Salir de modo comparación" : "Activar modo comparación"
+                      compareMode ? t("profile.compareOff") : t("profile.compareOn")
                     }
                     aria-pressed={compareMode}
                   >
-                    Comparar
+                    {t("profile.compare")}
                   </button>
                 </div>
               </div>
@@ -525,24 +578,29 @@ export default function Profile() {
               <div className="glass-card holographic-rank-card" style={{ margin: 0 }}>
                 <div className="holo-glare"></div>
                 <div className="holo-content">
-                  <span className="holo-label">Predicción de Rango IA (ML)</span>
+                  <span className="holo-label">{t("profile.rankPredict")}</span>
                   <div className="holo-badge-container">
                     <img
                       src={getPlayerRankPredictImageUrl(accountId)}
-                      alt={`Badge Level ${rankPredict.badge_level}`}
+                      alt={t("profile.estimatedLevel", { level: rankPredict.badge_level || "—" })}
                       className="holo-badge-img"
                       onError={(e) => {
                         e.target.style.display = "none";
                       }}
                     />
                     <div className="holo-rank-info">
-                      <h4>Nivel Estimado: {rankPredict.badge_level || "—"}</h4>
-                      <p>Precisión: <strong>{rankPredict.confidence ? `${(rankPredict.confidence * 100).toFixed(1)}%` : "Nivel de confianza alto"}</strong></p>
+                      <h4>{t("profile.estimatedLevel", { level: rankPredict.badge_level || "—" })}</h4>
+                      <p>
+                        {t("profile.accuracy")}{" "}
+                        <strong>
+                          {rankPredict.confidence
+                            ? `${(rankPredict.confidence * 100).toFixed(1)}%`
+                            : t("profile.highConfidence")}
+                        </strong>
+                      </p>
                     </div>
                   </div>
-                  <p className="holo-desc">
-                    Este rango se estima analizando tu telemetría (KDA, precisión, daño y net worth avg) mediante modelos predictivos de Machine Learning.
-                  </p>
+                  <p className="holo-desc">{t("profile.rankPredictBody")}</p>
                 </div>
               </div>
             )}
@@ -553,24 +611,24 @@ export default function Profile() {
             <div className="glass-card profile-premium-stats animate-in" style={{ marginTop: "var(--space-lg)" }}>
               <div className="premium-stats-header" style={{ display: "flex", alignItems: "center", gap: "var(--space-sm)", marginBottom: "var(--space-md)" }}>
                 <span className="premium-sparkle" style={{ color: "var(--accent-amber)", fontSize: "1.2rem", filter: "drop-shadow(0 0 4px var(--accent-amber))" }}>✦</span>
-                <h3 style={{ margin: 0, fontSize: "1.1rem", fontFamily: "var(--font-display)", letterSpacing: "0.03em" }}>Estadísticas Avanzadas de Cuenta (Patreon)</h3>
+                <h3 style={{ margin: 0, fontSize: "1.1rem", fontFamily: "var(--font-display)", letterSpacing: "0.03em" }}>{t("profile.advancedStats")}</h3>
               </div>
               <div className="premium-stats-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "var(--space-md)" }}>
                 <div className="premium-stat-item" style={{ padding: "var(--space-md)", background: "rgba(255, 255, 255, 0.02)", border: "1px solid var(--border-subtle)", borderRadius: "var(--radius-md)", display: "flex", flexDirection: "column", gap: "4px" }}>
-                  <span className="premium-label" style={{ fontSize: "0.72rem", color: "var(--text-muted)", textTransform: "uppercase", fontFamily: "var(--font-display)", letterSpacing: "0.05em" }}>KDA Promedio</span>
+                  <span className="premium-label" style={{ fontSize: "0.72rem", color: "var(--text-muted)", textTransform: "uppercase", fontFamily: "var(--font-display)", letterSpacing: "0.05em" }}>{t("profile.avgKda")}</span>
                   <span className="premium-value" style={{ fontSize: "1.3rem", fontWeight: 700, fontFamily: "var(--font-display)", color: "var(--accent-cyan)" }}>{(playerAccountStats.kda ?? 0).toFixed(2)}</span>
                 </div>
                 <div className="premium-stat-item" style={{ padding: "var(--space-md)", background: "rgba(255, 255, 255, 0.02)", border: "1px solid var(--border-subtle)", borderRadius: "var(--radius-md)", display: "flex", flexDirection: "column", gap: "4px" }}>
-                  <span className="premium-label" style={{ fontSize: "0.72rem", color: "var(--text-muted)", textTransform: "uppercase", fontFamily: "var(--font-display)", letterSpacing: "0.05em" }}>Tasa de Victoria</span>
+                  <span className="premium-label" style={{ fontSize: "0.72rem", color: "var(--text-muted)", textTransform: "uppercase", fontFamily: "var(--font-display)", letterSpacing: "0.05em" }}>{t("common.winRate")}</span>
                   <span className="premium-value" style={{ fontSize: "1.3rem", fontWeight: 700, fontFamily: "var(--font-display)", color: "var(--accent-green)" }}>{((playerAccountStats.win_rate ?? 0) * 100).toFixed(1)}%</span>
                 </div>
                 <div className="premium-stat-item" style={{ padding: "var(--space-md)", background: "rgba(255, 255, 255, 0.02)", border: "1px solid var(--border-subtle)", borderRadius: "var(--radius-md)", display: "flex", flexDirection: "column", gap: "4px" }}>
-                  <span className="premium-label" style={{ fontSize: "0.72rem", color: "var(--text-muted)", textTransform: "uppercase", fontFamily: "var(--font-display)", letterSpacing: "0.05em" }}>Partidas Totales</span>
-                  <span className="premium-value" style={{ fontSize: "1.3rem", fontWeight: 700, fontFamily: "var(--font-display)", color: "var(--text-primary)" }}>{playerAccountStats.matches_played ?? 0}</span>
+                  <span className="premium-label" style={{ fontSize: "0.72rem", color: "var(--text-muted)", textTransform: "uppercase", fontFamily: "var(--font-display)", letterSpacing: "0.05em" }}>{t("profile.totalMatches")}</span>
+                  <span className="premium-value" style={{ fontSize: "1.3rem", fontWeight: 700, fontFamily: "var(--font-display)", color: "var(--text-primary)" }}>{formatNumber(playerAccountStats.matches_played ?? 0)}</span>
                 </div>
                 <div className="premium-stat-item" style={{ padding: "var(--space-md)", background: "rgba(255, 255, 255, 0.02)", border: "1px solid var(--border-subtle)", borderRadius: "var(--radius-md)", display: "flex", flexDirection: "column", gap: "4px" }}>
-                  <span className="premium-label" style={{ fontSize: "0.72rem", color: "var(--text-muted)", textTransform: "uppercase", fontFamily: "var(--font-display)", letterSpacing: "0.05em" }}>Net Worth Promedio</span>
-                  <span className="premium-value" style={{ fontSize: "1.3rem", fontWeight: 700, fontFamily: "var(--font-display)", color: "var(--accent-amber)" }}>💰 {playerAccountStats.average_net_worth ?? 0}</span>
+                  <span className="premium-label" style={{ fontSize: "0.72rem", color: "var(--text-muted)", textTransform: "uppercase", fontFamily: "var(--font-display)", letterSpacing: "0.05em" }}>{t("profile.avgNetWorth")}</span>
+                  <span className="premium-value" style={{ fontSize: "1.3rem", fontWeight: 700, fontFamily: "var(--font-display)", color: "var(--accent-amber)" }}>💰 {formatNumber(playerAccountStats.average_net_worth ?? 0)}</span>
                 </div>
               </div>
             </div>
@@ -581,18 +639,15 @@ export default function Profile() {
             <div className="glass-card patreon-fallback-card animate-in">
               <div className="patreon-fallback-header">
                 <span className="patreon-icon">🤖</span>
-                <h3>Seguimiento Avanzado de Bot de Steam (Patreon)</h3>
+                <h3>{t("profile.patreonBotTitle")}</h3>
               </div>
-              <p>
-                No hemos podido obtener los metadatos premium de tu tarjeta de jugador o estadísticas
-                exclusivas. Esto se debe a que tu cuenta no está vinculada al bot oficial de Steam.
-              </p>
+              <p>{t("profile.patreonBody1")}</p>
               <div className="patreon-instructions">
-                <p><strong>Sigue estos sencillos pasos para activarlo gratis:</strong></p>
+                <p><strong>{t("profile.patreonSteps")}</strong></p>
                 <ol>
-                  <li>Envía una solicitud de amistad al Bot Oficial en Steam.</li>
-                  <li>Asegúrate de que tu perfil y detalles de juego sean <strong>Públicos</strong> en Steam.</li>
-                  <li>Una vez que el bot acepte tu solicitud, tu tarjeta y medallas se sincronizarán de forma instantánea.</li>
+                  <li>{t("profile.patreonStep1")}</li>
+                  <li>{t("profile.patreonStep2")}</li>
+                  <li>{t("profile.patreonStep3")}</li>
                 </ol>
                 <a
                   href="https://deadlock-api.com/link"
@@ -600,7 +655,7 @@ export default function Profile() {
                   rel="noopener noreferrer"
                   className="btn btn-primary btn-sm patreon-btn"
                 >
-                  🔗 Vincular en deadlock-api.com
+                  {t("profile.patreonLink")}
                 </a>
               </div>
             </div>
@@ -609,17 +664,17 @@ export default function Profile() {
           {/* Compare Mode */}
           {compareMode && (
             <div className="glass-card profile-compare-section">
-              <h3>⚖️ Modo Comparación</h3>
+              <h3>{t("profile.compareHeading")}</h3>
               <div className="compare-input-row">
                 <input
                   type="text"
                   className="input"
-                  placeholder="ID del jugador a comparar..."
+                  placeholder={t("profile.comparePlaceholder")}
                   value={compareAccountId}
                   onChange={(e) => setCompareAccountId(e.target.value)}
                 />
                 <button className="btn btn-primary" onClick={startCompare}>
-                  Comparar
+                  {t("profile.compare")}
                 </button>
                 <button className="btn btn-ghost" onClick={clearCompare}>
                   ✕
@@ -628,16 +683,16 @@ export default function Profile() {
               {compareProfile && compareStats && (
                 <div className="compare-results">
                   <div className="compare-player-card">
-                    <h4>{playerProfile?.personaname || `Jugador #${accountId}`}</h4>
+                    <h4>{playerProfile?.personaname || t("common.unknownPlayer", { id: accountId })}</h4>
                     <div className="compare-stats">
                       <div className="compare-stat">
-                        <span className="compare-stat-label">MMR Actual</span>
+                        <span className="compare-stat-label">{t("profile.currentMmr")}</span>
                         <span className="compare-stat-value">
                           {mmrHistoryList[mmrHistoryList.length - 1]?.mmr || "—"}
                         </span>
                       </div>
                       <div className="compare-stat">
-                        <span className="compare-stat-label">Tasa de victoria global</span>
+                        <span className="compare-stat-label">{t("profile.globalWr")}</span>
                         <span className="compare-stat-value">
                           {playerStatsList.length ? formatGlobalWinRate(playerStatsList) : "—"}
                         </span>
@@ -645,14 +700,14 @@ export default function Profile() {
                     </div>
                   </div>
                   <div className="compare-player-card">
-                    <h4>{compareProfile?.personaname || `Jugador #${compareAccountId}`}</h4>
+                    <h4>{compareProfile?.personaname || t("common.unknownPlayer", { id: compareAccountId })}</h4>
                     <div className="compare-stats">
                       <div className="compare-stat">
-                        <span className="compare-stat-label">MMR Actual</span>
+                        <span className="compare-stat-label">{t("profile.currentMmr")}</span>
                         <span className="compare-stat-value">{compareMMR || "—"}</span>
                       </div>
                       <div className="compare-stat">
-                        <span className="compare-stat-label">Tasa de victoria global</span>
+                        <span className="compare-stat-label">{t("profile.globalWr")}</span>
                         <span className="compare-stat-value">
                           {compareStats?.length ? formatGlobalWinRate(compareStats) : "—"}
                         </span>
@@ -665,30 +720,42 @@ export default function Profile() {
           )}
 
           {/* Tabs */}
-          <div className="tabs" style={{ marginTop: "var(--space-lg)" }}>
+          <div className="tabs" style={{ marginTop: "var(--space-lg)" }} role="tablist" aria-label={t("profile.sections")}>
             <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "stats"}
               className={`tab ${activeTab === "stats" ? "active" : ""}`}
               onClick={() => setActiveTab("stats")}
             >
-              Estadísticas
+              {t("profile.tabStats")}
             </button>
             <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "history"}
               className={`tab ${activeTab === "history" ? "active" : ""}`}
               onClick={() => setActiveTab("history")}
             >
-              Historial
+              {t("profile.tabHistory")}
             </button>
             <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "mmr"}
               className={`tab ${activeTab === "mmr" ? "active" : ""}`}
               onClick={() => setActiveTab("mmr")}
             >
-              MMR
+              {t("profile.tabMmr")}
             </button>
             <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "social"}
               className={`tab ${activeTab === "social" ? "active" : ""}`}
               onClick={() => setActiveTab("social")}
             >
-              Social
+              {t("profile.tabSocial")}
             </button>
             {activeTab === "stats" && playerStatsList.length > 0 && (
               <button
@@ -697,9 +764,9 @@ export default function Profile() {
                   exportPlayerStats(playerStatsList, playerProfile?.personaname || accountId)
                 }
                 style={{ marginLeft: "auto" }}
-                aria-label="Exportar estadísticas del jugador a CSV"
+                aria-label={t("profile.exportAria")}
               >
-                📥 Exportar CSV
+                📥 {t("common.export")} CSV
               </button>
             )}
           </div>
@@ -707,19 +774,19 @@ export default function Profile() {
           {/* Hero Stats */}
           {activeTab === "stats" && (
             <div className="glass-card">
-              <h3>📊 Estadísticas por Héroe</h3>
+              <h3>{t("profile.heroStats")}</h3>
               {statsLoading ? (
-                <LoadingSpinner text="Cargando estadísticas..." />
+                <LoadingSpinner text={t("profile.loadingStats")} />
               ) : sortedStats.length > 0 ? (
                 <table className="data-table" style={{ marginTop: "var(--space-md)" }}>
                   <thead>
                     <tr>
-                      <th>Héroe</th>
-                      <th>Partidas</th>
-                      <th>Tasa de victoria</th>
-                      <th>Bajas promedio</th>
-                      <th>Muertes promedio</th>
-                      <th>Asistencias promedio</th>
+                      <th>{t("profile.colHero")}</th>
+                      <th>{t("common.matches")}</th>
+                      <th>{t("common.winRate")}</th>
+                      <th>{t("profile.avgKills")}</th>
+                      <th>{t("profile.avgDeaths")}</th>
+                      <th>{t("profile.avgAssists")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -733,9 +800,9 @@ export default function Profile() {
                       return (
                         <tr key={stat.hero_id}>
                           <td style={{ fontWeight: 600 }}>
-                            {hero?.name || `Héroe #${stat.hero_id}`}
+                            {hero?.name || t("common.unknownHero", { id: stat.hero_id })}
                           </td>
-                          <td>{matches}</td>
+                          <td>{formatNumber(matches)}</td>
                           <td>
                             <WinRateIndicator winRate={wr} size="sm" />
                           </td>
@@ -750,7 +817,7 @@ export default function Profile() {
               ) : (
                 <div className="empty-state">
                   <span className="empty-icon">📊</span>
-                  <p>No se encontraron estadísticas para este jugador</p>
+                  <p>{t("profile.noHeroStats")}</p>
                 </div>
               )}
             </div>
@@ -759,26 +826,26 @@ export default function Profile() {
           {/* MMR History */}
           {activeTab === "mmr" && (
             <div className="glass-card">
-              <h3>📈 Historial de MMR</h3>
+              <h3>{t("profile.mmrHistory")}</h3>
               {mmrLoading ? (
-                <LoadingSpinner text="Cargando historial MMR..." />
+                <LoadingSpinner text={t("profile.loadingMmr")} />
               ) : mmrHistoryList.length > 0 ? (
                 <div className="mmr-chart-container" style={{ marginTop: "var(--space-md)" }}>
                   <div className="mmr-summary">
                     <div className="mmr-stat">
-                      <span className="mmr-stat-label">MMR Actual</span>
+                      <span className="mmr-stat-label">{t("profile.currentMmr")}</span>
                       <span className="mmr-stat-value" style={{ color: "var(--accent-amber)" }}>
                         {mmrHistoryList[mmrHistoryList.length - 1]?.mmr || "—"}
                       </span>
                     </div>
                     <div className="mmr-stat">
-                      <span className="mmr-stat-label">MMR Más Alto</span>
+                      <span className="mmr-stat-label">{t("profile.highestMmr")}</span>
                       <span className="mmr-stat-value" style={{ color: "var(--accent-green)" }}>
                         {Math.max(...mmrHistoryList.map((e) => Number(e.mmr) || 0))}
                       </span>
                     </div>
                     <div className="mmr-stat">
-                      <span className="mmr-stat-label">MMR Más Bajo</span>
+                      <span className="mmr-stat-label">{t("profile.lowestMmr")}</span>
                       <span className="mmr-stat-value" style={{ color: "var(--accent-red)" }}>
                         {Math.min(...mmrHistoryList.map((e) => Number(e.mmr) || 0))}
                       </span>
@@ -794,9 +861,9 @@ export default function Profile() {
                   <table className="data-table" style={{ marginTop: "var(--space-lg)" }}>
                     <thead>
                       <tr>
-                        <th>Fecha</th>
-                        <th>MMR</th>
-                        <th>Cambio</th>
+                        <th>{t("profile.date")}</th>
+                        <th>{t("profile.tabMmr")}</th>
+                        <th>{t("profile.change")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -814,7 +881,7 @@ export default function Profile() {
                             <tr key={`${entry.match_time ?? i}-${entry.mmr}`}>
                               <td style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>
                                 {entry.match_time
-                                  ? new Date(entry.match_time * 1000).toLocaleDateString("es-ES")
+                                  ? formatDate(new Date(entry.match_time * 1000))
                                   : "—"}
                               </td>
                               <td style={{ fontFamily: "var(--font-display)", fontWeight: 600 }}>
@@ -842,15 +909,15 @@ export default function Profile() {
               ) : (
                 <div className="empty-state">
                   <span className="empty-icon">📈</span>
-                  <p>No se encontró historial de MMR</p>
+                  <p>{t("profile.noMmrHistory")}</p>
                 </div>
               )}
 
               {/* MMR Distribution */}
               <div style={{ marginTop: "var(--space-xl)" }}>
-                <h3>📊 Distribución de MMR</h3>
+                <h3>{t("profile.mmrDist")}</h3>
                 {mmrDistLoading ? (
-                  <LoadingSpinner text="Cargando distribución..." />
+                  <LoadingSpinner text={t("profile.loadingDist")} />
                 ) : mmrDistribution && mmrDistribution.length > 0 ? (
                   <div className="mmr-distribution-chart">
                     {(() => {
@@ -867,7 +934,11 @@ export default function Profile() {
                                 <div
                                   className={`dist-bar ${isPlayerRange ? "player-range" : ""}`}
                                   style={{ height: `${height}px` }}
-                                  title={`${bucket.min_mmr} - ${bucket.max_mmr}: ${bucket.count} jugadores`}
+                                  title={t("profile.distPlayers", {
+                                    min: bucket.min_mmr,
+                                    max: bucket.max_mmr,
+                                    count: bucket.count,
+                                  })}
                                 >
                                   {isPlayerRange && <span className="dist-marker">▼</span>}
                                 </div>
@@ -879,66 +950,66 @@ export default function Profile() {
                       );
                     })()}
                     <p className="dist-legend">
-                      🔷 Tu MMR actual:{" "}
+                      {t("profile.yourMmr")}{" "}
                       <strong>{mmrHistoryList[mmrHistoryList.length - 1]?.mmr || "?"}</strong>
                     </p>
                   </div>
                 ) : (
                   <div className="empty-state">
                     <span className="empty-icon">📊</span>
-                    <p>No se encontró datos de distribución de MMR</p>
+                    <p>{t("profile.noMmrDist")}</p>
                   </div>
                 )}
               </div>
 
               {/* Hero Specific MMR Selector */}
               <div style={{ marginTop: "var(--space-xl)", borderTop: "1px solid rgba(255,255,255,0.05)", paddingTop: "var(--space-xl)" }}>
-                <h3>📈 Historial de MMR por Héroe Específico</h3>
+                <h3>{t("profile.heroMmrTitle")}</h3>
                 <p style={{ marginBottom: "var(--space-md)", fontSize: "0.85rem" }}>
-                  Analiza tu progresión de MMR y percentil de habilidad con héroes específicos.
+                  {t("profile.heroMmrSubtitle")}
                 </p>
                 <div style={{ display: "flex", gap: "var(--space-md)", alignItems: "center", marginBottom: "var(--space-lg)" }}>
-                  <label htmlFor="hero-mmr-select" style={{ fontSize: "0.9rem", color: "var(--text-muted)" }}>Selecciona Héroe:</label>
+                  <label htmlFor="hero-mmr-select" style={{ fontSize: "0.9rem", color: "var(--text-muted)" }}>{t("profile.selectHero")}</label>
                   <select
                     id="hero-mmr-select"
                     value={selectedHeroMMR}
                     onChange={(e) => handleHeroMMRChange(e.target.value)}
                     className="elo-select"
                   >
-                    <option value="">-- Elige un Héroe --</option>
+                    <option value="">{t("profile.chooseHero")}</option>
                     {sortedStats.map((stat) => {
                       const hero = heroMap[stat.hero_id];
                       return (
                         <option key={stat.hero_id} value={stat.hero_id}>
-                          {hero?.name || `Héroe #${stat.hero_id}`}
+                          {hero?.name || t("common.unknownHero", { id: stat.hero_id })}
                         </option>
                       );
                     })}
                   </select>
                 </div>
 
-                {heroMMRLoading && <LoadingSpinner text="Cargando datos de MMR del héroe..." />}
+                {heroMMRLoading && <LoadingSpinner text={t("profile.loadingHeroMmr")} />}
 
                 {!heroMMRLoading && selectedHeroMMR && heroMMRHistory && heroMMRHistory.length > 0 && (
                   <div className="mmr-chart-container animate-in">
                     <div className="mmr-summary">
                       <div className="mmr-stat">
-                        <span className="mmr-stat-label">MMR del Héroe</span>
+                        <span className="mmr-stat-label">{t("profile.heroMmr")}</span>
                         <span className="mmr-stat-value" style={{ color: "var(--accent-cyan)" }}>
                           {heroMMRHistory[heroMMRHistory.length - 1]?.mmr || "—"}
                         </span>
                       </div>
                       <div className="mmr-stat">
-                        <span className="mmr-stat-label">Rango MMR Héroe</span>
+                        <span className="mmr-stat-label">{t("profile.heroMmrRank")}</span>
                         <span className="mmr-stat-value" style={{ color: "var(--accent-amber)" }}>
-                          {Math.max(...heroMMRHistory.map((e) => e.mmr))} (Máx)
+                          {Math.max(...heroMMRHistory.map((e) => e.mmr))} ({t("profile.max")})
                         </span>
                       </div>
                       {heroMMRDist && heroMMRDist.percentile !== undefined && (
                         <div className="mmr-stat">
-                          <span className="mmr-stat-label">Percentil Global</span>
+                          <span className="mmr-stat-label">{t("profile.globalPercentile")}</span>
                           <span className="mmr-stat-value" style={{ color: "var(--accent-green)" }}>
-                            Top {(100 - heroMMRDist.percentile).toFixed(1)}%
+                            {t("profile.topPct", { pct: (100 - heroMMRDist.percentile).toFixed(1) })}
                           </span>
                         </div>
                       )}
@@ -959,7 +1030,7 @@ export default function Profile() {
                     role="status"
                     style={{ color: "var(--text-muted)", fontStyle: "italic", padding: "10px 0" }}
                   >
-                    No hay suficientes datos históricos de MMR para este héroe.
+                    {t("profile.noHeroMmr")}
                   </p>
                 )}
               </div>
@@ -969,43 +1040,47 @@ export default function Profile() {
           {/* Match History */}
           {activeTab === "history" && (
             <div className="glass-card">
-              <h3>📜 Historial de Partidas</h3>
+              <h3>{t("profile.matchHistory")}</h3>
               {historyLoading ? (
-                <LoadingSpinner text="Cargando historial..." />
+                <LoadingSpinner text={t("profile.loadingHistory")} />
               ) : sortedHistory.length > 0 ? (
                 <table className="data-table" style={{ marginTop: "var(--space-md)" }}>
                   <thead>
                     <tr>
-                      <th>Héroe</th>
-                      <th>Resultado</th>
-                      <th>K/D/A</th>
-                      <th>Duración</th>
-                      <th>Fecha</th>
+                      <th>{t("profile.colHero")}</th>
+                      <th>{t("profile.result")}</th>
+                      <th>{t("common.kda")}</th>
+                      <th>{t("profile.duration")}</th>
+                      <th>{t("profile.date")}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {sortedHistory.slice(0, 50).map((match, i) => {
                       const hero = heroMap[match.hero_id];
-                      const isWin = match.player_team === match.match_result;
-                      const duration = match.match_duration_s
-                        ? `${Math.floor(match.match_duration_s / 60)}:${String(match.match_duration_s % 60).padStart(2, "0")}`
-                        : "—";
-                      const date = match.start_time
-                        ? new Date(match.start_time * 1000).toLocaleDateString("es-ES")
-                        : "—";
+                      const isWin = isPlayerMatchWin(match);
+                      const duration = formatDuration(
+                        match.match_duration_s ?? match.duration_s ?? match.duration
+                      );
+                      const matchDate = timestampToDate(match.start_time ?? match.startTime);
+                      const date = formatDate(matchDate);
                       return (
                         <tr key={i}>
                           <td style={{ fontWeight: 500 }}>
-                            {hero?.name || `Héroe #${match.hero_id}`}
+                            {hero?.name || t("common.unknownHero", { id: match.hero_id })}
                           </td>
                           <td>
-                            <span className={`badge ${isWin ? "badge-win" : "badge-loss"}`}>
-                              {isWin ? "Victoria" : "Derrota"}
+                            <span
+                              className={`badge ${
+                                isWin === true ? "badge-win" : isWin === false ? "badge-loss" : ""
+                              }`}
+                            >
+                              {isWin === true ? t("profile.win") : isWin === false ? t("profile.loss") : "—"}
                             </span>
                           </td>
                           <td style={{ fontFamily: "var(--font-display)", fontWeight: 600 }}>
-                            {match.player_kills ?? "?"}/{match.player_deaths ?? "?"}/
-                            {match.player_assists ?? "?"}
+                            {match.player_kills ?? match.kills ?? "—"}/
+                            {match.player_deaths ?? match.deaths ?? "—"}/
+                            {match.player_assists ?? match.assists ?? "—"}
                           </td>
                           <td style={{ color: "var(--text-muted)" }}>{duration}</td>
                           <td style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>
@@ -1019,7 +1094,7 @@ export default function Profile() {
               ) : (
                 <div className="empty-state">
                   <span className="empty-icon">📜</span>
-                  <p>No se encontró historial de partidas</p>
+                  <p>{t("profile.noMatchHistory")}</p>
                 </div>
               )}
             </div>
@@ -1030,9 +1105,9 @@ export default function Profile() {
             <div className="social-tabs-grid">
               {/* Enemies */}
               <div className="glass-card">
-                <h3>⚠️ Enemigos Frecuentes</h3>
+                <h3>{t("profile.frequentEnemies")}</h3>
                 {enemyLoading ? (
-                  <LoadingSpinner text="Cargando enemigos..." />
+                  <LoadingSpinner text={t("profile.loadingEnemies")} />
                 ) : enemyStatsList.length > 0 ? (
                   <div className="social-list">
                     {enemyStatsList.slice(0, 15).map((enemy) => (
@@ -1047,16 +1122,16 @@ export default function Profile() {
                 ) : (
                   <div className="empty-state">
                     <span className="empty-icon">⚠️</span>
-                    <p>No se encontraron datos de enemigos frecuentes</p>
+                    <p>{t("profile.noEnemies")}</p>
                   </div>
                 )}
               </div>
 
               {/* Mates */}
               <div className="glass-card">
-                <h3>🤝 Compañeros Frecuentes</h3>
+                <h3>{t("profile.frequentMates")}</h3>
                 {mateLoading ? (
-                  <LoadingSpinner text="Cargando compañeros..." />
+                  <LoadingSpinner text={t("profile.loadingMates")} />
                 ) : mateStatsList.length > 0 ? (
                   <div className="social-list">
                     {mateStatsList.slice(0, 15).map((mate) => (
@@ -1071,7 +1146,7 @@ export default function Profile() {
                 ) : (
                   <div className="empty-state">
                     <span className="empty-icon">🤝</span>
-                    <p>No se encontraron datos de compañeros frecuentes</p>
+                    <p>{t("profile.noMates")}</p>
                   </div>
                 )}
               </div>
@@ -1084,11 +1159,14 @@ export default function Profile() {
 }
 
 function SocialPlayerRow({ entry, profiles, onOpen }) {
+  const { t } = useI18n();
   const accountId = getSocialAccountId(entry);
   const profile = accountId != null ? profiles[String(accountId)] : null;
   const name =
     profile?.personaname ||
-    (accountId != null ? `Jugador #${accountId}` : "Jugador desconocido");
+    (accountId != null
+      ? t("common.unknownPlayer", { id: accountId })
+      : t("profile.unknownPlayerName"));
   const avatar = profile?.avatarfull || profile?.avatarmedium || profile?.avatar;
   const matches = getMatchCount(entry);
   const wr = matches > 0 ? (Number(entry.wins) / matches) * 100 : 0;
@@ -1106,7 +1184,7 @@ function SocialPlayerRow({ entry, profiles, onOpen }) {
         <span className="social-hero-img social-hero-img-placeholder" aria-hidden="true" />
       )}
       <span className="social-hero-name">{name}</span>
-      <span className="social-matches">{matches} partidas</span>
+      <span className="social-matches">{t("profile.matchesCount", { count: matches })}</span>
       <span className={`social-winrate ${wr >= 50 ? "positive" : "negative"}`}>
         {wr.toFixed(1)}%
       </span>
@@ -1115,6 +1193,7 @@ function SocialPlayerRow({ entry, profiles, onOpen }) {
 }
 
 function MMRLineChart({ data, gradientId, strokeColor }) {
+  const { formatDate } = useI18n();
   const points = data.slice(-60);
   if (points.length < 2) return null;
   const maxMmr = Math.max(...points.map((e) => e.mmr));
@@ -1132,8 +1211,8 @@ function MMRLineChart({ data, gradientId, strokeColor }) {
     y: padY + chartH - ((entry.mmr - minMmr) / range) * chartH,
     mmr: entry.mmr,
     date: entry.match_time
-      ? new Date(entry.match_time * 1000).toLocaleDateString("es-ES")
-      : new Date(entry.created_at).toLocaleDateString("es-ES"),
+      ? formatDate(new Date(entry.match_time * 1000))
+      : formatDate(entry.created_at),
   }));
 
   const linePath = dots.map((p, i) => `${i === 0 ? "M" : "L"}${p.x},${p.y}`).join(" ");

@@ -1,4 +1,6 @@
+import { t } from "../i18n";
 import {
+  asArray,
   csvCell,
   downloadBlob,
   downloadJSON,
@@ -11,11 +13,12 @@ const getWinRate = (stats) =>
     ? ((Number(stats.wins || 0) / Number(stats.matches)) * 100).toFixed(2)
     : null;
 
-export function exportItems(items, statsMap) {
-  if (!items || !statsMap) return;
+export function exportItems(items, statsMap = {}) {
+  const list = asArray(items);
+  if (!list.length) return;
 
-  const headers = ["ID", "Nombre", "Categoría", "Coste", "Win Rate", "Partidas", "Wins"];
-  const rows = Object.values(items).map((item) => {
+  const headers = t("dataExport.itemsHeaders");
+  const rows = list.map((item) => {
     const stats = statsMap[item.id];
     const wr = getWinRate(stats);
     const wrText = wr !== null ? `${wr}%` : "N/A";
@@ -37,10 +40,11 @@ export function exportItems(items, statsMap) {
   downloadBlob(csvContent, `deadlock-items-${new Date().toISOString().split("T")[0]}.csv`);
 }
 
-export function exportItemsJSON(items, statsMap) {
-  if (!items || !statsMap) return;
+export function exportItemsJSON(items, statsMap = {}) {
+  const list = asArray(items);
+  if (!list.length) return;
 
-  const data = Object.values(items).map((item) => {
+  const data = list.map((item) => {
     const stats = statsMap[item.id];
     return {
       id: item.id,

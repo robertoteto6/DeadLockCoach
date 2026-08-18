@@ -24,6 +24,12 @@
   margin-top: var(--space-md);
 }
 
+.profile-search-error {
+  margin-top: var(--space-md);
+  color: var(--accent-red);
+  font-size: 0.9rem;
+}
+
 .profile-search-results {
   margin-top: var(--space-lg);
 }

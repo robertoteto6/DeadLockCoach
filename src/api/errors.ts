@@ -16,6 +16,8 @@ export type ApiErrorOptions = {
   cached?: boolean;
 };
 
+import { t } from "../i18n";
+
 export class ApiError extends Error {
   kind: ApiErrorKind;
   status?: number;
@@ -54,12 +56,14 @@ export class ApiError extends Error {
   }
 
   toUserMessage() {
-    if (this.kind === "timeout") return "La solicitud tardó demasiado. Intenta recargar la página.";
-    if (this.offline) return "Sin conexión a internet. Mostrando datos en caché.";
-    if (this.status === 404) return "Recurso no encontrado.";
-    if (this.status === 429) return "Demasiadas solicitudes. Espera unos minutos.";
-    if (this.status && this.status >= 500) return "Error del servidor. Inténtalo de nuevo.";
-    if (this.kind === "parse") return "La API devolvió una respuesta inesperada.";
+    if (this.kind === "timeout") return t("errors.timeout");
+    if (this.offline) {
+      return this.cached ? t("errors.offlineCached") : t("errors.offline");
+    }
+    if (this.status === 404) return t("errors.notFound");
+    if (this.status === 429) return t("errors.rateLimited");
+    if (this.status && this.status >= 500) return t("errors.server");
+    if (this.kind === "parse") return t("errors.parse");
     return this.message;
   }
 }

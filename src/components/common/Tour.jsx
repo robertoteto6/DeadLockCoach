@@ -1,9 +1,11 @@
 import { useEffect, useId, useState } from "react";
 import { writeStorage } from "../../utils/shared";
 import useFocusTrap from "../../hooks/useFocusTrap";
+import { useI18n } from "../../i18n/I18nProvider";
 import "./Tour.css";
 
 export default function Tour({ steps, onComplete, onSkip, isActive: externalActive }) {
+  const { t } = useI18n();
   const [currentStep, setCurrentStep] = useState(0);
   const [internalActive, setInternalActive] = useState(false);
   const isActive = externalActive ?? internalActive;
@@ -68,7 +70,7 @@ export default function Tour({ steps, onComplete, onSkip, isActive: externalActi
           <span className="tour-step-indicator">
             {currentStep + 1} / {steps.length}
           </span>
-          <button className="tour-close" onClick={handleSkip} aria-label="Cerrar tour">
+          <button className="tour-close" onClick={handleSkip} aria-label={t("tour.close")}>
             ✕
           </button>
         </div>
@@ -80,7 +82,7 @@ export default function Tour({ steps, onComplete, onSkip, isActive: externalActi
         </div>
         <div className="tour-tooltip-footer">
           <button className="btn btn-ghost btn-sm" onClick={handleSkip}>
-            Saltar tour
+            {t("tour.skip")}
           </button>
           <div className="tour-navigation">
             <button
@@ -88,10 +90,10 @@ export default function Tour({ steps, onComplete, onSkip, isActive: externalActi
               onClick={handlePrevious}
               disabled={currentStep === 0}
             >
-              Anterior
+              {t("tour.previous")}
             </button>
             <button className="btn btn-primary btn-sm" onClick={handleNext}>
-              {currentStep === steps.length - 1 ? "Finalizar" : "Siguiente"}
+              {currentStep === steps.length - 1 ? t("tour.finish") : t("tour.next")}
             </button>
           </div>
         </div>

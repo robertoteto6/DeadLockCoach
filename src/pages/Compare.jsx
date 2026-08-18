@@ -13,14 +13,16 @@ import ImageWithFallback from "../components/common/ImageWithFallback";
 import { asIdMap, asNamedEntityList } from "../utils/shared";
 import { fuzzySearch } from "../utils/fuzzySearch";
 import VirtualList from "../components/common/VirtualList";
-import { TrophyIcon, SearchIcon } from "../components/common/Icon";
+import { BarChartIcon, SearchIcon } from "../components/common/Icon";
+import { useI18n } from "../i18n/I18nProvider";
 import "./Compare.css";
 
 const COMPARE_GRID_COLS = 4;
 const COMPARE_ROW_HEIGHT = 118;
 
 export default function Compare() {
-  const { success, error: showError } = useToast();
+  const { t, formatNumber } = useI18n();
+  const { success, error: showError, info } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const { trackComparison } = useAchievements();
   const {
@@ -44,7 +46,8 @@ export default function Compare() {
       return heroesParam
         .split(",")
         .map((id) => Number.parseInt(id, 10))
-        .filter((id) => Number.isFinite(id));
+        .filter((id) => Number.isFinite(id))
+        .slice(0, 4);
     }
     return [];
   }, [searchParams]);
@@ -96,7 +99,10 @@ export default function Compare() {
       if (isHeroSelected(heroId)) {
         nextHeroes = urlHeroes.filter((id) => String(id) !== String(heroId));
       } else {
-        if (urlHeroes.length >= 4) return;
+        if (urlHeroes.length >= 4) {
+          info(t("compare.maxHeroes"));
+          return;
+        }
         nextHeroes = [...urlHeroes, heroId];
       }
       if (nextHeroes.length > 0) {
@@ -105,7 +111,7 @@ export default function Compare() {
         setSearchParams({}, { replace: true });
       }
     },
-    [isHeroSelected, setSearchParams, urlHeroes]
+    [info, isHeroSelected, setSearchParams, t, urlHeroes]
   );
 
   const shareComparison = () => {
@@ -113,10 +119,10 @@ export default function Compare() {
     navigator.clipboard
       .writeText(url)
       .then(() => {
-        success("Enlace de comparación copiado al portapapeles");
+        success(t("compare.copied"));
       })
       .catch(() => {
-        showError("No se pudo copiar el enlace al portapapeles");
+        showError(t("compare.shareFail"));
       });
   };
 
@@ -124,7 +130,7 @@ export default function Compare() {
     try {
       const tableElement = document.querySelector(".compare-table-container");
       if (!tableElement) {
-        showError("No se encontró la tabla de comparación");
+        showError(t("compare.tableMissing"));
         return;
       }
 
@@ -136,9 +142,9 @@ export default function Compare() {
       link.download = `deadlock-comparison-${Date.now()}.png`;
       link.href = canvas.toDataURL();
       link.click();
-      success("Comparación exportada como imagen");
+      success(t("compare.exported"));
     } catch (err) {
-      showError("Error al exportar la comparación");
+      showError(t("compare.exportError"));
       console.error(err);
     }
   };
@@ -163,7 +169,7 @@ export default function Compare() {
         heroMap[heroId] ||
         heroesList.find((candidate) => String(candidate.id) === String(heroId)) || {
           id: heroId,
-          name: `Héroe #${heroId}`,
+          name: t("common.unknownHero", { id: heroId }),
           images: {},
         };
       const stats = statsMap[heroId] || statsMap[String(heroId)];
@@ -199,7 +205,7 @@ export default function Compare() {
         matches,
       };
     });
-  }, [urlHeroes, heroMap, statsMap, heroesList]);
+  }, [urlHeroes, heroMap, statsMap, heroesList, t]);
 
   // Calculate best/worst values for highlighting
   const highlights = useMemo(() => {
@@ -283,32 +289,32 @@ export default function Compare() {
 
   return (
     <div className="page-content animate-in">
-      <Breadcrumb items={[{ label: "Comparador" }]} />
+      <Breadcrumb items={[{ label: t("nav.compare") }]} />
       {error && <ErrorMessage error={error} onRetry={retryCompare} />}
       <div className="catalog-header">
         <div className="catalog-heading">
           <h1>
-            <TrophyIcon className="catalog-title-icon" />
-            Comparador
+            <BarChartIcon className="catalog-title-icon" />
+            {t("compare.title")}
           </h1>
-          <p>Selecciona hasta 4 héroes para comparar sus estadísticas lado a lado.</p>
+          <p>{t("compare.subtitle")}</p>
         </div>
       </div>
 
       {/* Hero Selection */}
       <div className="glass-card compare-selection">
-        <h3>Seleccionar Héroes ({urlHeroes.length}/4)</h3>
+        <h3>{t("compare.select", { count: urlHeroes.length })}</h3>
         <div className="compare-search">
           <div className="catalog-search-wrap">
             <SearchIcon className="catalog-search-icon" size={16} />
             <input
               type="search"
               className="input catalog-search"
-              placeholder="Buscar héroe..."
+              placeholder={t("compare.searchPlaceholder")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               id="compare-search"
-              aria-label="Buscar héroe para comparar"
+              aria-label={t("compare.searchAria")}
             />
           </div>
           {search.trim() && (
@@ -322,25 +328,18 @@ export default function Compare() {
           items={heroRows}
           itemHeight={COMPARE_ROW_HEIGHT}
           height={300}
-          emptyMessage="No hay héroes que coincidan con la búsqueda."
-          ariaLabel="Selección de héroes para comparar"
+          emptyMessage={t("compare.emptySearch")}
+          ariaLabel={t("compare.listAria")}
           getItemKey={(row, index) => row.map((h) => h.id).join("-") || index}
           renderItem={(row) => (
             <div className="compare-hero-grid-row">
               {row.map((hero) => (
-                <div
+                <button
                   key={hero.id}
+                  type="button"
                   className={`compare-hero-option ${isHeroSelected(hero.id) ? "selected" : ""}`}
                   onClick={() => toggleHero(hero.id)}
-                  role="button"
-                  tabIndex={0}
                   aria-pressed={isHeroSelected(hero.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      toggleHero(hero.id);
-                    }
-                  }}
                 >
                   <ImageWithFallback
                     src={getHeroImageUrl(hero)}
@@ -350,15 +349,25 @@ export default function Compare() {
                   />
                   <span>{hero.name}</span>
                   {isHeroSelected(hero.id) && <span className="compare-check">✓</span>}
-                </div>
+                </button>
               ))}
             </div>
           )}
         />
         {urlHeroes.length > 0 && (
-          <button className="btn btn-ghost btn-sm" onClick={() => setSearchParams({}, { replace: true })}>
-            Limpiar selección
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => setSearchParams({}, { replace: true })}
+          >
+            {t("compare.clear")}
           </button>
+        )}
+        {urlHeroes.length === 0 && (
+          <p className="compare-hint">{t("compare.needTwo")}</p>
+        )}
+        {urlHeroes.length === 1 && (
+          <p className="compare-hint">{t("compare.addSecond")}</p>
         )}
       </div>
 
@@ -366,19 +375,19 @@ export default function Compare() {
       {comparisonData.length > 0 && (
         <div className="glass-card compare-table-container">
           <div className="compare-table-header">
-            <h3>Comparación de Estadísticas</h3>
+            <h3>{t("compare.stats")}</h3>
             <div className="compare-table-actions">
-              <button className="btn btn-ghost btn-sm" onClick={exportComparisonAsImage}>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={exportComparisonAsImage}>
                 📷 Exportar Imagen
               </button>
-              <button className="btn btn-ghost btn-sm" onClick={shareComparison}>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={shareComparison}>
                 📋 Compartir
               </button>
             </div>
           </div>
           <div className="compare-table">
             <div className="compare-row compare-header">
-              <div className="compare-cell">Métrica</div>
+              <div className="compare-cell">{t("compare.metric")}</div>
               {comparisonData.map((data, i) => (
                 <div key={i} className="compare-cell compare-hero-cell">
                   <ImageWithFallback
@@ -398,7 +407,7 @@ export default function Compare() {
                 if (data.missing) {
                   return (
                     <div key={i} className="compare-cell compare-missing">
-                      Sin estadísticas
+                      {t("compare.noStats")}
                     </div>
                   );
                 }
@@ -465,13 +474,13 @@ export default function Compare() {
             </div>
 
             <div className="compare-row">
-              <div className="compare-cell">Daño medio</div>
+              <div className="compare-cell">{t("compare.avgDamage")}</div>
               {comparisonData.map((data, i) =>
                 renderMetricCell(
                   data,
                   i,
                   data.avgDamage,
-                  data.avgDamage?.toLocaleString(),
+                  formatNumber(data.avgDamage),
                   bestDamage,
                   worstDamage
                 )
@@ -479,7 +488,7 @@ export default function Compare() {
             </div>
 
             <div className="compare-row">
-              <div className="compare-cell">Últimos golpes promedio</div>
+              <div className="compare-cell">{t("compare.avgLastHits")}</div>
               {comparisonData.map((data, i) =>
                 renderMetricCell(
                   data,
@@ -496,7 +505,7 @@ export default function Compare() {
               <div className="compare-cell">Partidas</div>
               {comparisonData.map((data, i) => (
                 <div key={i} className={`compare-cell ${data.missing ? "compare-missing" : ""}`}>
-                  {data.matches > 0 ? data.matches.toLocaleString() : "—"}
+                  {data.matches > 0 ? formatNumber(data.matches) : "—"}
                 </div>
               ))}
             </div>

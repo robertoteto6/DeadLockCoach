@@ -83,6 +83,22 @@ describe('predictWinChance', () => {
     expect(result.details.winRateFactor).toBeLessThanOrEqual(55);
   });
 
+  it("uses startTime for phase instead of a stale duration snapshot", () => {
+    const now = Math.floor(Date.now() / 1000);
+    const matchData = {
+      playerTeam: "amber",
+      startTime: now - 1000,
+      duration: 20,
+      players: [
+        { hero_id: 1, team: "amber" },
+        { hero_id: 2, team: "sapphire" },
+      ],
+    };
+
+    const result = predictWinChance(matchData, heroMap, counterStats);
+    expect(result.phase).toBe("late");
+  });
+
   it('should not crash when no win rate data is available', () => {
     const noWinRateHeroMap = {
       1: { id: 1, name: 'Haze', role: 'damage' },

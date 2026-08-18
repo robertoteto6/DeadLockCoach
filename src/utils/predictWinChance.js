@@ -1,5 +1,12 @@
+import { t } from "../i18n";
 import { getHeroRole } from "./coachingEngine";
-import { asArray, getGamePhaseFromElapsed, getMatchCount, normalizeTeam } from "./shared";
+import {
+  asArray,
+  getGamePhaseFromElapsed,
+  getMatchCount,
+  getMatchElapsedSeconds,
+  normalizeTeam,
+} from "./shared";
 
 const DEFAULT_RESULT = {
   winChance: 50,
@@ -19,21 +26,7 @@ const DEFAULT_RESULT = {
   },
 };
 
-function getElapsedSeconds(matchData) {
-  if (Number.isFinite(Number(matchData?.duration)) && Number(matchData.duration) > 0) {
-    return Math.max(0, Number(matchData.duration));
-  }
-  if (Number.isFinite(Number(matchData?.duration_s))) {
-    return Math.max(0, Number(matchData.duration_s));
-  }
-  if (Number.isFinite(Number(matchData?.startTime)) && Number(matchData.startTime) > 1e9) {
-    return Math.max(0, Math.floor(Date.now() / 1000 - Number(matchData.startTime)));
-  }
-  if (Number.isFinite(Number(matchData?.start_time)) && Number(matchData.start_time) > 1e9) {
-    return Math.max(0, Math.floor(Date.now() / 1000 - Number(matchData.start_time)));
-  }
-  return 0;
-}
+
 
 function getPhaseWeights(phase) {
   if (phase === "early") {
@@ -95,7 +88,7 @@ export function predictWinChance(matchData, heroMap, counterStats, allHeroStats 
     return { ...DEFAULT_RESULT, factors: [] };
   }
 
-  const elapsed = getElapsedSeconds(matchData);
+  const elapsed = getMatchElapsedSeconds(matchData);
   const phase = getGamePhaseFromElapsed(elapsed);
   const weights = getPhaseWeights(phase);
 
@@ -125,8 +118,8 @@ export function predictWinChance(matchData, heroMap, counterStats, allHeroStats 
   amberScore += heroWinRateFactor.amber * weights.winRate;
   sapphireScore += heroWinRateFactor.sapphire * weights.winRate;
   pushRelativeFactor(factors, heroWinRateFactor, isAmber, weights.winRate, {
-    advantage: "Win rates de héroes favorables",
-    disadvantage: "Win rates de héroes desfavorables",
+    advantage: t("coaching.predict.wrAdv"),
+    disadvantage: t("coaching.predict.wrDis"),
     threshold: 2,
   });
 
@@ -134,8 +127,8 @@ export function predictWinChance(matchData, heroMap, counterStats, allHeroStats 
   amberScore += compFactor.amber * weights.composition;
   sapphireScore += compFactor.sapphire * weights.composition;
   pushRelativeFactor(factors, compFactor, isAmber, weights.composition, {
-    advantage: "Composición superior",
-    disadvantage: "Composición inferior",
+    advantage: t("coaching.predict.compAdv"),
+    disadvantage: t("coaching.predict.compDis"),
     threshold: 3,
   });
 
@@ -143,8 +136,8 @@ export function predictWinChance(matchData, heroMap, counterStats, allHeroStats 
   amberScore += counterResult.amber * weights.counter;
   sapphireScore += counterResult.sapphire * weights.counter;
   pushRelativeFactor(factors, counterResult, isAmber, weights.counter, {
-    advantage: "Counters favorables",
-    disadvantage: "Counters desfavorables",
+    advantage: t("coaching.predict.counterAdv"),
+    disadvantage: t("coaching.predict.counterDis"),
     threshold: 2,
   });
 
@@ -152,16 +145,16 @@ export function predictWinChance(matchData, heroMap, counterStats, allHeroStats 
   amberScore += balFactor.amber * weights.balance;
   sapphireScore += balFactor.sapphire * weights.balance;
   pushRelativeFactor(factors, balFactor, isAmber, weights.balance, {
-    advantage: "Balance de equipo mejor",
-    disadvantage: "Balance de equipo peor",
+    advantage: t("coaching.predict.balanceAdv"),
+    disadvantage: t("coaching.predict.balanceDis"),
     threshold: 2,
   });
 
   amberScore += scalingFactor.amber * weights.scaling;
   sapphireScore += scalingFactor.sapphire * weights.scaling;
   pushRelativeFactor(factors, scalingFactor, isAmber, weights.scaling, {
-    advantage: `Escalado favorable en fase ${phase}`,
-    disadvantage: `Escalado desfavorable en fase ${phase}`,
+    advantage: t("coaching.predict.scalingAdv", { phase }),
+    disadvantage: t("coaching.predict.scalingDis", { phase }),
     threshold: 2,
   });
 
@@ -170,8 +163,8 @@ export function predictWinChance(matchData, heroMap, counterStats, allHeroStats 
   sapphireScore += momentumFactor.sapphire * weights.momentum;
   if (momentumFactor.hasData) {
     pushRelativeFactor(factors, momentumFactor, isAmber, weights.momentum, {
-      advantage: "Momentum de partida a favor",
-      disadvantage: "Momentum de partida en contra",
+      advantage: t("coaching.predict.momentumAdv"),
+      disadvantage: t("coaching.predict.momentumDis"),
       threshold: 1.5,
     });
   }

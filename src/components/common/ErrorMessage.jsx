@@ -1,11 +1,13 @@
+import { useI18n } from "../../i18n/I18nProvider";
 import "./ErrorMessage.css";
 
 export default function ErrorMessage({ error, onRetry, retryCount }) {
+  const { t } = useI18n();
   if (!error) return null;
   const errorText = typeof error === "string" ? error : error.message || String(error);
 
   const handleReportError = () => {
-    const subject = encodeURIComponent(`Error Report - DeadLockCoach`);
+    const subject = encodeURIComponent(t("errors.reportSubject"));
     const body = encodeURIComponent(
       `Error Details:\n${errorText}\n\nURL: ${window.location.href}\nTimestamp: ${new Date().toISOString()}\nUser Agent: ${navigator.userAgent}`
     );
@@ -32,16 +34,24 @@ export default function ErrorMessage({ error, onRetry, retryCount }) {
     if (
       errorText.includes("internet") ||
       errorText.includes("conexión") ||
+      errorText.includes("connection") ||
       errorText.includes("network") ||
+      errorText.includes("offline") ||
       errorText.includes("fetch")
     )
-      return "Sin conexión";
+      return t("errors.titleOffline");
     if (errorText.includes("servidor") || errorText.includes("500") || errorText.includes("server"))
-      return "Error del servidor";
-    if (errorText.includes("404") || errorText.includes("not found")) return "No encontrado";
-    if (errorText.includes("demasiadas") || errorText.includes("429") || errorText.includes("rate limit"))
-      return "Demasiadas solicitudes";
-    return "Error al cargar datos";
+      return t("errors.titleServer");
+    if (errorText.includes("404") || errorText.includes("not found") || errorText.includes("encontrado"))
+      return t("errors.titleNotFound");
+    if (
+      errorText.includes("demasiadas") ||
+      errorText.includes("too many") ||
+      errorText.includes("429") ||
+      errorText.includes("rate limit")
+    )
+      return t("errors.titleRate");
+    return t("errors.loadFailedTitle");
   };
 
   const getErrorSolution = () => {
@@ -51,18 +61,23 @@ export default function ErrorMessage({ error, onRetry, retryCount }) {
       errorText.includes("network") ||
       errorText.includes("fetch")
     ) {
-      return "Verifica tu conexión a internet e inténtalo de nuevo.";
+      return t("errors.solutionOffline");
     }
     if (errorText.includes("servidor") || errorText.includes("500") || errorText.includes("server")) {
-      return "El servidor está experimentando problemas. Por favor, inténtalo más tarde.";
+      return t("errors.solutionServer");
     }
-    if (errorText.includes("404") || errorText.includes("not found")) {
-      return "El recurso solicitado no existe. Es posible que haya sido eliminado.";
+    if (errorText.includes("404") || errorText.includes("not found") || errorText.includes("encontrado")) {
+      return t("errors.solutionNotFound");
     }
-    if (errorText.includes("demasiadas") || errorText.includes("429") || errorText.includes("rate limit")) {
-      return "Has realizado demasiadas solicitudes. Espera unos minutos antes de intentar de nuevo.";
+    if (
+      errorText.includes("demasiadas") ||
+      errorText.includes("too many") ||
+      errorText.includes("429") ||
+      errorText.includes("rate limit")
+    ) {
+      return t("errors.solutionRate");
     }
-    return "Si el problema persiste, recarga la página o contacta al soporte.";
+    return t("errors.solutionGeneric");
   };
 
   const getErrorCode = () => {
@@ -88,8 +103,8 @@ export default function ErrorMessage({ error, onRetry, retryCount }) {
         <p className="error-solution">{getErrorSolution()}</p>
         {retryCount > 0 && (
           <p className="error-retry-count">
-            Intentos: {retryCount}
-            {retryCount >= 3 && " (Máximo de reintentos alcanzado)"}
+            {t("errors.retryCount", { count: retryCount })}
+            {retryCount >= 3 && t("errors.retryMax")}
           </p>
         )}
       </div>
@@ -98,24 +113,24 @@ export default function ErrorMessage({ error, onRetry, retryCount }) {
           <button
             className="btn btn-ghost btn-sm"
             onClick={onRetry}
-            aria-label="Reintentar cargar datos"
+            aria-label={t("errors.retryAria")}
           >
-            🔄 Reintentar
+            🔄 {t("common.retry")}
           </button>
         )}
         <button
           className="btn btn-ghost btn-sm"
           onClick={() => window.location.reload()}
-          aria-label="Recargar página"
+          aria-label={t("errors.reloadAria")}
         >
-          🔄 Recargar página
+          🔄 {t("common.reload")}
         </button>
         <button
           className="btn btn-ghost btn-sm"
           onClick={handleReportError}
-          aria-label="Reportar error por email"
+          aria-label={t("errors.reportAria")}
         >
-          📧 Reportar error
+          {t("errors.report")}
         </button>
       </div>
     </div>

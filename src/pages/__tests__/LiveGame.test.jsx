@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import LiveGame from "../LiveGame";
 
@@ -71,7 +72,11 @@ describe("LiveGame", () => {
       isInGame: false,
     };
 
-    render(<LiveGame />);
+    render(
+      <MemoryRouter>
+        <LiveGame />
+      </MemoryRouter>
+    );
 
     expect(screen.getByRole("heading", { name: "Juego en Directo" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Tu cuenta de Steam" })).toBeInTheDocument();
@@ -99,12 +104,16 @@ describe("LiveGame", () => {
       heroItemStats: [{ item_id: 10, wins: 60, matches: 100 }],
     };
 
-    render(<LiveGame />);
+    render(
+      <MemoryRouter>
+        <LiveGame />
+      </MemoryRouter>
+    );
 
     expect(screen.getByRole("heading", { name: "Haze" })).toBeInTheDocument();
-    expect(screen.getByText("Que hacer ahora")).toBeInTheDocument();
-    expect(screen.getByText("Equipos y linea")).toBeInTheDocument();
-    expect(screen.getByText("Como se gana esto")).toBeInTheDocument();
+    expect(screen.getByText("Qué hacer ahora")).toBeInTheDocument();
+    expect(screen.getByText("Equipos y línea")).toBeInTheDocument();
+    expect(screen.getByText("Cómo se gana esto")).toBeInTheDocument();
     expect(screen.getByText("Siguiente objetivo")).toBeInTheDocument();
   });
 });

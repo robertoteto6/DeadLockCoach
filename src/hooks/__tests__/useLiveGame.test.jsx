@@ -140,4 +140,69 @@ describe("useLiveGame", () => {
       get: () => false,
     });
   });
+
+  it("keeps an in-progress match after a single empty active-match poll", async () => {
+    localStorage.setItem("deadlockcoach_steam_id", "400239835");
+    localStorage.setItem("deadlockcoach_resolved_steam_id", "400239835");
+    let accountPolls = 0;
+    api.getActiveMatches.mockImplementation(async (params) => {
+      if (!params?.account_id) return [];
+      accountPolls += 1;
+      if (accountPolls === 1) {
+        return [
+          {
+            match_id: 77,
+            start_time: 1_700_000_000,
+            duration_s: 80,
+            players: [{ account_id: 400239835, hero_id: 1, team: 0 }],
+          },
+        ];
+      }
+      return [];
+    });
+    api.getMatchMetadata.mockResolvedValue({
+      match_info: {
+        match_id: 77,
+        start_time: 1_700_000_000,
+        duration_s: 80,
+        match_outcome: 0,
+        players: [{ account_id: 400239835, hero_id: 1, team: 0 }],
+      },
+    });
+
+    const { result, unmount } = renderHook(() => useLiveGame());
+    await waitFor(() => expect(result.current.gameState).toBe("in_game"));
+
+    await act(async () => {
+      await result.current.refresh();
+    });
+
+    expect(result.current.gameState).toBe("in_game");
+    expect(result.current.matchData?.matchId).toBe(77);
+    unmount();
+  });
+
+  it("keeps the session when match metadata returns 404", async () => {
+    localStorage.setItem("deadlockcoach_steam_id", "400239835");
+    localStorage.setItem("deadlockcoach_resolved_steam_id", "400239835");
+    api.getActiveMatches.mockImplementation(async (params) =>
+      params?.account_id
+        ? [
+            {
+              match_id: 88,
+              start_time: 1_700_000_000,
+              duration_s: 40,
+              players: [{ account_id: 400239835, hero_id: 1, team: 0 }],
+            },
+          ]
+        : []
+    );
+    api.getMatchMetadata.mockRejectedValue({ status: 404, message: "Not found" });
+
+    const { result, unmount } = renderHook(() => useLiveGame());
+    await waitFor(() => expect(result.current.gameState).toBe("in_game"));
+    expect(result.current.matchData?.matchId).toBe(88);
+    expect(result.current.matchData?.playerHeroId).toBe(1);
+    unmount();
+  });
 });

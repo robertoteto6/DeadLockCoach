@@ -17,6 +17,7 @@ import {
   getCacheTimestamp,
   invalidateCache,
 } from "./cache";
+import { getMatchCount, normalizeTimestamp } from "../utils/shared";
 
 type QueryParams = Record<string, unknown>;
 type RequestOpts = ApiRequestOptions & { params?: QueryParams };
@@ -89,13 +90,14 @@ export function getItemImageUrl(item: ItemLike | null | undefined) {
 
 export async function getHeroWinRateHistory(heroId: string | number, opts: RequestOpts = {}) {
   const targetHeroId = typeof heroId === "string" ? parseInt(heroId, 10) : heroId;
+  const { params, ...requestOpts } = opts;
 
   const allStats = await endpoint<any[]>(
     API_BASE,
     "analytics.heroStats",
     "/v1/analytics/hero-stats",
-    { bucket: "start_time_day", hero_id: targetHeroId },
-    opts
+    { bucket: "start_time_day", hero_id: targetHeroId, ...params },
+    requestOpts
   );
 
   if (!allStats || !Array.isArray(allStats)) {
@@ -103,12 +105,17 @@ export async function getHeroWinRateHistory(heroId: string | number, opts: Reque
   }
 
   return allStats
-    .filter((item: any) => item && item.hero_id === targetHeroId && item.matches > 0)
-    .map((item: any) => ({
-      ...item,
-      winRate: (item.wins / item.matches) * 100,
-      date: new Date(item.bucket * 1000).toISOString().split("T")[0],
-    }))
+    .filter(
+      (item: any) => item && Number(item.hero_id) === Number(targetHeroId) && getMatchCount(item) > 0
+    )
+    .map((item: any) => {
+      const matches = getMatchCount(item);
+      return {
+        ...item,
+        winRate: matches > 0 ? ((Number(item.wins) || 0) / matches) * 100 : 0,
+        date: new Date(normalizeTimestamp(item.bucket)).toISOString().split("T")[0],
+      };
+    })
     .sort((a: any, b: any) => a.bucket - b.bucket);
 }
 
@@ -387,13 +394,14 @@ export async function getPlayerHeroMMRHistory(
   );
 }
 
-export async function getHeroMMRDistribution(heroId: string | number, params: QueryParams = {}, opts: RequestOpts = {}) {
+export async function getHeroMMRDistribution(heroId: string | number, opts: RequestOpts = {}) {
+  const { params, ...requestOpts } = opts;
   return endpoint(
     API_BASE,
     "players.heroMMRDistribution",
     `/v1/players/mmr/distribution/${pathParam(heroId)}`,
     params,
-    opts
+    requestOpts
   );
 }
 

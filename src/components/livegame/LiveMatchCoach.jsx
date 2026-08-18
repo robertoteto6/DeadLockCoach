@@ -4,6 +4,7 @@ import { formatCompactNumber } from "../../utils/shared";
 import CoachActionPanel from "./CoachActionPanel";
 import ItemChecklist from "./ItemChecklist";
 import TeamBoard from "./TeamBoard";
+import { useI18n } from "../../i18n/I18nProvider";
 
 export default function LiveMatchCoach({
   model,
@@ -16,12 +17,13 @@ export default function LiveMatchCoach({
   onSelectCoachedHero,
   onStopSpectating,
 }) {
+  const { t } = useI18n();
   const localPlayer = model.players.find((player) => player.is_local);
   const roleLabel = getHeroRoleLabel(localPlayer?.heroRole || model.playerHero?.name);
   const scoreboard = model.scoreboard;
 
   return (
-    <section className="live-match-coach" aria-label="Asistente de partida en directo">
+    <section className="live-match-coach" aria-label={t("live.coachAria")}>
       {matchData?.isSpectating && (
         <div className="spectator-warning-banner">
           <span>Modo espectador activo. La experiencia principal sigue optimizada para tu partida.</span>
@@ -43,12 +45,12 @@ export default function LiveMatchCoach({
         )}
         <div>
           <span className="live-eyebrow">Coach activo</span>
-          <h2>{model.playerHero?.name || "Héroe detectado"}</h2>
+          <h2>{model.playerHero?.name || t("live.detectedHero")}</h2>
           <p>
             {model.playerHero
               ? `Rol estimado: ${roleLabel}`
-              : "Esperando datos completos del héroe."}
-            {model.laneSource === "auto" ? " · Línea detectada automáticamente." : ""}
+              : t("live.waitingHero")}
+            {model.laneSource === "auto" ? t("live.autoLane") : ""}
           </p>
           {scoreboard && (
             <p className="live-hero-scoreline">

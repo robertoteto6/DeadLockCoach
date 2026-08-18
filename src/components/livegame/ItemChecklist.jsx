@@ -1,12 +1,8 @@
 import { getItemImageUrl } from "../../api/deadlockApi";
 import { CheckCircleIcon, ShoppingIcon } from "../common/Icon";
+import { useI18n } from "../../i18n/I18nProvider";
 
-const TABS = [
-  { id: "all", label: "Todos" },
-  { id: "weapon", label: "Arma" },
-  { id: "vitality", label: "Vitalidad" },
-  { id: "spirit", label: "Espíritu" },
-];
+const TAB_IDS = ["all", "weapon", "vitality", "spirit"];
 
 export default function ItemChecklist({
   items,
@@ -14,24 +10,32 @@ export default function ItemChecklist({
   onChangeCategory,
   onTogglePurchased,
 }) {
+  const { t } = useI18n();
+  const tabLabels = {
+    all: t("common.all"),
+    weapon: t("items.categories.weapon"),
+    vitality: t("items.categories.vitality"),
+    spirit: t("items.categories.spirit"),
+  };
+
   return (
     <section className="item-checklist-panel">
       <div className="section-heading-row">
         <div>
           <ShoppingIcon />
-          <h2>Compras recomendadas</h2>
+          <h2>{t("live.recommendedBuys")}</h2>
         </div>
       </div>
 
       <div className="live-segmented-tabs">
-        {TABS.map((tab) => (
+        {TAB_IDS.map((id) => (
           <button
-            key={tab.id}
-            className={itemCategory === tab.id ? "active" : ""}
+            key={id}
+            className={itemCategory === id ? "active" : ""}
             type="button"
-            onClick={() => onChangeCategory(tab.id)}
+            onClick={() => onChangeCategory(id)}
           >
-            {tab.label}
+            {tabLabels[id]}
           </button>
         ))}
       </div>
@@ -62,15 +66,13 @@ export default function ItemChecklist({
               {entry.why && <span className="item-checklist-why">{entry.why}</span>}
               {entry.reactiveTag && <span className="item-checklist-tag">{entry.reactiveTag}</span>}
               {entry.matchesPhase && !entry.reactiveTag && (
-                <span className="item-checklist-tag phase">Buena para esta fase</span>
+                <span className="item-checklist-tag phase">{t("live.goodForPhase")}</span>
               )}
             </button>
           ))}
         </div>
       ) : (
-        <div className="live-empty-state">
-          No hay datos suficientes para esta categoría. Cambia el filtro o marca rivales de línea.
-        </div>
+        <div className="live-empty-state">{t("live.noItemData")}</div>
       )}
     </section>
   );

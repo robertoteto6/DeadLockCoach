@@ -10,6 +10,7 @@ import {
   Minimize2Icon,
   XIcon,
 } from "../common/Icon";
+import { useI18n } from "../../i18n/I18nProvider";
 import "./LiveGameOverlay.css";
 
 export default function LiveGameOverlay({
@@ -26,6 +27,7 @@ export default function LiveGameOverlay({
   nextObjective,
   focusTargets,
 }) {
+  const { t } = useI18n();
   const [isMinimized, setIsMinimized] = useState(false);
   const [showItems, setShowItems] = useState(true);
 
@@ -62,7 +64,7 @@ export default function LiveGameOverlay({
         type="button"
         className="live-game-overlay minimized"
         onClick={() => setIsMinimized(false)}
-        aria-label="Expandir overlay de la partida"
+        aria-label={t("live.expandOverlay")}
         aria-expanded={false}
       >
         <ActivityIcon className="pulse-icon" />
@@ -98,8 +100,8 @@ export default function LiveGameOverlay({
           <button
             className="control-btn"
             onClick={() => setShowItems(!showItems)}
-            title={showItems ? "Ocultar items" : "Mostrar items"}
-            aria-label={showItems ? "Ocultar items" : "Mostrar items"}
+            title={showItems ? t("live.hideItems") : t("live.showItems")}
+            aria-label={showItems ? t("live.hideItems") : t("live.showItems")}
           >
             <ZapIcon size={14} />
           </button>
@@ -109,7 +111,7 @@ export default function LiveGameOverlay({
           <button className="control-btn expand" onClick={onExpand} title="Expandir vista completa" aria-label="Expandir vista completa">
             <Maximize2Icon size={14} />
           </button>
-          <button className="control-btn close" onClick={onClose} title="Cerrar" aria-label="Cerrar">
+          <button className="control-btn close" onClick={onClose} title={t("common.close")} aria-label={t("common.close")}>
             <XIcon size={14} />
           </button>
         </div>
@@ -156,7 +158,7 @@ export default function LiveGameOverlay({
       {/* Item Recommendations */}
       {showItems && topItems.length > 0 && (
         <div className="overlay-items">
-          <span className="items-label">Items recomendados:</span>
+          <span className="items-label">{t("live.recommended")}</span>
           <div className="items-grid">
             {topItems.map((rec, idx) => (
               <div
@@ -186,7 +188,7 @@ export default function LiveGameOverlay({
             (gamePhase === "early"
               ? "Prioriza movilidad y sustain"
               : gamePhase === "mid"
-                ? "Agrúpate y controla objetivos"
+                ? t("live.groupUp")
                 : "Teamfights decisivas - no te separes")}
         </p>
         {nextObjective && (

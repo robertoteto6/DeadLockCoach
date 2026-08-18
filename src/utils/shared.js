@@ -1,3 +1,5 @@
+import { compareNames, formatNumber, t } from "../i18n";
+
 const ARRAY_WRAPPER_KEYS = [
   "data",
   "items",
@@ -48,7 +50,8 @@ export function asArray(value) {
 export function asNamedEntityList(value) {
   return asArray(value)
     .filter((entry) => entry && entry.name && entry.id != null)
-    .sort((a, b) => String(a.name).localeCompare(String(b.name), "es"));
+    .filter((entry) => entry.disabled !== true && entry.in_development !== true)
+    .sort((a, b) => compareNames(a.name, b.name));
 }
 
 /**
@@ -79,9 +82,15 @@ export const ITEM_CATEGORY_IDS = {
 };
 
 export const ITEM_CATEGORY_LABELS = {
-  weapon: "Arma",
-  vitality: "Vitalidad",
-  spirit: "Espíritu",
+  get weapon() {
+    return t("items.categories.weapon");
+  },
+  get vitality() {
+    return t("items.categories.vitality");
+  },
+  get spirit() {
+    return t("items.categories.spirit");
+  },
 };
 
 /**
@@ -104,7 +113,7 @@ export function formatPercent(value, digits = 1) {
 }
 
 export function formatCompactNumber(value) {
-  return Number.isFinite(value) ? Math.round(value).toLocaleString() : "—";
+  return Number.isFinite(value) ? formatNumber(Math.round(value)) : "—";
 }
 
 /**
@@ -260,10 +269,26 @@ export function getGamePhaseFromElapsed(elapsedSeconds) {
   return "late";
 }
 
+/**
+ * Prefer wall-clock elapsed time from startTime; fall back to a frozen duration snapshot.
+ * @param {object|null|undefined} matchData
+ * @returns {number}
+ */
+export function getMatchElapsedSeconds(matchData) {
+  const startTime = Number(matchData?.startTime ?? matchData?.start_time);
+  if (Number.isFinite(startTime) && startTime > 1e9) {
+    return Math.max(0, Math.floor(Date.now() / 1000 - startTime));
+  }
+  return Math.max(
+    0,
+    Number(matchData?.duration ?? matchData?.duration_s ?? matchData?.duration_seconds) || 0
+  );
+}
+
 export function phaseLabel(phase) {
-  if (phase === "mid") return "Mitad de partida";
-  if (phase === "late") return "Final de partida";
-  return "Inicio de partida";
+  if (phase === "mid") return t("phases.mid");
+  if (phase === "late") return t("phases.late");
+  return t("phases.early");
 }
 
 /**
@@ -312,6 +337,37 @@ export function resolvePlayerTeam(player) {
 
 export function isAmberPlayer(player) {
   return resolvePlayerTeam(player) === "amber";
+}
+
+/**
+ * Resolve whether the local player won a match-history row.
+ * Prefers explicit won flags, then compares team vs winning team.
+ * @param {object|null|undefined} match
+ * @returns {boolean|null}
+ */
+export function isPlayerMatchWin(match) {
+  if (!match || typeof match !== "object") return null;
+
+  if (typeof match.won === "boolean") return match.won;
+  if (typeof match.player_won === "boolean") return match.player_won;
+  if (typeof match.win === "boolean") return match.win;
+
+  const outcome = match.match_outcome ?? match.outcome;
+  if (typeof outcome === "string") {
+    const lower = outcome.toLowerCase();
+    if (["win", "won", "victory", "victoria"].includes(lower)) return true;
+    if (["loss", "lost", "defeat", "derrota"].includes(lower)) return false;
+  }
+
+  const team = match.player_team ?? match.team;
+  const result = match.match_result ?? match.winning_team ?? match.winner;
+  if (team == null || result === null || result === undefined || result === "") return null;
+
+  const normalizedTeam = normalizeTeam(team);
+  const normalizedResult = normalizeTeam(result);
+  if (normalizedTeam && normalizedResult) return normalizedTeam === normalizedResult;
+
+  return String(team) === String(result);
 }
 
 export function isSapphirePlayer(player) {

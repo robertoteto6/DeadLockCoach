@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import { useApi } from "../hooks/useApi";
 import { useData } from "../context/DataContext";
 import { getActiveMatches, getHeroImageUrl, getMatchLiveUrl } from "../api/deadlockApi";
@@ -15,6 +16,7 @@ import {
   phaseLabel,
 } from "../utils/shared";
 import { RadioIcon } from "../components/common/Icon";
+import { useI18n } from "../i18n/I18nProvider";
 import "./ActiveMatches.css";
 
 const MATCHES_PER_PAGE = 12;
@@ -31,17 +33,23 @@ const getMatchDuration = (match) => {
 };
 
 export default function ActiveMatches() {
+  const { t } = useI18n();
+  const navigate = useNavigate();
   const { error: showError } = useToast();
   const [expandedMatch, setExpandedMatch] = useState(null);
   const [refreshCountdown, setRefreshCountdown] = useState(30);
   const [page, setPage] = useState(1);
 
+  const fetchMatches = useCallback(
+    (opts) => getActiveMatches({}, { ...opts, skipCache: true, retries: 0 }),
+    []
+  );
   const {
     data: matches,
     loading: matchesLoading,
     error: matchesError,
     refetch: refetchMatches,
-  } = useApi(getActiveMatches);
+  } = useApi(fetchMatches, [fetchMatches]);
 
   const { heroMap, heroesLoading } = useData();
   const matchList = asArray(matches);
@@ -60,13 +68,13 @@ export default function ActiveMatches() {
       if (liveUrl?.url) {
         const opened = window.open(liveUrl.url, "_blank", "noopener,noreferrer");
         if (!opened) {
-          showError("El navegador bloqueó la ventana de espectador");
+          showError(t("activeMatches.popupBlocked"));
         }
       } else {
         showError("URL de espectador no disponible para esta partida");
       }
     } catch {
-      showError("No se pudo obtener el enlace de espectador");
+      showError(t("activeMatches.spectateFail"));
     }
   };
 
@@ -125,15 +133,31 @@ export default function ActiveMatches() {
 
   return (
     <div className="page-content animate-in">
-      <Breadcrumb items={[{ label: "Partidas Activas" }]} />
+      <Breadcrumb items={[{ label: t("nav.activeMatches") }]} />
 
       <div className="catalog-header">
         <div className="catalog-heading">
           <h1>
             <RadioIcon className="catalog-title-icon" />
-            Partidas Activas
+            {t("activeMatches.title")}
           </h1>
-          <p>Observa las partidas que se están jugando ahora mismo en Deadlock.</p>
+          <p>{t("activeMatches.subtitle")}</p>
+        </div>
+        <div className="catalog-actions">
+          <span className="catalog-count" aria-live="polite">
+            Actualiza en {refreshCountdown}s
+          </span>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => {
+              refetchMatches();
+              setRefreshCountdown(30);
+            }}
+            disabled={matchesLoading}
+          >
+            Actualizar ahora
+          </button>
         </div>
       </div>
 
@@ -151,19 +175,19 @@ export default function ActiveMatches() {
               <span className="summary-value">
                 {matchList.filter((m) => getGamePhase(getMatchDuration(m)) === "early").length}
               </span>
-              <span className="summary-label">Early Game</span>
+              <span className="summary-label">Inicio</span>
             </div>
             <div className="summary-stat">
               <span className="summary-value">
                 {matchList.filter((m) => getGamePhase(getMatchDuration(m)) === "mid").length}
               </span>
-              <span className="summary-label">Mid Game</span>
+              <span className="summary-label">Mitad</span>
             </div>
             <div className="summary-stat">
               <span className="summary-value">
                 {matchList.filter((m) => getGamePhase(getMatchDuration(m)) === "late").length}
               </span>
-              <span className="summary-label">Late Game</span>
+              <span className="summary-label">Final</span>
             </div>
           </div>
         </div>
@@ -216,7 +240,6 @@ export default function ActiveMatches() {
                   <div className="team-preview amber">
                     {match.players
                       ?.filter(isAmberPlayer)
-                      .slice(0, 3)
                       .map((player, i) => (
                         <img
                           key={i}
@@ -229,7 +252,7 @@ export default function ActiveMatches() {
                           }}
                         />
                       ))}
-                    <span className="team-name">Ámbar</span>
+                    <span className="team-name">{t("common.amber")}</span>
                   </div>
 
                   <div className="vs-divider">VS</div>
@@ -238,7 +261,6 @@ export default function ActiveMatches() {
                     <span className="team-name">Zafiro</span>
                     {match.players
                       ?.filter(isSapphirePlayer)
-                      .slice(0, 3)
                       .map((player, i) => (
                         <img
                           key={i}
@@ -260,7 +282,7 @@ export default function ActiveMatches() {
                     <div className="teams-detailed">
                       {/* Amber Team */}
                       <div className="team-detail amber">
-                        <h4>🔶 Equipo Ámbar</h4>
+                        <h4>{t("activeMatches.teamAmber")}</h4>
                         <div className="players-list">
                           {match.players
                             ?.filter(isAmberPlayer)
@@ -275,7 +297,7 @@ export default function ActiveMatches() {
                                   }}
                                 />
                                 <span className="player-hero-name">
-                                  {heroMap[player.hero_id]?.name || `Héroe #${player.hero_id}`}
+                                  {heroMap[player.hero_id]?.name || t("common.unknownHero", { id: player.hero_id })}
                                 </span>
                               </div>
                             ))}
@@ -284,7 +306,7 @@ export default function ActiveMatches() {
 
                       {/* Sapphire Team */}
                       <div className="team-detail sapphire">
-                        <h4>🔷 Equipo Zafiro</h4>
+                        <h4>{t("activeMatches.teamSapphire")}</h4>
                         <div className="players-list">
                           {match.players
                             ?.filter(isSapphirePlayer)
@@ -299,7 +321,7 @@ export default function ActiveMatches() {
                                   }}
                                 />
                                 <span className="player-hero-name">
-                                  {heroMap[player.hero_id]?.name || `Héroe #${player.hero_id}`}
+                                  {heroMap[player.hero_id]?.name || t("common.unknownHero", { id: player.hero_id })}
                                 </span>
                               </div>
                             ))}
@@ -314,6 +336,13 @@ export default function ActiveMatches() {
                       >
                         👁️ Ver Partida
                       </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost"
+                        onClick={() => navigate(`/live-game?match=${match.match_id}`)}
+                      >
+                        Analizar en el coach
+                      </button>
                     </div>
                   </div>
                 )}
@@ -324,7 +353,15 @@ export default function ActiveMatches() {
           <div className="empty-state">
             <span className="empty-icon">🔴</span>
             <p>No hay partidas activas en este momento</p>
-            <span className="empty-hint">Las partidas aparecerán cuando haya juegos en curso</span>
+            <span className="empty-hint">{t("activeMatches.empty")}</span>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => refetchMatches()}
+              disabled={matchesLoading}
+            >
+              Volver a buscar
+            </button>
           </div>
         )}
       </div>
@@ -341,7 +378,7 @@ export default function ActiveMatches() {
       {/* Auto-refresh hint */}
       {matchList.length > 0 && (
         <div className="refresh-hint">
-          <span>🔄 Próxima actualización en {refreshCountdown}s</span>
+          <span>{t("activeMatches.nextRefresh", { count: refreshCountdown })}</span>
         </div>
       )}
     </div>

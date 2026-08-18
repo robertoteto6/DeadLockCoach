@@ -4,6 +4,8 @@ import {
   Minimize2Icon,
 } from "../common/Icon";
 import { phaseLabel } from "../../utils/shared";
+import { useI18n } from "../../i18n/I18nProvider";
+import { formatTime } from "../../i18n";
 
 export default function LiveGameHeader({
   gameState,
@@ -19,21 +21,22 @@ export default function LiveGameHeader({
   onToggleAudio,
   onCompact,
 }) {
+  const { t } = useI18n();
   const statusText = isInGame
     ? isSpectating
-      ? "Espectando"
-      : "En partida"
+      ? t("live.spectating")
+      : t("live.inGame")
     : isSearching
-      ? "Buscando partida"
-      : "Listo";
+      ? t("live.searching")
+      : t("live.ready");
 
   return (
     <header className="live-game-v2-header">
       <div className="live-game-v2-title">
         <ActivityIcon className="live-game-v2-title-icon" />
         <div>
-          <h1>Juego en Directo</h1>
-          <p>{playerHero ? `Coach activo para ${playerHero.name}` : "Coach V2 para tu partida"}</p>
+          <h1>{t("live.title")}</h1>
+          <p>{playerHero ? t("live.coachFor", { name: playerHero.name }) : t("live.coachGeneric")}</p>
         </div>
       </div>
 
@@ -53,19 +56,19 @@ export default function LiveGameHeader({
         )}
         {lastUpdated && (
           <span className="live-meta-pill subtle">
-            Actualizado {lastUpdated.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+            {t("live.updated", { time: formatTime(lastUpdated, { hour: "2-digit", minute: "2-digit" }) })}
           </span>
         )}
-        <button className="live-icon-button" onClick={onRefresh} disabled={isSearching} title="Actualizar" aria-label="Actualizar datos">
+        <button className="live-icon-button" onClick={onRefresh} disabled={isSearching} title={t("live.refresh")} aria-label={t("live.refreshData")}>
           <ActivityIcon />
         </button>
-        <button className="live-text-button" onClick={onToggleAudio} aria-label={audioEnabled ? "Desactivar audio" : "Activar audio"}>
-          Audio {audioEnabled ? "activado" : "desactivado"}
+        <button className="live-text-button" onClick={onToggleAudio} aria-label={audioEnabled ? t("live.disableAudio") : t("live.enableAudio")}>
+          {audioEnabled ? t("live.audioOn") : t("live.audioOff")}
         </button>
         {isInGame && (
-          <button className="live-text-button compact" onClick={onCompact} aria-label="Vista compacta">
+          <button className="live-text-button compact" onClick={onCompact} aria-label={t("live.compactAria")}>
             <Minimize2Icon size={16} />
-            Compacto
+            {t("live.compact")}
           </button>
         )}
       </div>

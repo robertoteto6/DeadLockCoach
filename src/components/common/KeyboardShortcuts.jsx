@@ -1,7 +1,9 @@
 import { useEffect, useRef } from "react";
+import { useI18n } from "../../i18n/I18nProvider";
 import "./KeyboardShortcuts.css";
 
 export default function KeyboardShortcuts({ isOpen, onClose, modalRef }) {
+  const { t } = useI18n();
   const internalRef = useRef(null);
   const ref = modalRef || internalRef;
 
@@ -21,46 +23,50 @@ export default function KeyboardShortcuts({ isOpen, onClose, modalRef }) {
 
   const shortcuts = [
     {
-      category: "Navegación Global",
+      category: t("shortcuts.nav"),
       keys: [
-        { key: "G + H", action: "Ir a Héroes" },
-        { key: "G + D", action: "Ir a Dashboard" },
-        { key: "G + I", action: "Ir a Ítems" },
-        { key: "G + B", action: "Ir a Builds" },
-        { key: "G + C", action: "Ir a Counter-Pick" },
-        { key: "G + L", action: "Ir a Leaderboard" },
-        { key: "G + P", action: "Ir a Perfil" },
+        { key: "G + H", action: t("shortcuts.goHeroes") },
+        { key: "G + D", action: t("shortcuts.goHome") },
+        { key: "G + I", action: t("shortcuts.goItems") },
+        { key: "G + B", action: t("shortcuts.goBuilds") },
+        { key: "G + C", action: t("shortcuts.goCounter") },
+        { key: "G + L", action: t("shortcuts.goLeaderboard") },
+        { key: "G + P", action: t("shortcuts.goProfile") },
+        { key: "G + V", action: t("shortcuts.goLive") },
+        { key: "G + R", action: t("shortcuts.goActive") },
+        { key: "G + M", action: t("shortcuts.goCompare") },
+        { key: "G + A", action: t("shortcuts.goAchievements") },
       ],
     },
     {
-      category: "Búsqueda",
+      category: t("shortcuts.search"),
       keys: [
-        { key: "/", action: "Abrir búsqueda rápida" },
-        { key: "Ctrl + K / ⌘ + K", action: "Abrir búsqueda rápida (alternativo)" },
-        { key: "Esc", action: "Cerrar modales" },
+        { key: "/", action: t("shortcuts.openSearch") },
+        { key: "Ctrl + K / ⌘ + K", action: t("shortcuts.openSearchAlt") },
+        { key: "Esc", action: t("shortcuts.closeModals") },
       ],
     },
     {
-      category: "Navegación en Resultados",
+      category: t("shortcuts.results"),
       keys: [
-        { key: "↑ / ↓", action: "Navegar resultados" },
-        { key: "Enter", action: "Seleccionar resultado" },
+        { key: "↑ / ↓", action: t("shortcuts.moveResults") },
+        { key: "Enter", action: t("shortcuts.selectResult") },
       ],
     },
     {
-      category: "Atajos de Página",
+      category: t("shortcuts.page"),
       keys: [
-        { key: "?", action: "Mostrar / ocultar este panel" },
-        { key: "← / →", action: "Página anterior / siguiente" },
-        { key: "S", action: "Alternar ordenación" },
-        { key: "V", action: "Alternar vista (Cuadrícula / Compacta)" },
+        { key: "?", action: t("shortcuts.togglePanel") },
+        { key: "← / →", action: t("shortcuts.changePage") },
+        { key: "S", action: t("shortcuts.cycleSort") },
+        { key: "V", action: t("shortcuts.toggleView") },
       ],
     },
     {
-      category: "Juego en Directo",
+      category: t("shortcuts.live"),
       keys: [
-        { key: "R", action: "Refrescar datos de partida" },
-        { key: "M", action: "Minimizar / maximizar overlay" },
+        { key: "R", action: t("shortcuts.refreshMatch") },
+        { key: "M", action: t("shortcuts.toggleOverlay") },
       ],
     },
   ];
@@ -73,11 +79,11 @@ export default function KeyboardShortcuts({ isOpen, onClose, modalRef }) {
         ref={ref}
         role="dialog"
         aria-modal="true"
-        aria-label="Atajos de teclado"
+        aria-label={t("shortcuts.dialog")}
       >
         <div className="keyboard-shortcuts-header">
-          <h2>⌨️ Atajos de Teclado</h2>
-          <button className="modal-close" onClick={onClose} aria-label="Cerrar">
+          <h2>{t("shortcuts.title")}</h2>
+          <button className="modal-close" onClick={onClose} aria-label={t("common.close")}>
             ✕
           </button>
         </div>
@@ -97,9 +103,7 @@ export default function KeyboardShortcuts({ isOpen, onClose, modalRef }) {
           ))}
         </div>
         <div className="keyboard-shortcuts-footer">
-          <p>
-            Tip: Presiona <kbd>G</kbd> luego una tecla para navegación rápida
-          </p>
+          <p>{t("shortcuts.tip")}</p>
         </div>
       </div>
     </div>

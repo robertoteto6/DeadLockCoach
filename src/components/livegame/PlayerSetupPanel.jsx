@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { searchSteamPlayer } from "../../api/deadlockApi";
 import { TargetIcon, UserIcon } from "../common/Icon";
+import { useI18n } from "../../i18n/I18nProvider";
 
 export default function PlayerSetupPanel({
   steamId,
@@ -14,6 +15,7 @@ export default function PlayerSetupPanel({
   onToggleFavoriteProfile,
   isPlayerFavorite,
 }) {
+  const { t } = useI18n();
   const [inputValue, setInputValue] = useState(steamId || "");
   const [suggestedPlayers, setSuggestedPlayers] = useState([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -55,8 +57,8 @@ export default function PlayerSetupPanel({
       <div className="player-setup-copy">
         <UserIcon />
         <div>
-          <h2>Tu cuenta de Steam</h2>
-          <p>La detección automática se centra en tu partida activa. Puedes usar Steam ID o nombre.</p>
+          <h2>{t("live.steamTitle")}</h2>
+          <p>{t("live.steamBody")}</p>
         </div>
       </div>
 
@@ -75,23 +77,23 @@ export default function PlayerSetupPanel({
                     setIsSearching(false);
                   }
                 }}
-                placeholder="Steam ID o nombre de usuario"
-                aria-label="Steam ID o nombre de usuario"
+                placeholder={t("live.steamPlaceholder")}
+                aria-label={t("live.steamPlaceholder")}
               />
             </div>
             <button className="live-primary-button" type="submit" disabled={isResolving || !inputValue.trim()}>
-              {isResolving ? "Buscando..." : "Guardar"}
+              {isResolving ? t("live.searchingShort") : t("common.save")}
             </button>
             {steamId && (
               <button className="live-secondary-button" type="button" onClick={onCancel}>
-                Cancelar
+                {t("common.cancel")}
               </button>
             )}
           </form>
 
           {(isSearching || suggestedPlayers.length > 0) && (
             <div className="player-suggestions">
-              {isSearching && <div className="player-suggestion muted">Buscando jugadores...</div>}
+              {isSearching && <div className="player-suggestion muted">{t("live.searchingPlayers")}</div>}
               {suggestedPlayers.map((player) => {
                 const accountId = String(player.account_id || player.steam_account_id);
                 const name = player.personaname || player.name || player.persona_name || `Jugador #${accountId}`;
@@ -131,7 +133,7 @@ export default function PlayerSetupPanel({
         </div>
       ) : (
         <div className="player-setup-current">
-          <span>{steamId ? `Steam ID ${steamId}` : "Sin cuenta configurada"}</span>
+          <span>{steamId ? t("live.steamIdLabel", { id: steamId }) : t("live.noAccount")}</span>
           <button className="live-secondary-button" onClick={onEdit}>
             {steamId ? "Cambiar" : "Configurar"}
           </button>

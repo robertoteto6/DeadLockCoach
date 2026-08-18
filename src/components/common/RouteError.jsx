@@ -1,8 +1,10 @@
 import { useEffect } from "react";
 import { Link, useRouteError } from "react-router-dom";
+import { useI18n } from "../../i18n/I18nProvider";
 import "./RouteError.css";
 
 export default function RouteError() {
+  const { t } = useI18n();
   const routeError = useRouteError();
 
   useEffect(() => {
@@ -15,19 +17,19 @@ export default function RouteError() {
         <span className="route-error-icon" aria-hidden="true">
           ⚠️
         </span>
-        <h1>No se pudo mostrar esta página</h1>
-        <p>Ha ocurrido un error inesperado. Puedes intentarlo de nuevo o volver al inicio.</p>
+        <h1>{t("errors.routeTitle")}</h1>
+        <p>{t("errors.routeBody")}</p>
         <div className="route-error-actions">
           <button className="btn btn-primary" type="button" onClick={() => window.location.reload()}>
-            Reintentar
+            {t("common.retry")}
           </button>
           <Link className="btn btn-ghost" to="/">
-            Volver al Dashboard
+            {t("errors.backDashboard")}
           </Link>
         </div>
         {import.meta.env.DEV && routeError && (
           <details>
-            <summary>Detalles técnicos</summary>
+            <summary>{t("errors.techDetails")}</summary>
             <pre>{routeError.message || String(routeError)}</pre>
           </details>
         )}

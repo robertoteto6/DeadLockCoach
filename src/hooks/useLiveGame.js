@@ -8,6 +8,7 @@ import {
   searchSteamPlayer,
   getActiveMatches,
 } from '../api/deadlockApi';
+import { t } from '../i18n';
 import { useAudioAlerts } from '../utils/audioAlerts';
 import {
   getGamePhaseFromElapsed,
@@ -28,6 +29,7 @@ const ACTIVE_MATCHES_INTERVAL = 30000;
 const ACTIVE_MATCHES_INTERVAL_HIDDEN = 90000;
 const EARLY_GAME_THRESHOLD = 120;
 const METADATA_REFRESH_MS = 45000;
+const EMPTY_POLLS_BEFORE_END = 2;
 
 function isDocumentHidden() {
   return typeof document !== "undefined" && document.hidden === true;
@@ -126,6 +128,8 @@ export function useLiveGame() {
   const lastAnalyzedHeroRef = useRef(null);
   const lastMetadataFetchRef = useRef(0);
   const gameEndTimeoutRef = useRef(null);
+  const emptyPollsRef = useRef(0);
+  const metadataWarningRef = useRef(null);
 
   useEffect(() => { matchDataRef.current = matchData; }, [matchData]);
   useEffect(() => { gameStateRef.current = gameState; }, [gameState]);
@@ -225,7 +229,7 @@ export function useLiveGame() {
 
     if (isNumericId(cleaned)) {
       const accountId = normalizeNumericAccountId(cleaned);
-      if (!accountId) throw new Error(`El Steam ID "${cleaned}" no es válido`);
+      if (!accountId) throw new Error(t("live.invalidSteam", { id: cleaned }));
       return accountId;
     }
 
@@ -236,10 +240,10 @@ export function useLiveGame() {
       if (accountId) {
         return String(accountId);
       }
-      throw new Error(`No se encontró el jugador "${cleaned}"`);
+      throw new Error(t("live.playerNotFound", { id: cleaned }));
     } catch (err) {
       if (isAbortError(err)) throw err;
-      throw new Error(`Error al buscar "${cleaned}": ${err?.message || 'error desconocido'}`, {
+      throw new Error(t("live.searchFailed", { query: cleaned, error: err?.message || t("live.unknownError") }), {
         cause: err,
       });
     }
@@ -294,7 +298,7 @@ export function useLiveGame() {
         return true;
       } catch (err) {
         if (controller.signal.aborted || isAbortError(err)) return false;
-        setError(err?.message || 'No se pudo resolver el Steam ID');
+        setError(err?.message || t("live.resolveSteamFail"));
         setGameState('error');
         clearMatchAnalytics();
         return false;
@@ -369,8 +373,8 @@ export function useLiveGame() {
       setGameState('game_ended');
       addNotification({
         type: 'info',
-        title: 'Partida finalizada',
-        message: `Partida #${currentMatch.matchId} ha terminado`,
+        title: t("live.matchEnded"),
+        message: t("live.matchEndedBody", { id: currentMatch.matchId }),
       });
       const history = normalizeMatchHistory(readStorageJSON(LAST_MATCH_KEY, []));
       const withoutDuplicate = history.filter(
@@ -417,10 +421,20 @@ export function useLiveGame() {
 
       const latestMatchId = normalizeMatchId(activeMatch);
       if (!latestMatchId) {
+        if (gameStateRef.current === "in_game" && matchDataRef.current) {
+          emptyPollsRef.current += 1;
+          if (emptyPollsRef.current < EMPTY_POLLS_BEFORE_END) {
+            setLastUpdated(new Date());
+            return matchDataRef.current;
+          }
+        }
+        emptyPollsRef.current = 0;
         finishCurrentMatch();
         setLastUpdated(new Date());
         return null;
       }
+
+      emptyPollsRef.current = 0;
 
       if (gameEndTimeoutRef.current) {
         clearTimeout(gameEndTimeoutRef.current);
@@ -449,12 +463,23 @@ export function useLiveGame() {
         } catch (metadataError) {
           if (isAbortError(metadataError) || !isCurrent()) return null;
           lastMetadataFetchRef.current = Date.now();
-          if (metadataError?.status !== 429) throw metadataError;
-          addNotification({
-            type: 'info',
-            title: 'Datos en vivo limitados',
-            message: 'La API ha limitado los detalles; continuamos con los datos básicos.',
-          });
+          const status = metadataError?.status;
+          const keepBasicRoster =
+            status === 429 ||
+            status === 404 ||
+            (typeof status === "number" && status >= 500) ||
+            metadataError?.kind === "timeout" ||
+            metadataError?.kind === "network";
+          if (!keepBasicRoster) throw metadataError;
+          matchDetails = activeMatch || {};
+          if (metadataWarningRef.current !== latestMatchId) {
+            metadataWarningRef.current = latestMatchId;
+            addNotification({
+              type: "info",
+              title: status === 429 ? t("live.limitedTitle") : t("live.incompleteTitle"),
+              message: status === 429 ? t("live.limitedBody") : t("live.incompleteBody"),
+            });
+          }
         }
       }
       const outcome = normalizeOutcome(matchDetails);
@@ -522,8 +547,8 @@ export function useLiveGame() {
       if (isNewMatch) {
         addNotification({
           type: 'success',
-          title: spectatingMatchId ? '¡Espectando Partida!' : '¡Partida detectada!',
-          message: `Analizando partida #${latestMatchId}`,
+          title: spectatingMatchId ? t("live.spectatingTitle") : t("live.detectedTitle"),
+          message: t("live.analyzing", { id: latestMatchId }),
         });
       }
 
@@ -542,7 +567,7 @@ export function useLiveGame() {
         if (counters.status === 'fulfilled') setCounterStats(counters.value);
         if (abilities.status === 'fulfilled') setAbilityOrderStats(abilities.value);
         if (items.status === 'fulfilled') setHeroItemStats(items.value);
-        if ([counters, abilities, items].some((result) => result.status === 'fulfilled')) {
+        if ([counters, abilities, items].every((result) => result.status === "fulfilled")) {
           lastAnalyzedHeroRef.current = targetHeroId;
         }
       }
@@ -550,7 +575,7 @@ export function useLiveGame() {
       return nextMatchData;
     } catch (err) {
       if (isAbortError(err) || !isCurrent()) return null;
-      setError(err?.message || 'Error desconocido');
+      setError(err?.message || t("live.unknownErrorShort"));
       setGameState('error');
       return {
         retryAfterMs:
@@ -658,8 +683,8 @@ export function useLiveGame() {
       if (previousPhaseRef.current && previousPhaseRef.current !== currentPhase) {
         addNotification({
           type: 'info',
-          title: 'Nueva fase del juego',
-          message: `Has entrado en ${phaseLabel(currentPhase)}`,
+          title: t("live.newPhase"),
+          message: t("live.newPhaseBody", { phase: phaseLabel(currentPhase) }),
         });
         audioAlertsApi.playPhaseChange();
       }

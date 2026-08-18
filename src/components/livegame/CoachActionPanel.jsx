@@ -8,14 +8,15 @@ import {
 } from "../common/Icon";
 import WinPrediction from "./WinPrediction";
 import { formatCompactNumber, phaseLabel } from "../../utils/shared";
-
-const KIND_LABELS = {
-  now: "Ahora",
-  next: "Siguiente",
-  later: "Después",
-};
+import { useI18n } from "../../i18n/I18nProvider";
 
 export default function CoachActionPanel({ model }) {
+  const { t } = useI18n();
+  const kindLabels = {
+    now: t("live.now"),
+    next: t("live.next"),
+    later: t("live.later"),
+  };
   const {
     phase,
     priorityAction,
@@ -44,7 +45,7 @@ export default function CoachActionPanel({ model }) {
       <section className={`coach-now-card ${priorityAction.tone}`}>
         <div className="coach-now-label">
           <TargetIcon />
-          <span>Que hacer ahora</span>
+          <span>{t("live.doNow")}</span>
         </div>
         <h2>{priorityAction.title}</h2>
         <p>{priorityAction.body}</p>
@@ -54,7 +55,7 @@ export default function CoachActionPanel({ model }) {
         <section className={`coach-signal-card wincon ${winCondition.tone}`}>
           <div className="coach-card-heading">
             <TargetIcon />
-            <h3>Como se gana esto</h3>
+            <h3>{t("live.howToWin")}</h3>
           </div>
           <p>
             <strong>{winCondition.title}.</strong> {winCondition.body}
@@ -66,7 +67,7 @@ export default function CoachActionPanel({ model }) {
         <section className="coach-signal-card objective">
           <div className="coach-card-heading">
             <ClockIcon />
-            <h3>Siguiente objetivo</h3>
+            <h3>{t("live.nextObjectiveTitle")}</h3>
           </div>
           <p>
             <strong>{nextObjective.title}</strong>
@@ -92,7 +93,7 @@ export default function CoachActionPanel({ model }) {
         <section className={`coach-signal-card ${topThreat?.threat === "danger" ? "danger" : "warning"}`}>
           <div className="coach-card-heading">
             <AlertTriangleIcon size={18} />
-            <h3>Respetar</h3>
+            <h3>{t("live.respect")}</h3>
           </div>
           <p>
             <strong>{focusTargets.respect.heroName}:</strong> {focusTargets.respect.advice}
@@ -104,22 +105,22 @@ export default function CoachActionPanel({ model }) {
         <section className={`coach-signal-card ${playerForm.tone}`}>
           <div className="coach-card-heading">
             <BarChartIcon />
-            <h3>Tu ritmo</h3>
+            <h3>{t("live.yourPace")}</h3>
           </div>
           <p>{playerForm.body}</p>
         </section>
       )}
 
       {plan.length > 1 && (
-        <section className="coach-plan-card" aria-label="Plan de los proximos minutos">
+        <section className="coach-plan-card" aria-label={t("live.actionPlanAria")}>
           <div className="coach-card-heading">
             <TargetIcon />
-            <h3>Plan de accion</h3>
+            <h3>{t("live.actionPlan")}</h3>
           </div>
           <ol className="coach-action-plan">
             {plan.map((step, index) => (
               <li key={`${step.title}-${index}`} className={`coach-plan-step ${step.tone || "neutral"}`}>
-                <span className="coach-plan-kind">{KIND_LABELS[step.kind] || `Paso ${index + 1}`}</span>
+                <span className="coach-plan-kind">{kindLabels[step.kind] || t("live.step", { n: index + 1 })}</span>
                 <strong>{step.title}</strong>
                 <p>{step.body}</p>
               </li>
@@ -129,10 +130,10 @@ export default function CoachActionPanel({ model }) {
       )}
 
       {scoreboard && (
-        <section className="coach-scoreboard-card" aria-label="Marcador en vivo">
+        <section className="coach-scoreboard-card" aria-label={t("live.scoreboardAria")}>
           <div className="coach-card-heading">
             <BarChartIcon />
-            <h3>Marcador en vivo</h3>
+            <h3>{t("live.scoreboard")}</h3>
           </div>
           <div className="coach-scoreboard-grid">
             {scoreboard.hasCombat && (
@@ -145,7 +146,7 @@ export default function CoachActionPanel({ model }) {
             )}
             {scoreboard.hasEconomy && (
               <div>
-                <span>Almas</span>
+                <span>{t("live.souls")}</span>
                 <strong>
                   {formatCompactNumber(scoreboard.myNetWorth)} - {formatCompactNumber(scoreboard.enemyNetWorth)}
                 </strong>
@@ -154,9 +155,7 @@ export default function CoachActionPanel({ model }) {
           </div>
           {scoreboard.hasEconomy && Math.abs(scoreboard.soulLeadPct) >= 5 && (
             <p>
-              {scoreboard.soulLead > 0
-                ? "Ventaja de almas: forzad objetivos, no peleas largas aisladas."
-                : "Desventaja de almas: farmead seguro y eviteis resets."}
+              {scoreboard.soulLead > 0 ? t("live.soulLead") : t("live.soulDeficit")}
             </p>
           )}
         </section>
@@ -178,10 +177,10 @@ export default function CoachActionPanel({ model }) {
         <section className={`coach-signal-card ${topThreat.threat}`}>
           <div className="coach-card-heading">
             <AlertTriangleIcon size={18} />
-            <h3>Amenaza principal</h3>
+            <h3>{t("live.mainThreat")}</h3>
           </div>
           <p>
-            {topThreat.enemyName}: {topThreat.winRate}% WR en el enfrentamiento.
+            {t("live.threatWr", { name: topThreat.enemyName, wr: topThreat.winRate })}
           </p>
           {topThreat.advice && <p>{topThreat.advice}</p>}
         </section>
@@ -191,7 +190,7 @@ export default function CoachActionPanel({ model }) {
         <section className="coach-signal-card item">
           <div className="coach-card-heading">
             <TrendingUpIcon size={18} />
-            <h3>Siguiente compra</h3>
+            <h3>{t("live.nextBuySection")}</h3>
           </div>
           <p>
             {nextItem.item.name} ({nextItem.winRate}% WR)
@@ -205,11 +204,11 @@ export default function CoachActionPanel({ model }) {
         <section className="coach-signal-card lane">
           <div className="coach-card-heading">
             <BookOpenIcon />
-            <h3>{laneSource === "auto" ? "Linea detectada" : "Linea"}</h3>
+            <h3>{laneSource === "auto" ? t("live.laneAuto") : t("live.lane")}</h3>
           </div>
           {laneTips.map((tip) => (
             <p key={tip.opponentName}>
-              <strong>vs {tip.opponentName}:</strong> {tip.text}
+              <strong>{t("live.vs", { name: tip.opponentName })}</strong> {tip.text}
             </p>
           ))}
         </section>
@@ -219,7 +218,7 @@ export default function CoachActionPanel({ model }) {
         <section className="coach-signal-card duo">
           <div className="coach-card-heading">
             <BarChartIcon />
-            <h3>Duo</h3>
+            <h3>{t("live.duo")}</h3>
           </div>
           <p>{duoTip}</p>
         </section>
@@ -229,7 +228,7 @@ export default function CoachActionPanel({ model }) {
         <section className="coach-signal-card counters">
           <div className="coach-card-heading">
             <AlertTriangleIcon size={18} />
-            <h3>Counters de fase</h3>
+            <h3>{t("live.phaseCounters")}</h3>
           </div>
           {phaseCounterTips.map((tip) => (
             <p key={tip.text}>{tip.text}</p>
@@ -241,10 +240,13 @@ export default function CoachActionPanel({ model }) {
         <section className="coach-signal-card ability">
           <div className="coach-card-heading">
             <BookOpenIcon />
-            <h3>Habilidades</h3>
+            <h3>{t("live.abilities")}</h3>
           </div>
           <p>
-            Orden {bestAbilityOrder.order?.join(" - ")} con {bestAbilityOrder.winRate}% WR.
+            {t("live.abilityOrder", {
+              order: bestAbilityOrder.order?.join(" - "),
+              wr: bestAbilityOrder.winRate,
+            })}
           </p>
         </section>
       )}

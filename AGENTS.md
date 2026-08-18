@@ -26,7 +26,7 @@
 - **Data flow:** `DataContext` (`src/context/DataContext.jsx`) fetches heroes/items/stats on mount via `useApi`. Pages use `useData()` or `useApi`/`useLazyApi`.
 - **State:** React Context + hooks + localStorage only (no Redux/Zustand). localStorage keys prefixed `deadlockcoach_*`.
 - **Styling:** Plain CSS with custom properties (dark theme). Co-located `.css` files per page/component. No CSS-in-JS.
-- **UI locale:** Spanish (ES) — all UI text, errors, toasts, breadcrumbs.
+- **UI locale:** Spanish (ES) and English (EN), selectable in Settings. Default follows the browser language (`en*` → English, otherwise Spanish) and is persisted as `deadlockcoach_locale`. Tests force Spanish.
 
 ## Runtime / tooling
 

@@ -55,8 +55,6 @@ export function useMetaNotifications(patches, heroStats) {
       }
     });
 
-    writeStorageJSON(HERO_WIN_RATES_KEY, currentWinRates);
-
     if (changes.length > 0) {
       const lastChangeCheck = readStorage(META_CHANGES_KEY, "");
       const now = Date.now();
@@ -64,7 +62,10 @@ export function useMetaNotifications(patches, heroStats) {
       if (!Number.isFinite(lastCheckTime) || now - lastCheckTime > 3600000) {
         setMetaChanges(changes.slice(0, 5));
         writeStorage(META_CHANGES_KEY, now.toString());
+        writeStorageJSON(HERO_WIN_RATES_KEY, currentWinRates);
       }
+    } else {
+      writeStorageJSON(HERO_WIN_RATES_KEY, currentWinRates);
     }
   }, [normalizedHeroStats]);
 

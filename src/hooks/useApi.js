@@ -1,6 +1,7 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useState, useEffect, useCallback, useRef } from "react";
 import { ApiError } from "../api/errors";
+import { t } from "../i18n";
 import { asArray } from "../utils/shared";
 
 const PREFERRED_ARRAY_KEYS = [
@@ -106,10 +107,11 @@ function executeFetch({
       setError(
         err instanceof ApiError
           ? err.toUserMessage()
-          : err.message || "Error al cargar los datos"
+          : err.message || t("errors.loadFailed")
       );
-      setLoadingStage("Error al cargar");
+      setLoadingStage(t("errors.loadingStage"));
       setLoading(false);
+      setLoadingProgress(0);
     }
   })();
 
@@ -126,12 +128,12 @@ function areDepsEqual(prevDeps, nextDeps) {
   return true;
 }
 
-export function useApi(fetchFn, deps = [], optionsOrLoadingContext = "Cargando datos...") {
+export function useApi(fetchFn, deps = [], optionsOrLoadingContext) {
   const options = typeof optionsOrLoadingContext === "object" ? optionsOrLoadingContext : {};
   const loadingContext =
     typeof optionsOrLoadingContext === "string"
       ? optionsOrLoadingContext
-      : options.loadingContext || "Cargando datos...";
+      : options.loadingContext || t("common.loadingData");
   const enabled = options.enabled !== false;
   const skipCache = options.skipCache === true;
 
@@ -241,12 +243,12 @@ export function useApi(fetchFn, deps = [], optionsOrLoadingContext = "Cargando d
   return { data, loading, error, refetch, retryCount, loadingStage, loadingProgress };
 }
 
-export function useLazyApi(fetchFn, optionsOrLoadingContext = "Cargando...") {
+export function useLazyApi(fetchFn, optionsOrLoadingContext) {
   const options = typeof optionsOrLoadingContext === "object" ? optionsOrLoadingContext : {};
   const loadingContext =
     typeof optionsOrLoadingContext === "string"
       ? optionsOrLoadingContext
-      : options.loadingContext || "Cargando...";
+      : options.loadingContext || t("common.loading");
   const skipCache = options.skipCache === true;
 
   const [data, setData] = useState(null);
@@ -307,9 +309,9 @@ export function useLazyApi(fetchFn, optionsOrLoadingContext = "Cargando...") {
           setError(
             err instanceof ApiError
               ? err.toUserMessage()
-              : err.message || "Error al cargar los datos"
+              : err.message || t("errors.loadFailed")
           );
-          setLoadingStage("Error al cargar");
+          setLoadingStage(t("errors.loadingStage"));
         }
         throw err;
       } finally {

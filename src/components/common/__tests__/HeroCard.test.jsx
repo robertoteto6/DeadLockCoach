@@ -7,12 +7,14 @@ const mocks = vi.hoisted(() => ({
   info: vi.fn(),
   toggleHero: vi.fn(),
   isHeroFavorite: vi.fn(() => false),
-  getHeroStats: vi.fn(() => Promise.resolve([])),
 }));
 
 vi.mock("../../../api/deadlockApi", () => ({
   getHeroImageUrl: vi.fn(() => "/hero.png"),
-  getHeroStats: mocks.getHeroStats,
+}));
+
+vi.mock("../../../utils/routePrefetch", () => ({
+  prefetchRoute: vi.fn(),
 }));
 
 vi.mock("../../../hooks/useFavorites", () => ({
@@ -49,7 +51,6 @@ describe("HeroCard", () => {
     mocks.info.mockClear();
     mocks.toggleHero.mockClear();
     mocks.isHeroFavorite.mockReturnValue(false);
-    mocks.getHeroStats.mockClear();
   });
 
   it("opens the hero in normal mode", () => {

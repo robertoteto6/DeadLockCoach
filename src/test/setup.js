@@ -1,4 +1,6 @@
 import '@testing-library/jest-dom';
+import { setLocale } from '../i18n';
+import '../i18n/register';
 
 // Mock localStorage with full Storage API
 const localStorageMock = (() => {
@@ -15,6 +17,13 @@ const localStorageMock = (() => {
 
 Object.defineProperty(window, 'localStorage', { value: localStorageMock });
 Object.defineProperty(global, 'localStorage', { value: localStorageMock });
+
+localStorage.setItem('deadlockcoach_locale', 'es');
+setLocale('es');
+
+afterEach(() => {
+  setLocale('es');
+});
 
 // Mock IntersectionObserver
 global.IntersectionObserver = class IntersectionObserver {

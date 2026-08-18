@@ -4,6 +4,8 @@ import { getHeroImageUrl, getItemImageUrl } from "../../api/deadlockApi";
 import { getHeroRoleLabel } from "../../utils/coachingEngine";
 import useModalTransition from "../../hooks/useModalTransition";
 import useFocusTrap from "../../hooks/useFocusTrap";
+import { useI18n } from "../../i18n/I18nProvider";
+import { formatNumber } from "../../i18n";
 
 export default function SearchModal({
   isOpen,
@@ -26,6 +28,7 @@ export default function SearchModal({
   clearHistory,
   removeFromHistory,
 }) {
+  const { t } = useI18n();
   const { visible, animating } = useModalTransition(isOpen, 200);
   const modalRef = useFocusTrap(visible);
 
@@ -72,7 +75,7 @@ export default function SearchModal({
               f.highlight ? <mark key={i}>{f.text}</mark> : <span key={i}>{f.text}</span>
             )}
           </span>
-          <span className="search-result-type">Héroe</span>
+          <span className="search-result-type">{t("common.hero")}</span>
         </>
       )}
       {result.type === "item" && (
@@ -88,7 +91,7 @@ export default function SearchModal({
               f.highlight ? <mark key={i}>{f.text}</mark> : <span key={i}>{f.text}</span>
             )}
           </span>
-          <span className="search-result-type">Ítem</span>
+          <span className="search-result-type">{t("common.item")}</span>
         </>
       )}
       {result.type === "page" && (
@@ -99,7 +102,7 @@ export default function SearchModal({
               f.highlight ? <mark key={i}>{f.text}</mark> : <span key={i}>{f.text}</span>
             )}
           </span>
-          <span className="search-result-type">Página</span>
+          <span className="search-result-type">{t("common.pageNoun")}</span>
         </>
       )}
     </div>
@@ -113,15 +116,15 @@ export default function SearchModal({
         ref={modalRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Búsqueda"
+        aria-label={t("search.title")}
       >
         <input
           type="text"
           className="input search-modal-input"
-          placeholder="Buscar héroes, ítems o páginas..."
+          placeholder={t("search.placeholder")}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          aria-label="Buscar héroes, ítems o páginas"
+          aria-label={t("search.aria")}
           list="search-suggestions"
         />
         <datalist id="search-suggestions">
@@ -140,15 +143,23 @@ export default function SearchModal({
               className={`search-type-filter ${searchFilterType === type ? "active" : ""}`}
               onClick={() => setSearchFilterType(type)}
               type="button"
-              aria-label={`Mostrar ${type === "all" ? "todos los resultados" : type === "hero" ? "solo héroes" : type === "item" ? "solo ítems" : "solo páginas"}`}
+              aria-label={
+                type === "all"
+                  ? t("search.showAll")
+                  : type === "hero"
+                    ? t("search.showHeroes")
+                    : type === "item"
+                      ? t("search.showItems")
+                      : t("search.showPages")
+              }
             >
               {type === "all"
-                ? "Todos"
+                ? t("search.typeAll")
                 : type === "hero"
-                  ? "⚔️ Héroes"
+                  ? t("search.typeHeroes")
                   : type === "item"
-                    ? "🛒 Ítems"
-                    : "📄 Páginas"}
+                    ? t("search.typeItems")
+                    : t("search.typePages")}
             </button>
           ))}
         </div>
@@ -158,7 +169,7 @@ export default function SearchModal({
               {searchHistory.length > 0 && (
                 <>
                   <div className="search-section-title">
-                    Historial de búsqueda
+                    {t("search.history")}
                     <button
                       type="button"
                       className="search-clear-history"
@@ -166,9 +177,9 @@ export default function SearchModal({
                         e.stopPropagation();
                         clearHistory?.();
                       }}
-                      aria-label="Limpiar historial"
+                      aria-label={t("search.clearHistory")}
                     >
-                      Limpiar
+                      {t("common.clear")}
                     </button>
                   </div>
                   {searchHistory.map((h, i) => (
@@ -193,7 +204,7 @@ export default function SearchModal({
                           e.stopPropagation();
                           removeFromHistory?.(h.query);
                         }}
-                        aria-label={`Eliminar ${h.query} del historial`}
+                        aria-label={t("search.removeHistory", { query: h.query })}
                       >
                         ✕
                       </button>
@@ -203,9 +214,9 @@ export default function SearchModal({
               )}
               {recentHeroes.length > 0 && (
                 <>
-                  <div className="search-section-title">Vistos recientemente</div>
+                  <div className="search-section-title">{t("search.recent")}</div>
                   <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-                    {recentHeroes.length} héroes vistos recientemente
+                    {t("search.recentCount", { count: recentHeroes.length })}
                   </div>
                   {recentHeroes.map((hero, i) => {
                     const historyOffset = searchHistory.length;
@@ -230,7 +241,7 @@ export default function SearchModal({
                           fallbackIcon="⚔️"
                         />
                         <span>{hero.name}</span>
-                        <span className="search-result-type">Héroe</span>
+                        <span className="search-result-type">{t("common.hero")}</span>
                       </div>
                     );
                   })}
@@ -241,17 +252,17 @@ export default function SearchModal({
           {searchQuery.trim() && (
             <>
               <div className="search-section-title">
-                Resultados
-                <span className="search-result-count">{searchResults.length} encontrados</span>
+                {t("search.results")}
+                <span className="search-result-count">{t("search.foundCount", { count: searchResults.length })}</span>
               </div>
               <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-                {searchResults.length} resultados encontrados para "{searchQuery}"
+                {t("search.foundFor", { count: searchResults.length, query: searchQuery })}
               </div>
               {searchResults.length === 0 && (
                 <div className="search-empty">
-                  <p>No se encontraron resultados para "{searchQuery}"</p>
+                  <p>{t("search.empty", { query: searchQuery })}</p>
                   <p className="search-suggestion">
-                    Intenta con términos más generales o verifica la ortografía
+                    {t("search.emptyHint")}
                   </p>
                 </div>
               )}
@@ -261,9 +272,9 @@ export default function SearchModal({
         </div>
         <div className="search-footer">
           <span className="search-hint">
-            Presiona <kbd>Esc</kbd> para cerrar
+            {t("search.hintEsc")}
           </span>
-          <span className="search-hint">Busca héroes, ítems y páginas</span>
+          <span className="search-hint">{t("search.hintScope")}</span>
         </div>
         {hoveredResult && hoveredResult.type === "hero" && (
           <SearchResultPreview result={hoveredResult} statsMap={statsMap} />
@@ -274,6 +285,7 @@ export default function SearchModal({
 }
 
 function SearchResultPreview({ result, statsMap }) {
+  const { t } = useI18n();
   if (!result || result.type !== "hero") return null;
 
   return (
@@ -303,7 +315,7 @@ function SearchResultPreview({ result, statsMap }) {
             return (
               <>
                 <div className="preview-stat">
-                  <span className="preview-stat-label">Tasa de victoria</span>
+                  <span className="preview-stat-label">{t("common.winRate")}</span>
                   <span
                     className={`preview-stat-value ${parseFloat(winRate) >= 50 ? "positive" : "negative"}`}
                   >
@@ -315,8 +327,8 @@ function SearchResultPreview({ result, statsMap }) {
                   <span className="preview-stat-value">{kda}</span>
                 </div>
                 <div className="preview-stat">
-                  <span className="preview-stat-label">Partidas</span>
-                  <span className="preview-stat-value">{matches.toLocaleString("es-ES")}</span>
+                  <span className="preview-stat-label">{t("common.matches")}</span>
+                  <span className="preview-stat-value">{formatNumber(matches)}</span>
                 </div>
               </>
             );

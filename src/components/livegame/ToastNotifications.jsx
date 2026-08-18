@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { CheckCircleIcon, AlertCircleIcon, AlertTriangleIcon, InfoIcon, XIcon } from '../common/Icon';
+import { useI18n } from '../../i18n/I18nProvider';
 import './ToastNotifications.css';
 
 export default function ToastNotifications({ notifications, onDismiss }) {
@@ -19,6 +20,7 @@ export default function ToastNotifications({ notifications, onDismiss }) {
 }
 
 function ToastNotification({ notification, onDismiss }) {
+  const { t } = useI18n();
   const { id, type, title, message } = notification;
 
   useEffect(() => {
@@ -45,7 +47,7 @@ function ToastNotification({ notification, onDismiss }) {
       <button 
         className="toast-close"
         onClick={() => onDismiss(id)}
-        aria-label="Cerrar notificación"
+        aria-label={t("toast.close")}
       >
         <XIcon size={16} />
       </button>

@@ -3,9 +3,11 @@ import {
   asArray,
   asIdMap,
   asNamedEntityList,
+  getMatchElapsedSeconds,
   formatDuration,
   getItemCategory,
   isAmberPlayer,
+  isPlayerMatchWin,
   isSapphirePlayer,
   ITEM_CATEGORY_LABELS,
   normalizeTeam,
@@ -55,6 +57,16 @@ describe("asNamedEntityList", () => {
       { id: 1, name: "Haze" },
       { id: 2, name: "Seven" },
     ]);
+  });
+
+  it("drops disabled or in-development heroes", () => {
+    expect(
+      asNamedEntityList([
+        { id: 1, name: "Haze" },
+        { id: 2, name: "Apollo", disabled: true },
+        { id: 3, name: "Graves", in_development: true },
+      ])
+    ).toEqual([{ id: 1, name: "Haze" }]);
   });
 });
 
@@ -116,6 +128,25 @@ describe("normalizeTeam / resolvePlayerTeam", () => {
   });
 });
 
+describe("isPlayerMatchWin", () => {
+  it("prefers explicit won flags", () => {
+    expect(isPlayerMatchWin({ won: true, player_team: 0, match_result: 1 })).toBe(true);
+    expect(isPlayerMatchWin({ player_won: false, player_team: 0, match_result: 0 })).toBe(false);
+  });
+
+  it("compares player team against the winning team", () => {
+    expect(isPlayerMatchWin({ player_team: 0, match_result: 0 })).toBe(true);
+    expect(isPlayerMatchWin({ player_team: 0, match_result: 1 })).toBe(false);
+    expect(isPlayerMatchWin({ player_team: "amber", winning_team: 0 })).toBe(true);
+    expect(isPlayerMatchWin({ team: "Team1", winner: 3 })).toBe(true);
+  });
+
+  it("returns null when the outcome cannot be resolved", () => {
+    expect(isPlayerMatchWin({})).toBeNull();
+    expect(isPlayerMatchWin(null)).toBeNull();
+  });
+});
+
 describe("formatDuration", () => {
   it("formats seconds as m:ss and h:mm:ss", () => {
     expect(formatDuration(0)).toBe("0:00");
@@ -148,5 +179,21 @@ describe("getItemCategory", () => {
     expect(ITEM_CATEGORY_LABELS.weapon).toBe("Arma");
     expect(ITEM_CATEGORY_LABELS.vitality).toBe("Vitalidad");
     expect(ITEM_CATEGORY_LABELS.spirit).toBe("Espíritu");
+  });
+});
+
+describe("getMatchElapsedSeconds", () => {
+  it("prefers startTime over a frozen duration snapshot", () => {
+    const now = Math.floor(Date.now() / 1000);
+    expect(
+      getMatchElapsedSeconds({
+        startTime: now - 400,
+        duration: 10,
+      })
+    ).toBeGreaterThanOrEqual(399);
+  });
+
+  it("falls back to duration when startTime is missing", () => {
+    expect(getMatchElapsedSeconds({ duration_s: 125 })).toBe(125);
   });
 });

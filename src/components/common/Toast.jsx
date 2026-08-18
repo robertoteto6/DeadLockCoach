@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, useCallback } from "react";
+import { useI18n } from "../../i18n/I18nProvider";
 import "./Toast.css";
 
 const ToastContext = createContext(null);
@@ -88,8 +89,9 @@ export function useToast() {
 }
 
 function ToastContainer({ toasts, onRemove }) {
+  const { t } = useI18n();
   return (
-    <div className="toast-container" aria-label="Notificaciones">
+    <div className="toast-container" aria-label={t("toast.notifications")}>
       {toasts.map((toast) => (
         <Toast key={toast.id} toast={toast} onRemove={() => onRemove(toast.id)} />
       ))}
@@ -98,6 +100,7 @@ function ToastContainer({ toasts, onRemove }) {
 }
 
 function Toast({ toast, onRemove }) {
+  const { t } = useI18n();
   const isUrgent = toast.type === "error" || toast.type === "warning";
   return (
     <div
@@ -110,7 +113,7 @@ function Toast({ toast, onRemove }) {
         {getIcon(toast.type)}
       </span>
       <span className="toast-message">{toast.message}</span>
-      <button className="toast-close" onClick={onRemove} aria-label="Cerrar notificación" type="button">
+      <button className="toast-close" onClick={onRemove} aria-label={t("toast.close")} type="button">
         ✕
       </button>
     </div>

@@ -1,13 +1,17 @@
 import { useEffect, useRef } from 'react';
 
 const NAV_KEYS = {
-  h: '/heroes',
-  d: '/',
-  i: '/items',
-  b: '/builds',
-  c: '/counter-pick',
-  l: '/leaderboard',
-  p: '/profile',
+  h: "/heroes",
+  d: "/",
+  i: "/items",
+  b: "/builds",
+  c: "/counter-pick",
+  l: "/leaderboard",
+  p: "/profile",
+  v: "/live-game",
+  a: "/achievements",
+  m: "/compare",
+  r: "/active-matches",
 };
 
 export default function useKeyboardShortcuts({
@@ -87,24 +91,24 @@ export default function useKeyboardShortcuts({
       }
 
       if (!st.searchOpen && !isTypingTarget) {
-        if (e.key === 'ArrowLeft') {
+        if (e.key === "ArrowLeft" && cb.onPrevPage) {
           e.preventDefault();
-          cb.onPrevPage?.();
+          cb.onPrevPage();
           return;
         }
-        if (e.key === 'ArrowRight') {
+        if (e.key === "ArrowRight" && cb.onNextPage) {
           e.preventDefault();
-          cb.onNextPage?.();
+          cb.onNextPage();
           return;
         }
-        if (e.key.toLowerCase() === 's' && !e.ctrlKey && !e.metaKey) {
+        if (e.key.toLowerCase() === "s" && !e.ctrlKey && !e.metaKey && cb.onCycleSort) {
           e.preventDefault();
-          cb.onCycleSort?.();
+          cb.onCycleSort();
           return;
         }
-        if (e.key.toLowerCase() === 'v' && !e.ctrlKey && !e.metaKey) {
+        if (e.key.toLowerCase() === "v" && !e.ctrlKey && !e.metaKey && cb.onToggleView) {
           e.preventDefault();
-          cb.onToggleView?.();
+          cb.onToggleView();
           return;
         }
       }

@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import "./LoadingSkeleton.css";
 import LoadingProgress from "./LoadingProgress";
 
@@ -42,7 +43,7 @@ export function PageLoader({ stage, progress, message }) {
   return (
     <div className="page-loader">
       <div className="spinner" style={{ width: 48, height: 48 }} />
-      <p>Cargando datos...</p>
+      <p>{t("common.loadingData")}</p>
     </div>
   );
 }

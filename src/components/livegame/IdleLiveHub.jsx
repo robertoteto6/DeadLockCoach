@@ -1,7 +1,9 @@
+import { Link } from "react-router-dom";
 import { getHeroImageUrl } from "../../api/deadlockApi";
 import { formatDuration, isAmberPlayer, isSapphirePlayer } from "../../utils/shared";
 import { ActivityIcon, BookOpenIcon, TrophyIcon } from "../common/Icon";
 import PlayerSetupPanel from "./PlayerSetupPanel";
+import { useI18n } from "../../i18n/I18nProvider";
 
 export default function IdleLiveHub({
   steamId,
@@ -22,6 +24,7 @@ export default function IdleLiveHub({
   recentMatches = [],
   lastRecap = null,
 }) {
+  const { t } = useI18n();
   return (
     <div className="live-idle-hub">
       <PlayerSetupPanel
@@ -40,20 +43,19 @@ export default function IdleLiveHub({
       <section className="live-idle-primary">
         <ActivityIcon />
         <div>
-          <h2>{steamId ? "Esperando tu partida activa" : "Configura tu cuenta para empezar"}</h2>
+          <h2>{steamId ? t("live.waitMatch") : t("live.setupAccount")}</h2>
           <p>
-            El coach se activará cuando detecte una partida en vivo y priorizará tu héroe, línea,
-            compras, objetivos y amenazas inmediatas.
+            {t("live.waitBody")}
           </p>
         </div>
       </section>
 
       {lastRecap?.takeaways?.length > 0 && (
-        <section className="live-recap-panel" aria-label="Recap de la ultima partida">
+        <section className="live-recap-panel" aria-label={t("live.recap")}>
           <div className="section-heading-row">
             <div>
               <BookOpenIcon />
-              <h2>Ultimo recap del coach</h2>
+              <h2>{t("live.lastRecap")}</h2>
             </div>
             {lastRecap.heroName && <span>{lastRecap.heroName}</span>}
           </div>
@@ -67,11 +69,11 @@ export default function IdleLiveHub({
       )}
 
       {recentMatches.length > 0 && (
-        <section className="live-recent-panel" aria-label="Partidas recientes">
+        <section className="live-recent-panel" aria-label={t("live.recentMatches")}>
           <div className="section-heading-row">
             <div>
               <ActivityIcon />
-              <h2>Tus partidas recientes</h2>
+              <h2>{t("live.recentMatches")}</h2>
             </div>
           </div>
           <ul className="live-recent-list">
@@ -91,7 +93,7 @@ export default function IdleLiveHub({
                     <span className="spectator-hero-placeholder" />
                   )}
                   <span>
-                    <strong>{hero?.name || `Heroe #${entry.heroId ?? "?"}`}</strong>
+                    <strong>{hero?.name || t("common.unknownHero", { id: entry.heroId ?? "?" })}</strong>
                     <small>
                       #{entry.matchId} · {formatDuration(entry.duration)}
                     </small>
@@ -107,18 +109,23 @@ export default function IdleLiveHub({
         <div className="section-heading-row">
           <div>
             <TrophyIcon />
-            <h2>Partidas pro como alternativa</h2>
+            <h2>{t("live.proAlt")}</h2>
           </div>
-          <button className="live-secondary-button" onClick={onRefreshActiveMatches} disabled={loadingActiveMatches}>
-            {loadingActiveMatches ? "Actualizando..." : "Actualizar"}
-          </button>
+          <div className="live-idle-heading-actions">
+            <Link to="/active-matches" className="live-secondary-button">
+              {t("live.seeAll")}
+            </Link>
+            <button type="button" className="live-secondary-button" onClick={onRefreshActiveMatches} disabled={loadingActiveMatches}>
+              {loadingActiveMatches ? t("live.updating") : t("common.refresh")}
+            </button>
+          </div>
         </div>
 
         {loadingActiveMatches && activeMatches.length === 0 ? (
-          <div className="live-empty-state">Cargando partidas activas...</div>
+          <div className="live-empty-state">{t("live.loadingActive")}</div>
         ) : activeMatches.length > 0 ? (
           <div className="spectator-match-grid">
-            {activeMatches.slice(0, 4).map((match) => (
+            {activeMatches.slice(0, 6).map((match) => (
               <SpectatorMatchCard
                 key={match.match_id}
                 match={match}
@@ -128,7 +135,7 @@ export default function IdleLiveHub({
             ))}
           </div>
         ) : (
-          <div className="live-empty-state">No hay partidas pro activas disponibles ahora mismo.</div>
+          <div className="live-empty-state">{t("live.noPro")}</div>
         )}
       </section>
     </div>

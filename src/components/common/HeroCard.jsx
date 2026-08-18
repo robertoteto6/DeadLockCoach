@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { getHeroImageUrl, getHeroStats } from "../../api/deadlockApi";
+import { getHeroImageUrl } from "../../api/deadlockApi";
+import { prefetchRoute } from "../../utils/routePrefetch";
 import { useFavorites } from "../../hooks/useFavorites";
 import { useToast } from "./Toast";
 import ImageWithFallback from "./ImageWithFallback";
 import { StarIcon, TagIcon } from "./Icon";
 import { getHeroRole, getHeroRoleLabel, analyzeWinRate } from "../../utils/coachingEngine";
+import { useI18n } from "../../i18n/I18nProvider";
+import { formatNumber } from "../../i18n";
 import "./HeroCard.css";
 
 export default function HeroCard({
@@ -18,6 +21,7 @@ export default function HeroCard({
   onCompareToggle,
   onManageTags,
 }) {
+  const { t } = useI18n();
   const { isHeroFavorite, toggleHero } = useFavorites();
   const { success, info } = useToast();
   const matches = Number(stats?.matches) || 0;
@@ -56,14 +60,14 @@ export default function HeroCard({
         setAnimating(false);
         animationTimerRef.current = null;
       }, 600);
-      success(`${hero.name} añadido a favoritos`);
+      success(t("cards.addedFav", { name: hero.name }));
     } else {
-      info(`${hero.name} eliminado de favoritos`);
+      info(t("cards.removedFav", { name: hero.name }));
     }
   };
 
   const handlePrefetch = () => {
-    void getHeroStats({ hero_ids: hero.id, min_matches: 50 }).catch(() => {});
+    prefetchRoute("heroDetail");
   };
 
   const handleActivate = () => {
@@ -90,12 +94,15 @@ export default function HeroCard({
       <button
         className="hero-card-main"
         onClick={handleActivate}
+        onFocus={handlePrefetch}
         type="button"
         aria-pressed={compareMode ? selected : undefined}
         aria-label={
           compareMode
-            ? `${selected ? "Deseleccionar" : "Seleccionar"} ${hero.name} para comparar`
-            : `Ver detalles de ${hero.name}`
+            ? selected
+              ? t("cards.deselectCompare", { name: hero.name })
+              : t("cards.selectCompare", { name: hero.name })
+            : t("cards.viewHero", { name: hero.name })
         }
       >
         <div className="hero-card-media">
@@ -110,7 +117,7 @@ export default function HeroCard({
             <span
               className="hero-card-tier"
               style={{ background: tier.color, color: "#0a0a0f" }}
-              title={`Tier Meta: ${tier.tier}`}
+              title={t("cards.metaTier", { tier: tier.tier })}
             >
               {tier.tier}
             </span>
@@ -129,7 +136,7 @@ export default function HeroCard({
                 </span>
               )}
               {pickRate > 0 && (
-                <span className="hero-card-picks">{pickRate.toLocaleString("es-ES")}</span>
+                <span className="hero-card-picks">{formatNumber(pickRate)}</span>
               )}
             </div>
             {!compact && stats && (
@@ -139,7 +146,7 @@ export default function HeroCard({
                 </span>
                 {pickRate > 0 && (
                   <span className="hero-card-matches">
-                    {pickRate.toLocaleString("es-ES")} partidas
+                    {t("cards.matches", { count: formatNumber(pickRate) })}
                   </span>
                 )}
               </div>
@@ -152,7 +159,7 @@ export default function HeroCard({
           className={`hero-card-fav ${isFav ? "is-active" : ""}`}
           onClick={handleFavoriteClick}
           aria-label={
-            isFav ? `Quitar ${hero.name} de favoritos` : `Añadir ${hero.name} a favoritos`
+            isFav ? t("cards.removeFav", { name: hero.name }) : t("cards.addFav", { name: hero.name })
           }
           type="button"
         >
@@ -163,8 +170,8 @@ export default function HeroCard({
         <button
           className="hero-card-tag"
           onClick={() => onManageTags(hero.id)}
-          title="Gestionar tags"
-          aria-label={`Gestionar etiquetas de ${hero.name}`}
+          title={t("cards.manageTags")}
+          aria-label={t("cards.manageTagsNamed", { name: hero.name })}
           type="button"
         >
           <TagIcon size={15} />

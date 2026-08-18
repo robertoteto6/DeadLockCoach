@@ -23,6 +23,8 @@ import {
   writeStorageJSON,
 } from "../utils/shared";
 import { HomeIcon } from "../components/common/Icon";
+import { useI18n } from "../i18n/I18nProvider";
+import { formatDate, formatNumber } from "../i18n";
 import "./Dashboard.css";
 
 const DASHBOARD_WIDGET_ORDER_KEY = "deadlockcoach_dashboardWidgetOrder";
@@ -44,10 +46,11 @@ const formatPatchDate = (value) => {
   if (!value) return "—";
   const timestamp = normalizeTimestamp(value);
   const date = new Date(timestamp);
-  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString("es-ES");
+  return Number.isNaN(date.getTime()) ? "—" : formatDate(date);
 };
 
 export default function Dashboard() {
+  const { t, locale } = useI18n();
   const navigate = useNavigate();
   const {
     heroes,
@@ -95,13 +98,17 @@ export default function Dashboard() {
   const [tourCompleted, setTourCompleted] = useState(
     () => readStorage("deadlockcoach_tourCompleted", "false") === "true"
   );
+  const [tourMode, setTourMode] = useState(
+    () => readStorage("deadlockcoach_tourMode", "full") || "full"
+  );
   const [customizeMode, setCustomizeMode] = useState(false);
   const [widgetOrder, setWidgetOrder] = useState(() =>
     readStoredJson(DASHBOARD_WIDGET_ORDER_KEY, DEFAULT_WIDGET_ORDER)
   );
 
   const loading = heroesLoading || statsLoading;
-  const error = heroesError || statsError || patchesError || gameStatsError || badgeDistError;
+  const coreError = heroesError || statsError;
+  const widgetError = patchesError || gameStatsError || badgeDistError;
 
   const heroesList = useMemo(
     () => (Array.isArray(contextHeroesList) && contextHeroesList.length > 0
@@ -135,7 +142,10 @@ export default function Dashboard() {
     return list;
   }, [heroStatsList, heroesList, heroMap]);
 
-  const tips = useMemo(() => getGeneralTips(), []);
+  const tips = useMemo(() => {
+    void locale;
+    return getGeneralTips();
+  }, [locale]);
 
   const [tierListExpanded, setTierListExpanded] = useState(false);
   const [tierListFilter, setTierListFilter] = useState("all");
@@ -159,45 +169,40 @@ export default function Dashboard() {
   const tourSteps = [
     {
       id: "search",
-      title: "🔍 Búsqueda Global",
-      content:
-        'Presiona ⌘K (o Ctrl+K) para buscar héroes, ítems y páginas rápidamente. Ejercicio: Presiona ⌘K ahora y busca "Haze".',
+      title: t("tour.searchTitle"),
+      content: t("tour.searchBody"),
       position: { top: "80px", right: "20px" },
       exercise: "search",
       exerciseTarget: "Haze",
     },
     {
       id: "shortcuts",
-      title: "⌨️ Atajos de Teclado",
-      content:
-        "Usa atajos rápidos: G+H para Héroes, G+D para Dashboard, G+I para Ítems. Ejercicio: Presiona ? para ver todos los atajos.",
+      title: t("tour.shortcutsTitle"),
+      content: t("tour.shortcutsBody"),
       position: { top: "80px", left: "20px" },
       exercise: "shortcuts",
       exerciseTarget: "?",
     },
     {
       id: "favorites",
-      title: "⭐ Favoritos",
-      content:
-        "Marca tus héroes favoritos con la estrella. Ejercicio: Haz clic en un héroe de la tier list y añádelo a favoritos.",
+      title: t("tour.favoritesTitle"),
+      content: t("tour.favoritesBody"),
       position: { top: "300px", left: "20px" },
       exercise: "favorite",
       exerciseTarget: "tier-list",
     },
     {
       id: "filters",
-      title: "💾 Guardar Vistas",
-      content:
-        "Guarda filtros como presets. Ejercicio: Navega a Héroes, aplica un filtro y guárdalo como preset.",
+      title: t("tour.filtersTitle"),
+      content: t("tour.filtersBody"),
       position: { top: "200px", left: "50%" },
       exercise: "navigate",
       exerciseTarget: "/heroes",
     },
     {
       id: "theme",
-      title: "🎨 Tema y Accesibilidad",
-      content:
-        "Cambia tema y accesibilidad desde la sidebar. Ejercicio: Cambia el tema de la aplicación.",
+      title: t("tour.themeTitle"),
+      content: t("tour.themeBody"),
       position: { bottom: "100px", left: "20px" },
       exercise: "theme",
       exerciseTarget: "toggle",
@@ -205,12 +210,15 @@ export default function Dashboard() {
   ];
 
   const startTour = useCallback(() => {
+    setTourMode("full");
+    writeStorage("deadlockcoach_tourMode", "full");
     setTourActive(true);
   }, [setTourActive]);
 
   const startSimpleTour = useCallback(() => {
-    setTourActive(true);
+    setTourMode("simple");
     writeStorage("deadlockcoach_tourMode", "simple");
+    setTourActive(true);
   }, [setTourActive]);
 
   const completeTour = useCallback(() => {
@@ -224,8 +232,7 @@ export default function Dashboard() {
     setTourActive(false);
     setTourCompleted(true);
     writeStorage("deadlockcoach_tourCompleted", "true");
-    trackTourComplete();
-  }, [setTourActive, trackTourComplete]);
+  }, [setTourActive]);
 
   // Dashboard customization functions
   const moveWidget = useCallback((fromIndex, toIndex) => {
@@ -256,6 +263,33 @@ export default function Dashboard() {
     [customizeMode, moveWidget]
   );
 
+  const renderCustomizeControls = (index) =>
+    customizeMode ? (
+      <div className="widget-customize-controls">
+        <div className="widget-drag-handle" aria-hidden="true">
+          ⋮⋮
+        </div>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          onClick={() => moveWidget(index, index - 1)}
+          disabled={index === 0}
+          aria-label={t("dashboard.moveUp")}
+        >
+          ↑
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          onClick={() => moveWidget(index, index + 1)}
+          disabled={index === widgetOrder.length - 1}
+          aria-label={t("dashboard.moveDown")}
+        >
+          ↓
+        </button>
+      </div>
+    ) : null;
+
   const resetWidgetOrder = useCallback(() => {
     setWidgetOrder(DEFAULT_WIDGET_ORDER);
     writeStorageJSON(DASHBOARD_WIDGET_ORDER_KEY, DEFAULT_WIDGET_ORDER);
@@ -275,30 +309,15 @@ export default function Dashboard() {
       }
     });
 
-    const tierNames = [
-      "",
-      "Iniciado",
-      "Buscador",
-      "Alquimista",
-      "Arcanista",
-      "Ritualista",
-      "Emisario",
-      "Arconte",
-      "Obelisco",
-      "Etereo",
-      "Ascendente",
-      "Soberano",
-    ];
-
     return Object.keys(sums).map((tierNum) => {
-      const t = Number(tierNum);
+      const tier = Number(tierNum);
       return {
-        tier: t,
-        name: tierNames[t] || `Rango ${t}`,
-        matches: sums[t],
+        tier,
+        name: t(`ranks.${tier}`) || t("ranks.numbered", { tier }),
+        matches: sums[tier],
       };
     });
-  }, [badgeDist]);
+  }, [badgeDist, t]);
 
   const showInitialLoader =
     loading && !heroesList.length && !heroStatsList.length && !patchesList.length;
@@ -313,10 +332,10 @@ export default function Dashboard() {
     return Math.max(...metas);
   }, [heroes, heroStats, patches]);
 
-  if (error && !heroesList.length && !heroStatsList.length && !patchesList.length)
+  if (coreError && !heroesList.length && !heroStatsList.length && !loading)
     return (
       <div className="page-content animate-in">
-        <ErrorMessage error={error} onRetry={retryDashboard} />
+        <ErrorMessage error={coreError} onRetry={retryDashboard} />
       </div>
     );
 
@@ -327,7 +346,7 @@ export default function Dashboard() {
         <div className="patch-notification glass-card">
           <span className="patch-notification-icon">📢</span>
           <div className="patch-notification-content">
-            <strong>Nuevo parche disponible:</strong> {latestPatch.title}
+            <strong>{t("dashboard.newPatch")}</strong> {latestPatch.title}
           </div>
           <button className="btn btn-ghost btn-sm" onClick={dismissPatch}>
             ✕
@@ -338,13 +357,13 @@ export default function Dashboard() {
         <div className="meta-changes-notification glass-card">
           <span className="patch-notification-icon">📊</span>
           <div className="patch-notification-content">
-            <strong>Cambios significativos en el meta:</strong>
+            <strong>{t("dashboard.metaChanges")}</strong>
             <div className="meta-changes-list">
               {metaChanges.slice(0, 3).map((change, i) => {
                 const hero = heroMap[change.heroId];
                 return (
                   <span key={i} className="meta-change-item">
-                    {hero?.name || `Héroe #${change.heroId}`}{" "}
+                    {hero?.name || t("common.unknownHero", { id: change.heroId })}{" "}
                     <span className={change.type === "buff" ? "positive" : "negative"}>
                       {change.diff > 0 ? "+" : ""}
                       {change.diff.toFixed(1)}%
@@ -359,24 +378,24 @@ export default function Dashboard() {
           </button>
         </div>
       )}
-      <Breadcrumb items={[{ label: "Dashboard" }]} />
+      <Breadcrumb items={[{ label: t("nav.home") }]} />
       <div className="catalog-header">
         <div className="catalog-heading">
           <h1>
             <HomeIcon className="catalog-title-icon" size={28} />
-            Inicio
+            {t("dashboard.title")}
           </h1>
-          <p>Resumen general del meta y estadísticas de Deadlock</p>
+          <p>{t("dashboard.subtitle")}</p>
           <div className="dashboard-status-bar">
             {isOffline && (
               <span className="dashboard-status-chip offline" role="status">
-                📡 Sin conexión · mostrando caché
+                {t("offline.chip")}
               </span>
             )}
             {dataFreshnessTs && <DataFreshness timestamp={dataFreshnessTs} />}
-            {(heroesError || statsError) && !isOffline && (
+            {(coreError || widgetError) && !isOffline && (
               <span className="dashboard-status-chip warn" role="status">
-                Algunos datos no se pudieron actualizar
+                {t("dashboard.partialWarn")}
               </span>
             )}
             <button
@@ -384,9 +403,9 @@ export default function Dashboard() {
               className="btn btn-ghost btn-sm"
               onClick={retryDashboard}
               disabled={loading}
-              aria-label="Actualizar datos del dashboard"
+              aria-label={t("dashboard.refreshAria")}
             >
-              Actualizar
+              {t("common.refresh")}
             </button>
           </div>
         </div>
@@ -394,10 +413,10 @@ export default function Dashboard() {
           {!tourCompleted && (
             <div className="tour-buttons">
               <button className="btn btn-primary btn-sm" onClick={startTour}>
-                Tour completo
+                {t("dashboard.fullTour")}
               </button>
               <button className="btn btn-ghost btn-sm" onClick={startSimpleTour}>
-                Tour rápido
+                {t("dashboard.quickTour")}
               </button>
             </div>
           )}
@@ -405,18 +424,18 @@ export default function Dashboard() {
             className={`btn btn-ghost btn-sm ${customizeMode ? "active" : ""}`}
             onClick={() => setCustomizeMode(!customizeMode)}
             aria-pressed={customizeMode}
-            aria-label={customizeMode ? "Salir de modo personalización" : "Personalizar dashboard"}
+            aria-label={customizeMode ? t("dashboard.customizeOn") : t("dashboard.customizeOff")}
           >
-            {customizeMode ? "Guardar" : "Personalizar"}
+            {customizeMode ? t("dashboard.customizeExit") : t("dashboard.customize")}
           </button>
         </div>
       </div>
 
       {customizeMode && (
         <div className="dashboard-customization-bar glass-card">
-          <span>Modo de personalización: Arrastra las secciones para reordenarlas</span>
+          <span>{t("dashboard.customizeHint")}</span>
           <button className="btn btn-ghost btn-sm" onClick={resetWidgetOrder}>
-            🔄 Restablecer orden
+            {t("dashboard.resetOrder")}
           </button>
         </div>
       )}
@@ -424,10 +443,10 @@ export default function Dashboard() {
       <div
         className="dashboard-summary grid-stats stagger-children"
         style={{ marginBottom: "var(--space-xl)" }}
-        aria-label="Resumen general del dashboard"
+        aria-label={t("dashboard.summary")}
       >
         <div className="glass-card stat-card glow-amber">
-          <span className="stat-label">Héroes en el roster</span>
+          <span className="stat-label">{t("dashboard.roster")}</span>
           <span className="stat-value accent">{heroesList.length}</span>
         </div>
         <button
@@ -437,22 +456,22 @@ export default function Dashboard() {
           onClick={() => topHero && navigate(`/heroes/${topHero.hero_id}`)}
           aria-label={
             topHero
-              ? `Ver detalle de ${topHero.hero?.name}, top win rate`
-              : "Sin héroe top disponible"
+              ? t("dashboard.viewTop", { name: topHero.hero?.name })
+              : t("dashboard.noTop")
           }
         >
-          <span className="stat-label">Héroe con mejor tasa de victoria</span>
+          <span className="stat-label">{t("dashboard.topWinRate")}</span>
           <span className="stat-value positive">{topHero?.hero?.name || "—"}</span>
           {topHero && (
             <span className="dashboard-stat-sub positive">{topHero.winRate.toFixed(1)}%</span>
           )}
         </button>
         <div className="glass-card stat-card">
-          <span className="stat-label">Parches registrados</span>
+          <span className="stat-label">{t("dashboard.patchesCount")}</span>
           <span className="stat-value">{patchesList.length || "—"}</span>
         </div>
         <div className="glass-card stat-card">
-          <span className="stat-label">Último parche</span>
+          <span className="stat-label">{t("dashboard.lastPatch")}</span>
           <span className="stat-value">{topPatch?.title || "—"}</span>
           {topPatch?.created_at && (
             <span style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>
@@ -475,19 +494,19 @@ export default function Dashboard() {
                 onDragOver={(e) => customizeMode && e.preventDefault()}
                 onDrop={(e) => handleWidgetDrop(e, index)}
               >
-                {customizeMode && <div className="widget-drag-handle">⋮⋮</div>}
+                {renderCustomizeControls(index)}
                 <div className="section-title">
-                  <h2>🏆 Tier List del Meta</h2>
+                  <h2>{t("dashboard.tierList")}</h2>
                   <button
                     className="btn btn-ghost btn-sm"
                     onClick={() => setTierListExpanded(!tierListExpanded)}
-                    aria-label={tierListExpanded ? "Colapsar tier list" : "Expandir tier list"}
-                    title={tierListExpanded ? "Mostrar menos héroes" : "Mostrar más héroes"}
+                    aria-label={tierListExpanded ? t("dashboard.collapse") : t("dashboard.expand")}
+                    title={tierListExpanded ? t("dashboard.showLess") : t("dashboard.showMore")}
                   >
                     {tierListExpanded ? "◀" : "▶"}
                   </button>
                 </div>
-                <div className="tier-list-filters" role="tablist" aria-label="Filtrar tier list por rol">
+                <div className="tier-list-filters" role="tablist" aria-label={t("dashboard.filterRoles")}>
                   <button
                     type="button"
                     role="tab"
@@ -495,7 +514,7 @@ export default function Dashboard() {
                     className={`tab ${tierListFilter === "all" ? "active" : ""}`}
                     onClick={() => setTierListFilter("all")}
                   >
-                    Todos
+                    {t("common.all")}
                   </button>
                   <button
                     type="button"
@@ -504,7 +523,7 @@ export default function Dashboard() {
                     className={`tab ${tierListFilter === "carries" ? "active" : ""}`}
                     onClick={() => setTierListFilter("carries")}
                   >
-                    ⚔️ Carry
+                    {t("roles.carryIcon")}
                   </button>
                   <button
                     type="button"
@@ -513,7 +532,7 @@ export default function Dashboard() {
                     className={`tab ${tierListFilter === "tanks" ? "active" : ""}`}
                     onClick={() => setTierListFilter("tanks")}
                   >
-                    🛡️ Tank
+                    {t("roles.tankIcon")}
                   </button>
                   <button
                     type="button"
@@ -522,7 +541,7 @@ export default function Dashboard() {
                     className={`tab ${tierListFilter === "supports" ? "active" : ""}`}
                     onClick={() => setTierListFilter("supports")}
                   >
-                    💚 Support
+                    {t("roles.supportIcon")}
                   </button>
                   <button
                     type="button"
@@ -531,22 +550,22 @@ export default function Dashboard() {
                     className={`tab ${tierListFilter === "assassins" ? "active" : ""}`}
                     onClick={() => setTierListFilter("assassins")}
                   >
-                    🗡️ Asesino
+                    {t("roles.assassinIcon")}
                   </button>
                 </div>
                 <div className="tier-list-search">
                   <input
                     type="search"
                     className="input"
-                    placeholder="🔍 Filtrar héroes de la tier list..."
+                    placeholder={t("dashboard.searchPlaceholder")}
                     value={tierSearch}
                     onChange={(e) => setTierSearch(e.target.value)}
-                    aria-label="Buscar héroe en la tier list"
+                    aria-label={t("dashboard.searchAria")}
                   />
                 </div>
                 <div className="tier-list-content">
                   {filteredTierList.length === 0 ? (
-                    <p className="tier-list-empty">No hay héroes con este filtro.</p>
+                    <p className="tier-list-empty">{t("dashboard.emptyFilter")}</p>
                   ) : (
                     filteredTierList.slice(0, tierListExpanded ? 50 : 15).map((entry, i) => (
                       <button
@@ -554,7 +573,7 @@ export default function Dashboard() {
                         type="button"
                         className="tier-row"
                         onClick={() => navigate(`/heroes/${entry.hero_id}`)}
-                        aria-label={`Ver detalle de ${entry.hero.name}`}
+                        aria-label={t("dashboard.viewHero", { name: entry.hero.name })}
                       >
                         <span className="tier-rank">#{i + 1}</span>
                         <div
@@ -587,9 +606,9 @@ export default function Dashboard() {
                 onDragOver={(e) => customizeMode && e.preventDefault()}
                 onDrop={(e) => handleWidgetDrop(e, index)}
               >
-                {customizeMode && <div className="widget-drag-handle">⋮⋮</div>}
+                {renderCustomizeControls(index)}
                 <div className="section-title">
-                  <h2>💡 Tips de Coaching</h2>
+                  <h2>{t("dashboard.tips")}</h2>
                 </div>
                 <div className="tips-list">
                   {tips.map((tip, i) => (
@@ -606,7 +625,7 @@ export default function Dashboard() {
               </LazyMount>
             );
           } else if (widgetId === "gameStats") {
-            const stats = gameStats && gameStats[0];
+            const stats = Array.isArray(gameStats) ? gameStats[0] : gameStats;
             return (
               <LazyMount key="gameStats" force={customizeMode} minHeight={300}>
               <div
@@ -616,70 +635,122 @@ export default function Dashboard() {
                 onDragOver={(e) => customizeMode && e.preventDefault()}
                 onDrop={(e) => handleWidgetDrop(e, index)}
               >
-                {customizeMode && <div className="widget-drag-handle">⋮⋮</div>}
+                {renderCustomizeControls(index)}
                 <div className="section-title">
-                  <h2>📡 Telemetría Global del Meta</h2>
+                  <h2>{t("dashboard.telemetry")}</h2>
                 </div>
                 {gameStatsLoading ? (
-                  <div className="loading-dots">Cargando telemetría...</div>
+                  <div className="loading-dots">{t("dashboard.loadingTelemetry")}</div>
                 ) : stats ? (
                   <div className="game-stats-grid">
                     <div className="game-stat-item">
                       <span className="game-stat-icon">🎮</span>
                       <div className="game-stat-info">
-                        <span className="game-stat-lbl">Partidas Analizadas</span>
-                        <span className="game-stat-val">{stats.total_matches.toLocaleString()}</span>
+                        <span className="game-stat-lbl">{t("dashboard.analyzedMatches")}</span>
+                        <span className="game-stat-val">
+                          {Number.isFinite(Number(stats.total_matches))
+                            ? formatNumber(stats.total_matches)
+                            : "—"}
+                        </span>
                       </div>
                     </div>
                     <div className="game-stat-item">
                       <span className="game-stat-icon">👥</span>
                       <div className="game-stat-info">
-                        <span className="game-stat-lbl">Jugadores Activos</span>
-                        <span className="game-stat-val">{stats.total_players.toLocaleString()}</span>
+                        <span className="game-stat-lbl">{t("dashboard.activePlayers")}</span>
+                        <span className="game-stat-val">
+                          {Number.isFinite(Number(stats.total_players))
+                            ? formatNumber(stats.total_players)
+                            : "—"}
+                        </span>
                       </div>
                     </div>
                     <div className="game-stat-item">
                       <span className="game-stat-icon">⏱️</span>
                       <div className="game-stat-info">
-                        <span className="game-stat-lbl">Duración Promedio</span>
-                        <span className="game-stat-val">{Math.floor(stats.avg_duration_s / 60)}m {Math.floor(stats.avg_duration_s % 60)}s</span>
+                        <span className="game-stat-lbl">{t("dashboard.avgDuration")}</span>
+                        <span className="game-stat-val">
+                          {Number.isFinite(Number(stats.avg_duration_s))
+                            ? `${Math.floor(Number(stats.avg_duration_s) / 60)}m ${Math.floor(Number(stats.avg_duration_s) % 60)}s`
+                            : "—"}
+                        </span>
                       </div>
                     </div>
                     <div className="game-stat-item">
                       <span className="game-stat-icon">☠️</span>
                       <div className="game-stat-info">
-                        <span className="game-stat-lbl">K/D/A Promedio</span>
-                        <span className="game-stat-val">{stats.avg_kills.toFixed(1)}/{stats.avg_deaths.toFixed(1)}/{stats.avg_assists.toFixed(1)}</span>
+                        <span className="game-stat-lbl">{t("dashboard.avgKda")}</span>
+                        <span className="game-stat-val">
+                          {Number.isFinite(Number(stats.avg_kills)) &&
+                          Number.isFinite(Number(stats.avg_deaths)) &&
+                          Number.isFinite(Number(stats.avg_assists))
+                            ? `${Number(stats.avg_kills).toFixed(1)}/${Number(stats.avg_deaths).toFixed(1)}/${Number(stats.avg_assists).toFixed(1)}`
+                            : "—"}
+                        </span>
                       </div>
                     </div>
                     <div className="game-stat-item">
                       <span className="game-stat-icon">🎯</span>
                       <div className="game-stat-info">
-                        <span className="game-stat-lbl">Precisión Disparos</span>
-                        <span className="game-stat-val">{(stats.avg_accuracy * 100).toFixed(1)}%</span>
+                        <span className="game-stat-lbl">{t("dashboard.accuracy")}</span>
+                        <span className="game-stat-val">
+                          {Number.isFinite(Number(stats.avg_accuracy))
+                            ? `${(Number(stats.avg_accuracy) * 100).toFixed(1)}%`
+                            : "—"}
+                        </span>
                       </div>
                     </div>
                     <div className="game-stat-item">
                       <span className="game-stat-icon">🏃</span>
                       <div className="game-stat-info">
-                        <span className="game-stat-lbl">Tasa Abandono</span>
-                        <span className="game-stat-val">{(stats.abandon_rate * 100).toFixed(2)}%</span>
+                        <span className="game-stat-lbl">{t("dashboard.abandon")}</span>
+                        <span className="game-stat-val">
+                          {Number.isFinite(Number(stats.abandon_rate))
+                            ? `${(Number(stats.abandon_rate) * 100).toFixed(2)}%`
+                            : "—"}
+                        </span>
                       </div>
                     </div>
                     <div className="game-stat-full-item">
-                      <span className="game-stat-lbl">Balance de Victoria por Lado</span>
+                      <span className="game-stat-lbl">{t("dashboard.sideBalance")}</span>
                       <div className="winrate-bar-container">
-                        <div className="winrate-bar amber" style={{ width: `${(stats.team0_wins / stats.total_matches * 100).toFixed(1)}%` }}>
-                          Ámbar: {(stats.team0_wins / stats.total_matches * 100).toFixed(1)}%
-                        </div>
-                        <div className="winrate-bar sapphire" style={{ width: `${(stats.team1_wins / stats.total_matches * 100).toFixed(1)}%` }}>
-                          Zafiro: {(stats.team1_wins / stats.total_matches * 100).toFixed(1)}%
-                        </div>
+                        {Number(stats.total_matches) > 0 ? (
+                          <>
+                            <div
+                              className="winrate-bar amber"
+                              style={{
+                                width: `${((Number(stats.team0_wins) || 0) / Number(stats.total_matches)) * 100}%`,
+                              }}
+                            >
+                              {t("common.amber")}:{" "}
+                              {(
+                                ((Number(stats.team0_wins) || 0) / Number(stats.total_matches)) *
+                                100
+                              ).toFixed(1)}
+                              %
+                            </div>
+                            <div
+                              className="winrate-bar sapphire"
+                              style={{
+                                width: `${((Number(stats.team1_wins) || 0) / Number(stats.total_matches)) * 100}%`,
+                              }}
+                            >
+                              {t("common.sapphire")}:{" "}
+                              {(
+                                ((Number(stats.team1_wins) || 0) / Number(stats.total_matches)) *
+                                100
+                              ).toFixed(1)}
+                              %
+                            </div>
+                          </>
+                        ) : (
+                          <span>—</span>
+                        )}
                       </div>
                     </div>
                   </div>
                 ) : (
-                  <p style={{ color: "var(--text-muted)" }}>Telemetría no disponible</p>
+                  <p style={{ color: "var(--text-muted)" }}>{t("dashboard.noTelemetry")}</p>
                 )}
               </div>
               </LazyMount>
@@ -696,22 +767,22 @@ export default function Dashboard() {
                 onDragOver={(e) => customizeMode && e.preventDefault()}
                 onDrop={(e) => handleWidgetDrop(e, index)}
               >
-                {customizeMode && <div className="widget-drag-handle">⋮⋮</div>}
+                {renderCustomizeControls(index)}
                 <div className="section-title">
-                  <h2>📊 Distribución de Rangos (Meta)</h2>
+                  <h2>{t("dashboard.ranks")}</h2>
                 </div>
                 {badgeDistLoading ? (
-                  <div className="loading-dots">Cargando distribución...</div>
+                  <div className="loading-dots">{t("dashboard.loadingDist")}</div>
                 ) : tierData.length > 0 ? (
                   <div className="badge-dist-container">
-                    <p className="badge-dist-subtitle">Porcentaje de partidas disputadas por elo competitivo (Tiers 1-11)</p>
+                    <p className="badge-dist-subtitle">{t("dashboard.ranksSubtitle")}</p>
                     <div className="badge-chart">
-                      {tierData.map((t) => {
-                        const pct = totalMatchesDist > 0 ? (t.matches / totalMatchesDist * 100).toFixed(1) : 0;
-                        const heightPct = (t.matches / maxMatches * 100).toFixed(1);
-                        const hue = 200 + (t.tier * 15);
+                      {tierData.map((rank) => {
+                        const pct = totalMatchesDist > 0 ? (rank.matches / totalMatchesDist * 100).toFixed(1) : 0;
+                        const heightPct = (rank.matches / maxMatches * 100).toFixed(1);
+                        const hue = 200 + (rank.tier * 15);
                         return (
-                          <div key={t.tier} className="badge-bar-col">
+                          <div key={rank.tier} className="badge-bar-col">
                             <div className="badge-bar-wrapper">
                               <div
                                 className="badge-bar-fill"
@@ -721,20 +792,20 @@ export default function Dashboard() {
                                 }}
                               >
                                 <span className="badge-bar-tooltip">
-                                  <strong>{t.name} (Tier {t.tier})</strong>
+                                  <strong>{t("dashboard.rankTooltip", { name: rank.name, tier: rank.tier })}</strong>
                                   <br />
-                                  {pct}% ({t.matches.toLocaleString()} part.)
+                                  {t("dashboard.rankMatches", { pct, count: formatNumber(rank.matches) })}
                                 </span>
                               </div>
                             </div>
-                            <span className="badge-bar-label" title={t.name}>{t.name.substring(0, 3)}</span>
+                            <span className="badge-bar-label" title={rank.name}>{rank.name.substring(0, 3)}</span>
                           </div>
                         );
                       })}
                     </div>
                   </div>
                 ) : (
-                  <p style={{ color: "var(--text-muted)" }}>Distribución no disponible</p>
+                  <p style={{ color: "var(--text-muted)" }}>{t("dashboard.noDist")}</p>
                 )}
               </div>
               </LazyMount>
@@ -749,9 +820,9 @@ export default function Dashboard() {
                 onDragOver={(e) => customizeMode && e.preventDefault()}
                 onDrop={(e) => handleWidgetDrop(e, index)}
               >
-                {customizeMode && <div className="widget-drag-handle">⋮⋮</div>}
+                {renderCustomizeControls(index)}
                 <div className="section-title">
-                  <h2>📰 Últimos Parches</h2>
+                  <h2>{t("dashboard.patches")}</h2>
                 </div>
                 <div className="patches-list">
                   {patchesList.length > 0 ? (
@@ -762,7 +833,7 @@ export default function Dashboard() {
                       </div>
                     ))
                   ) : (
-                    <p style={{ color: "var(--text-muted)" }}>No hay parches disponibles</p>
+                    <p style={{ color: "var(--text-muted)" }}>{t("dashboard.noPatches")}</p>
                   )}
                 </div>
               </div>
@@ -772,7 +843,12 @@ export default function Dashboard() {
           return null;
         })}
       </div>
-      <Tour steps={tourSteps} isActive={tourActive} onComplete={completeTour} onSkip={skipTour} />
+      <Tour
+        steps={tourMode === "simple" ? tourSteps.slice(0, 2) : tourSteps}
+        isActive={tourActive}
+        onComplete={completeTour}
+        onSkip={skipTour}
+      />
     </div>
   );
 }

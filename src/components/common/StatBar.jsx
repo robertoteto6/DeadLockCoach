@@ -1,4 +1,5 @@
 import Tooltip from './Tooltip';
+import { useI18n } from '../../i18n/I18nProvider';
 import './StatBar.css';
 
 export default function StatBar({ label, value, maxValue, color, suffix = '', showValue = true, tooltip }) {
@@ -53,6 +54,7 @@ export default function StatBar({ label, value, maxValue, color, suffix = '', sh
 }
 
 export function WinRateIndicator({ winRate, size = 'md' }) {
+  const { t } = useI18n();
   const sizeClasses = {
     sm: { fontSize: '0.8rem', padding: '2px 6px' },
     md: { fontSize: '0.9rem', padding: '4px 10px' },
@@ -63,7 +65,9 @@ export function WinRateIndicator({ winRate, size = 'md' }) {
 
   return (
     <Tooltip
-      content={`Tasa de victoria: ${winRate >= 50 ? "Por encima del promedio" : "Por debajo del promedio"}`}
+      content={t("cards.wrLabel", {
+        status: winRate >= 50 ? t("cards.wrAbove") : t("cards.wrBelow"),
+      })}
     >
       <span
         className={`winrate-indicator ${winRate >= 50 ? 'positive' : 'negative'}`}

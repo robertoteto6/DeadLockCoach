@@ -17,6 +17,7 @@ import {
 } from "./components/common/LoadingSkeleton";
 import { UpdateNotifier } from "./components/common/UpdateNotifier";
 import { DataProvider } from "./context/DataContext";
+import { I18nProvider } from "./i18n/I18nProvider";
 import { scheduleIdlePrefetch } from "./utils/routePrefetch";
 
 const isElectron = typeof window !== "undefined" && window.isElectron;
@@ -264,15 +265,17 @@ function App() {
 
   return (
     <ErrorBoundary>
-      <DataProvider>
-        <TourProvider>
-          <ToastProvider>
-            <SkipLink />
-            <RouterProvider router={router} />
-            <UpdateNotifier />
-          </ToastProvider>
-        </TourProvider>
-      </DataProvider>
+      <I18nProvider>
+        <DataProvider>
+          <TourProvider>
+            <ToastProvider>
+              <SkipLink />
+              <RouterProvider router={router} />
+              <UpdateNotifier />
+            </ToastProvider>
+          </TourProvider>
+        </DataProvider>
+      </I18nProvider>
     </ErrorBoundary>
   );
 }

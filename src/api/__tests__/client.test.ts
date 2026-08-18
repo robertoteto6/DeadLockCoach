@@ -145,7 +145,7 @@ describe("requestJson", () => {
       })
     );
 
-    const result = await requestJson<typeof payload>(url);
+    const result = await requestJson<typeof payload>(url, { retries: 0 });
     expect(Array.isArray(result)).toBe(true);
     expect(result).toEqual(payload);
     expect(getAttachedApiMeta(result)).toMatchObject({ fromCache: true, stale: true });
@@ -177,6 +177,7 @@ describe("requestJson", () => {
     await expect(
       requestJson("https://api.deadlock-api.com/v1/patches", {
         timeoutMs: 1,
+        retries: 0,
         skipCache: true,
       })
     ).rejects.toMatchObject({ kind: "timeout" });

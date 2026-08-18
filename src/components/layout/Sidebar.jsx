@@ -11,6 +11,8 @@ import {
   LightningIcon,
   ActivityIcon,
   RadioIcon,
+  BarChartIcon,
+  StarIcon,
 } from "../common/Icon";
 import { useData } from "../../context/DataContext";
 import { useTheme } from "../../hooks/useTheme";
@@ -36,66 +38,71 @@ import { useAchievements } from "../../hooks/useAchievements";
 import CacheIndicator from "../common/CacheIndicator";
 import { getCacheSummary, CACHE_EVENT_NAME } from "../../api/deadlockApi";
 import { prefetchRoute } from "../../utils/routePrefetch";
+import { useI18n } from "../../i18n/I18nProvider";
 import "./Sidebar.css";
 
-const navItems = [
-  { path: "/", routeName: "dashboard", icon: <HomeIcon />, label: "Inicio", keywords: "inicio home principal dashboard" },
-  {
-    path: "/live-game",
-    routeName: "liveGame",
-    icon: <ActivityIcon />,
-    label: "Juego en Directo",
-    keywords: "live directo partida activa en vivo",
-  },
-  {
-    path: "/active-matches",
-    routeName: "activeMatches",
-    icon: <RadioIcon />,
-    label: "Partidas Activas",
-    keywords: "partidas en vivo espectador active matches",
-  },
-  {
-    path: "/heroes",
-    routeName: "heroes",
-    icon: <SwordIcon />,
-    label: "Héroes",
-    keywords: "heroes personajes campeones",
-  },
-  { path: "/items", routeName: "items", icon: <ShoppingIcon />, label: "Ítems", keywords: "items objetos equipo" },
-  { path: "/builds", routeName: "builds", icon: <ClipboardIcon />, label: "Builds", keywords: "builds configuraciones" },
-  {
-    path: "/counter-pick",
-    routeName: "counterPick",
-    icon: <TargetIcon />,
-    label: "Counter-Pick",
-    badge: "Draft",
-    keywords: "counter counterpick counters contrapick draft picks composicion enemigos",
-  },
-  {
-    path: "/compare",
-    routeName: "compare",
-    icon: <TrophyIcon />,
-    label: "Comparador",
-    keywords: "comparar vs versus comparacion",
-  },
-  {
-    path: "/leaderboard",
-    routeName: "leaderboard",
-    icon: <TrophyIcon />,
-    label: "Clasificación",
-    keywords: "ranking clasificacion top leaderboard",
-  },
-  {
-    path: "/achievements",
-    routeName: "achievements",
-    icon: <TrophyIcon />,
-    label: "Logros",
-    keywords: "logros progreso medallas trofeos stats coach nivel level achievements",
-  },
-  { path: "/profile", routeName: "profile", icon: <UserIcon />, label: "Perfil", keywords: "perfil jugador stats" },
-];
+function getNavItems(t) {
+  return [
+    { path: "/", routeName: "dashboard", icon: <HomeIcon />, label: t("nav.home"), keywords: "inicio home principal dashboard" },
+    {
+      path: "/live-game",
+      routeName: "liveGame",
+      icon: <ActivityIcon />,
+      label: t("nav.liveGame"),
+      keywords: "live directo partida activa en vivo",
+    },
+    {
+      path: "/active-matches",
+      routeName: "activeMatches",
+      icon: <RadioIcon />,
+      label: t("nav.activeMatches"),
+      keywords: "partidas en vivo espectador active matches",
+    },
+    {
+      path: "/heroes",
+      routeName: "heroes",
+      icon: <SwordIcon />,
+      label: t("nav.heroes"),
+      keywords: "heroes personajes campeones",
+    },
+    { path: "/items", routeName: "items", icon: <ShoppingIcon />, label: t("nav.items"), keywords: "items objetos equipo" },
+    { path: "/builds", routeName: "builds", icon: <ClipboardIcon />, label: t("nav.builds"), keywords: "builds configuraciones" },
+    {
+      path: "/counter-pick",
+      routeName: "counterPick",
+      icon: <TargetIcon />,
+      label: t("nav.counterPick"),
+      badge: t("nav.badgeDraft"),
+      keywords: "counter counterpick counters contrapick draft picks composicion enemigos",
+    },
+    {
+      path: "/compare",
+      routeName: "compare",
+      icon: <BarChartIcon />,
+      label: t("nav.compare"),
+      keywords: "comparar vs versus comparacion",
+    },
+    {
+      path: "/leaderboard",
+      routeName: "leaderboard",
+      icon: <TrophyIcon />,
+      label: t("nav.leaderboard"),
+      keywords: "ranking clasificacion top leaderboard",
+    },
+    {
+      path: "/achievements",
+      routeName: "achievements",
+      icon: <StarIcon />,
+      label: t("nav.achievements"),
+      keywords: "logros progreso medallas trofeos stats coach nivel level achievements",
+    },
+    { path: "/profile", routeName: "profile", icon: <UserIcon />, label: t("nav.profile"), keywords: "perfil jugador stats" },
+  ];
+}
 
 export default function Sidebar() {
+  const { t } = useI18n();
+  const navItems = getNavItems(t);
   const [mobileOpen, setMobileOpen] = useState(false);
   const mobileTransition = useModalTransition(mobileOpen, 250);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -270,7 +277,7 @@ export default function Sidebar() {
       <button
         className="sidebar-hamburger"
         onClick={() => setMobileOpen(true)}
-        aria-label="Abrir menú de navegación"
+        aria-label={t("nav.openMenu")}
         aria-expanded={mobileOpen}
       >
         <span className="hamburger-line" />
@@ -281,7 +288,7 @@ export default function Sidebar() {
         <button
           className={`sidebar-overlay ${mobileTransition.animating ? "overlay-enter" : "overlay-exit"}`}
           onClick={closeMobile}
-          aria-label="Cerrar menú"
+          aria-label={t("nav.closeMenu")}
           type="button"
         />
       )}
@@ -290,11 +297,11 @@ export default function Sidebar() {
         <button
           className="sidebar-search-trigger"
           onClick={() => setSearchOpen(true)}
-          aria-label="Búsqueda rápida"
+          aria-label={t("nav.quickSearch")}
           id="search"
         >
           <span>🔍</span>
-          <span>Búsqueda rápida</span>
+          <span>{t("nav.quickSearch")}</span>
           <span className="search-shortcut">/</span>
         </button>
       </KeyboardTooltip>
@@ -323,7 +330,7 @@ export default function Sidebar() {
 
       <aside
         className={`sidebar ${mobileTransition.animating ? "sidebar-open" : ""}`}
-        aria-label="Navegación principal"
+        aria-label={t("nav.main")}
       >
         <div className="sidebar-brand">
           <div className="brand-icon">
@@ -336,7 +343,7 @@ export default function Sidebar() {
         </div>
 
         <RecentSection
-          title="Héroes recientes"
+          title={t("nav.recentHeroes")}
           items={recentHeroes}
           filteredItems={filteredRecentHeroes}
           type="heroes"
@@ -350,7 +357,7 @@ export default function Sidebar() {
         />
 
         <RecentSection
-          title="Ítems recientes"
+          title={t("nav.recentItems")}
           items={recentItems}
           filteredItems={filteredRecentItems}
           type="items"
@@ -396,22 +403,22 @@ export default function Sidebar() {
             <button
               className="theme-toggle-btn"
               onClick={() => setShortcutsOpen(true)}
-              aria-label="Ver atajos de teclado"
-              title="Atajos de teclado"
+              aria-label={t("nav.viewShortcuts")}
+              title={t("nav.keyboardShortcuts")}
             >
               ⌨️
             </button>
             <button
               className="theme-toggle-btn"
               onClick={toggleTheme}
-              aria-label={theme === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
+              aria-label={theme === "dark" ? t("nav.themeToLight") : t("nav.themeToDark")}
             >
               {theme === "dark" ? "☀️" : "🌙"}
             </button>
             <button
               className="theme-toggle-btn"
               onClick={() => setSettingsOpen(!settingsOpen)}
-              aria-label="Configuración de accesibilidad"
+              aria-label={t("nav.settingsA11y")}
             >
               ⚙️
             </button>

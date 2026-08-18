@@ -1,24 +1,28 @@
 import { Link, useLocation } from "react-router-dom";
+import { useI18n } from "../../i18n/I18nProvider";
 import "./Breadcrumb.css";
 
-const breadcrumbMap = {
-  "/": { label: "Dashboard", icon: "🏠" },
-  "/heroes": { label: "Héroes", icon: "⚔️" },
-  "/items": { label: "Ítems", icon: "🛒" },
-  "/builds": { label: "Builds", icon: "📋" },
-  "/counter-pick": { label: "Counter-Pick", icon: "🎯" },
-  "/compare": { label: "Comparador", icon: "⚖️" },
-  "/leaderboard": { label: "Leaderboard", icon: "🏆" },
-  "/profile": { label: "Perfil", icon: "👤" },
-};
-
 export default function Breadcrumb({ items }) {
+  const { t } = useI18n();
   const location = useLocation();
+  const breadcrumbMap = {
+    "/": { label: t("breadcrumb.dashboard"), icon: "🏠" },
+    "/heroes": { label: t("nav.heroes"), icon: "⚔️" },
+    "/items": { label: t("nav.items"), icon: "🛒" },
+    "/builds": { label: t("nav.builds"), icon: "📋" },
+    "/counter-pick": { label: t("nav.counterPick"), icon: "🎯" },
+    "/compare": { label: t("nav.compare"), icon: "⚖️" },
+    "/leaderboard": { label: t("nav.leaderboard"), icon: "🏆" },
+    "/profile": { label: t("nav.profile"), icon: "👤" },
+    "/live-game": { label: t("nav.liveGame"), icon: "🎮" },
+    "/active-matches": { label: t("nav.activeMatches"), icon: "🔴" },
+    "/achievements": { label: t("nav.achievements"), icon: "🎖️" },
+  };
 
   // If items are provided manually, use them
   if (items && items.length > 0) {
     return (
-      <nav className="breadcrumb" aria-label="Navegación">
+      <nav className="breadcrumb" aria-label={t("breadcrumb.nav")}>
         <ol className="breadcrumb-list">
           {items.map((item, idx) => (
             <li key={idx} className="breadcrumb-item">
@@ -45,7 +49,7 @@ export default function Breadcrumb({ items }) {
   const pathnames = location.pathname.split("/").filter((x) => x);
   if (pathnames.length === 0) return null;
 
-  const breadcrumbs = [{ label: "Inicio", to: "/", icon: "🏠" }];
+  const breadcrumbs = [{ label: t("nav.home"), to: "/", icon: "🏠" }];
   let currentPath = "";
 
   pathnames.forEach((segment) => {
@@ -67,7 +71,7 @@ export default function Breadcrumb({ items }) {
   });
 
   return (
-    <nav className="breadcrumb" aria-label="Navegación de migas de pan">
+    <nav className="breadcrumb" aria-label={t("breadcrumb.crumbs")}>
       <ol className="breadcrumb-list">
         {breadcrumbs.map((item, idx) => {
           const isLast = idx === breadcrumbs.length - 1;

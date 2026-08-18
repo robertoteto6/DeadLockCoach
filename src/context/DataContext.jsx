@@ -7,19 +7,16 @@ import {
   invalidateCache,
   getApiVersion,
 } from "../api/deadlockApi";
+import { useI18n } from "../i18n/I18nProvider";
 import { asArray, asIdMap, asNamedEntityList } from "../utils/shared";
 
 const DataContext = createContext(null);
 
 export function DataProvider({ children }) {
+  const { locale } = useI18n();
   const [isOffline, setIsOffline] = useState(
     typeof navigator !== "undefined" && !navigator.onLine
   );
-
-  // Prime the API version on mount so cache keys include the patch version
-  useEffect(() => {
-    void getApiVersion();
-  }, []);
 
   const {
     data: heroes,
@@ -41,8 +38,14 @@ export function DataProvider({ children }) {
     refetch: refetchStats,
   } = useApi(fetchHeroStats, []);
 
-  const heroesList = useMemo(() => asNamedEntityList(heroes), [heroes]);
-  const itemsList = useMemo(() => asNamedEntityList(items), [items]);
+  const heroesList = useMemo(() => {
+    void locale;
+    return asNamedEntityList(heroes);
+  }, [heroes, locale]);
+  const itemsList = useMemo(() => {
+    void locale;
+    return asNamedEntityList(items);
+  }, [items, locale]);
   const heroStatsList = useMemo(() => asArray(heroStats), [heroStats]);
 
   const heroMap = useMemo(() => asIdMap(heroes), [heroes]);
@@ -57,6 +60,29 @@ export function DataProvider({ children }) {
     refetchItems();
     refetchStats();
   }, [refetchHeroes, refetchItems, refetchStats]);
+
+  // Prime the API version on mount so cache keys include the patch version.
+  // If the patch changed since last visit, refetch catalog data under the new namespace.
+  useEffect(() => {
+    let cancelled = false;
+    let previous = "unknown";
+    try {
+      previous = window.localStorage.getItem("deadlockcoach_api_version") || "unknown";
+    } catch {
+      previous = "unknown";
+    }
+
+    void getApiVersion().then((next) => {
+      if (cancelled) return;
+      if (previous !== "unknown" && next !== "unknown" && next !== previous) {
+        refreshAll();
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshAll]);
 
   // Auto-refetch data when the browser regains connectivity
   useEffect(() => {

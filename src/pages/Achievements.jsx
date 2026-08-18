@@ -3,23 +3,25 @@ import { useAchievements, ACHIEVEMENTS } from "../hooks/useAchievements";
 import { useData } from "../context/DataContext";
 import Breadcrumb from "../components/common/Breadcrumb";
 import { asArray } from "../utils/shared";
-import { TrophyIcon } from "../components/common/Icon";
+import { StarIcon } from "../components/common/Icon";
+import { useI18n } from "../i18n/I18nProvider";
 import "./Achievements.css";
 
 export default function Achievements() {
-  const {
-    achievements: unlockedIds,
-    stats,
-    getAchievementProgress,
-    getCompletionPercentage,
-  } = useAchievements();
-
+  const { t } = useI18n();
   const { heroes, heroesList } = useData();
   const totalHeroCount = useMemo(() => {
     if (Array.isArray(heroesList) && heroesList.length > 0) return heroesList.length;
     if (!heroes) return 0;
     return asArray(heroes).filter((h) => h?.id != null).length;
   }, [heroes, heroesList]);
+
+  const {
+    achievements: unlockedIds,
+    stats,
+    getAchievementProgress,
+    getCompletionPercentage,
+  } = useAchievements({ heroCount: totalHeroCount });
 
   const [activeTab, setActiveTab] = useState("all");
 
@@ -50,15 +52,15 @@ export default function Achievements() {
 
   return (
     <div className="page-content animate-in">
-      <Breadcrumb items={[{ label: "Logros" }]} />
+      <Breadcrumb items={[{ label: t("nav.achievements") }]} />
       
       <div className="catalog-header">
         <div className="catalog-heading">
           <h1>
-            <TrophyIcon className="catalog-title-icon" />
-            Logros
+            <StarIcon className="catalog-title-icon" />
+            {t("achievements.title")}
           </h1>
-          <p>Supera desafíos en la app para mejorar tu nivel como entrenador de Deadlock.</p>
+          <p>{t("achievements.subtitle")}</p>
         </div>
       </div>
 
@@ -66,10 +68,9 @@ export default function Achievements() {
       <div className="glass-card achievement-progress-card glow-amber">
         <div className="progress-card-info">
           <div>
-            <h3>Nivel de Entrenador</h3>
+            <h3>{t("achievements.coachLevel")}</h3>
             <p className="completion-stats">
-              Has completado <strong>{unlockedIds.length}</strong> de{" "}
-              <strong>{ACHIEVEMENTS.length}</strong> logros disponibles.
+              {t("achievements.completedOf", { unlocked: unlockedIds.length, total: ACHIEVEMENTS.length })}
             </p>
           </div>
           <div className="progress-percentage-display">
@@ -89,27 +90,33 @@ export default function Achievements() {
         {/* Achievements Section */}
         <div className="achievements-section">
           <div className="tabs-header-row">
-            <div className="tabs">
+            <div className="tabs" role="tablist" aria-label={t("achievements.filter")}>
               <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "all"}
                 className={`tab ${activeTab === "all" ? "active" : ""}`}
                 onClick={() => setActiveTab("all")}
-                aria-label="Ver todos los logros"
               >
-                Todos ({ACHIEVEMENTS.length})
+                {t("achievements.all", { count: ACHIEVEMENTS.length })}
               </button>
               <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "completed"}
                 className={`tab ${activeTab === "completed" ? "active" : ""}`}
                 onClick={() => setActiveTab("completed")}
-                aria-label="Ver logros completados"
               >
-                Completados ({unlockedIds.length})
+                {t("achievements.completed", { count: unlockedIds.length })}
               </button>
               <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "in-progress"}
                 className={`tab ${activeTab === "in-progress" ? "active" : ""}`}
                 onClick={() => setActiveTab("in-progress")}
-                aria-label="Ver logros en progreso"
               >
-                En Proceso ({ACHIEVEMENTS.length - unlockedIds.length})
+                {t("achievements.inProgress", { count: ACHIEVEMENTS.length - unlockedIds.length })}
               </button>
             </div>
           </div>
@@ -118,7 +125,7 @@ export default function Achievements() {
             {filteredAchievements.length === 0 ? (
               <div className="empty-state">
                 <span className="empty-icon">🏆</span>
-                <p>No se encontraron logros en esta categoría</p>
+                <p>{t("achievements.empty")}</p>
               </div>
             ) : (
               filteredAchievements.map((achievement) => (
@@ -131,7 +138,7 @@ export default function Achievements() {
                       {achievement.icon}
                     </span>
                     {achievement.isUnlocked && (
-                      <span className="achievement-unlocked-tick" aria-label="Desbloqueado">
+                      <span className="achievement-unlocked-tick" aria-label={t("achievements.unlockedAria")}>
                         ✓
                       </span>
                     )}
@@ -170,70 +177,70 @@ export default function Achievements() {
         {/* Statistics Dashboard Section */}
         <div className="stats-sidebar-section">
           <div className="glass-card stats-dashboard-card">
-            <h3>📈 Estadísticas del Entrenador</h3>
+            <h3>{t("achievements.statsTitle")}</h3>
             <p className="stats-dashboard-subtitle">
-              Métricas e interacciones registradas a lo largo de tus sesiones.
+              {t("achievements.statsSubtitle")}
             </p>
             
             <div className="stats-list">
               <div className="stat-row-item">
                 <span className="stat-icon">🔍</span>
-                <span className="stat-label">Búsquedas Totales</span>
+                <span className="stat-label">{t("achievements.totalSearches")}</span>
                 <span className="stat-value">{stats.totalSearches}</span>
               </div>
               <div className="stat-row-item">
                 <span className="stat-icon">⭐</span>
-                <span className="stat-label">Favoritos Añadidos</span>
+                <span className="stat-label">{t("achievements.favoritesAdded")}</span>
                 <span className="stat-value">{stats.totalFavorites}</span>
               </div>
               <div className="stat-row-item">
                 <span className="stat-icon">🗺️</span>
-                <span className="stat-label">Héroes Únicos Vistos</span>
+                <span className="stat-label">{t("achievements.uniqueHeroes")}</span>
                 <span className="stat-value">{stats.uniqueHeroesViewed} / {totalHeroCount || '...'}</span>
               </div>
               <div className="stat-row-item">
                 <span className="stat-icon">📋</span>
-                <span className="stat-label">Presets Creados</span>
+                <span className="stat-label">{t("achievements.presetsCreated")}</span>
                 <span className="stat-value">{stats.presetsCreated}</span>
               </div>
               <div className="stat-row-item">
                 <span className="stat-icon">⚖️</span>
-                <span className="stat-label">Comparaciones</span>
+                <span className="stat-label">{t("achievements.comparisons")}</span>
                 <span className="stat-value">{stats.comparisonsMade}</span>
               </div>
               <div className="stat-row-item">
                 <span className="stat-icon">🏷️</span>
-                <span className="stat-label">Etiquetas Creadas</span>
+                <span className="stat-label">{t("achievements.tagsCreated")}</span>
                 <span className="stat-value">{stats.tagsCreated}</span>
               </div>
               <div className="stat-row-item">
                 <span className="stat-icon">🛡️</span>
-                <span className="stat-label">Asesorías Counter-Pick</span>
+                <span className="stat-label">{t("achievements.counterUses")}</span>
                 <span className="stat-value">{stats.counterPickUses}</span>
               </div>
               <div className="stat-row-item">
                 <span className="stat-icon">👤</span>
-                <span className="stat-label">Perfiles Vistos</span>
+                <span className="stat-label">{t("achievements.profilesViewed")}</span>
                 <span className="stat-value">{stats.profilesViewed}</span>
               </div>
               <div className="stat-row-item">
                 <span className="stat-icon">🔧</span>
-                <span className="stat-label">Builds Vistos</span>
+                <span className="stat-label">{t("achievements.buildsViewed")}</span>
                 <span className="stat-value">{stats.buildsViewed}</span>
               </div>
               <div className="stat-row-item">
                 <span className="stat-icon">🦉</span>
-                <span className="stat-label">Uso Nocturno</span>
-                <span className="stat-value">{stats.nightUsage ? "Sí 🦉" : "No"}</span>
+                <span className="stat-label">{t("achievements.nightUsage")}</span>
+                <span className="stat-value">{stats.nightUsage ? t("achievements.nightYes") : t("common.no")}</span>
               </div>
               <div className="stat-row-item">
                 <span className="stat-icon">🔥</span>
-                <span className="stat-label">Racha de Sesiones</span>
-                <span className="stat-value">{stats.sessionStreak} días</span>
+                <span className="stat-label">{t("achievements.sessionStreak")}</span>
+                <span className="stat-value">{t("achievements.days", { count: stats.sessionStreak })}</span>
               </div>
               <div className="stat-row-item">
                 <span className="stat-icon">💻</span>
-                <span className="stat-label">Sesiones Iniciadas</span>
+                <span className="stat-label">{t("achievements.sessionsStarted")}</span>
                 <span className="stat-value">{stats.sessionsStarted}</span>
               </div>
             </div>

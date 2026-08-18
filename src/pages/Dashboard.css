@@ -522,3 +522,17 @@
   white-space: nowrap;
 }
 
+.widget-customize-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: var(--space-sm);
+}
+
+.widget-drag-handle {
+  color: var(--text-muted);
+  letter-spacing: 2px;
+  cursor: grab;
+  user-select: none;
+}
+

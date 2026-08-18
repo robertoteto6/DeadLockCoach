@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import useModalTransition from "../../hooks/useModalTransition";
 import useFocusTrap from "../../hooks/useFocusTrap";
+import { useI18n } from "../../i18n/I18nProvider";
 
 export default function CategoryModal({
   isOpen,
@@ -10,6 +11,7 @@ export default function CategoryModal({
   onSave,
   onClose,
 }) {
+  const { t } = useI18n();
   const { visible, animating } = useModalTransition(isOpen, 200);
   const modalRef = useFocusTrap(visible);
 
@@ -38,21 +40,21 @@ export default function CategoryModal({
         ref={modalRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Asignar categoría"
+        aria-label={t("category.dialog")}
       >
         <div className="modal-header">
-          <h3>🏷️ Asignar Categoría</h3>
-          <button className="modal-close" onClick={onClose} aria-label="Cerrar">
+          <h3>{t("category.title")}</h3>
+          <button className="modal-close" onClick={onClose} aria-label={t("common.close")}>
             ✕
           </button>
         </div>
         <div className="modal-body">
-          <label htmlFor="category-name-input">Nombre de la categoría:</label>
+          <label htmlFor="category-name-input">{t("category.name")}</label>
           <input
             id="category-name-input"
             type="text"
             className="input"
-            placeholder="Ej: Meta, Para probar, Favoritos..."
+            placeholder={t("category.placeholder")}
             value={categoryName}
             onChange={(e) => setCategoryName(e.target.value)}
             list="existing-categories"
@@ -64,10 +66,10 @@ export default function CategoryModal({
           </datalist>
           <div className="modal-actions">
             <button className="btn btn-secondary" onClick={onClose}>
-              Cancelar
+              {t("common.cancel")}
             </button>
             <button className="btn btn-primary" onClick={onSave}>
-              Guardar
+              {t("common.save")}
             </button>
           </div>
         </div>

@@ -47,7 +47,7 @@ vi.mock("../../context/DataContext", () => ({
 }));
 
 vi.mock("../../components/common/Toast", () => ({
-  useToast: () => ({ error: vi.fn(), success: vi.fn() }),
+  useToast: () => ({ error: vi.fn(), success: vi.fn(), info: vi.fn() }),
 }));
 
 vi.mock("../../hooks/useAchievements", () => ({

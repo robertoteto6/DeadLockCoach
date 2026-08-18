@@ -6,6 +6,8 @@ import { useFavorites } from "../hooks/useFavorites";
 import { useRecentItems } from "../hooks/useRecentItems";
 import { useToast } from "../components/common/Toast";
 import useDebounce from "../hooks/useDebounce";
+import useExternalSearchParams from "../hooks/useExternalSearchParams";
+import useFocusTrap from "../hooks/useFocusTrap";
 import { getItemStats, getItemImageUrl } from "../api/deadlockApi";
 import { WinRateIndicator } from "../components/common/StatBar";
 import { PageLoader } from "../components/common/LoadingSkeleton";
@@ -36,6 +38,8 @@ import {
   ChevronDownIcon,
   XIcon,
 } from "../components/common/Icon";
+import { useI18n } from "../i18n/I18nProvider";
+import { formatNumber } from "../i18n";
 import "./Items.css";
 
 const TABLE_ROW_HEIGHT = 56;
@@ -82,6 +86,7 @@ const CATEGORY_BADGE = {
 };
 
 export default function Items() {
+  const { t } = useI18n();
   const [searchParams, setSearchParams] = useSearchParams();
   const { success, info, error: showError } = useToast();
   const { items, itemsLoading, itemsError, refetchItems } = useData();
@@ -152,12 +157,43 @@ export default function Items() {
   );
   const [filterPresets, setFilterPresets] = useState(() => readItemFilterPresets());
   const [selectedPreset, setSelectedPreset] = useState(null);
+  const [presetModalOpen, setPresetModalOpen] = useState(false);
+  const [presetNameInput, setPresetNameInput] = useState("");
+  const [presetToDelete, setPresetToDelete] = useState(null);
+  const [selectedItem, setSelectedItem] = useState(null);
+  const itemDetailRef = useFocusTrap(Boolean(selectedItem));
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const exportMenuRef = useRef(null);
   const PAGE_SIZE = viewMode === "grid" ? 24 : 50;
 
   const currentFiltersKey = `${debouncedSearch}_${categoryFilter}_${sortBy}_${favFilter}_${minWinRate}_${maxWinRate}_${minCost}_${maxCost}_${minMatches}`;
   const prevFiltersKeyRef = useRef(currentFiltersKey);
+
+  const applySearchParams = useCallback((params) => {
+    const nextSearch = params.get("search") || "";
+    const nextCategory = normalizeOption(params.get("category"), CATEGORY_OPTIONS, "all");
+    const nextSort = normalizeOption(params.get("sort"), SORT_OPTIONS, "winrate");
+    const nextFav = params.get("favorites") === "true";
+    const nextMinWr = normalizeNumericFilter(params.get("minWinRate"), { max: 100 });
+    const nextMaxWr = normalizeNumericFilter(params.get("maxWinRate"), { max: 100 });
+    const nextMinCost = normalizeNumericFilter(params.get("minCost"));
+    const nextMaxCost = normalizeNumericFilter(params.get("maxCost"));
+    const nextMinMatches = normalizeNumericFilter(params.get("minMatches"));
+    prevFiltersKeyRef.current = `${nextSearch}_${nextCategory}_${nextSort}_${nextFav}_${nextMinWr}_${nextMaxWr}_${nextMinCost}_${nextMaxCost}_${nextMinMatches}`;
+    setSearch(nextSearch);
+    setCategoryFilter(nextCategory);
+    setSortBy(nextSort);
+    setViewMode(normalizeOption(params.get("view"), VIEW_OPTIONS, "table"));
+    setFavFilter(nextFav);
+    setMinWinRate(nextMinWr);
+    setMaxWinRate(nextMaxWr);
+    setMinCost(nextMinCost);
+    setMaxCost(nextMaxCost);
+    setMinMatches(nextMinMatches);
+    setPage(parsePositivePage(params.get("page")));
+  }, []);
+
+  const markUrlWritten = useExternalSearchParams(searchParams, applySearchParams);
 
   useEffect(() => {
     if (currentFiltersKey !== prevFiltersKeyRef.current) {
@@ -311,6 +347,7 @@ export default function Items() {
     if (minCost) params.set("minCost", minCost);
     if (maxCost) params.set("maxCost", maxCost);
     if (minMatches) params.set("minMatches", minMatches);
+    markUrlWritten(params.toString());
     setSearchParams(params, { replace: true });
 
     // Persist filters in localStorage
@@ -339,21 +376,22 @@ export default function Items() {
     minCost,
     maxCost,
     minMatches,
+    markUrlWritten,
     setSearchParams,
   ]);
 
   // Export functions
   const handleExportCSV = useCallback(() => {
-    if (items && itemStats) {
-      exportItems(items, statsMap);
+    if (itemList.length) {
+      exportItems(itemList, statsMap);
     }
-  }, [items, itemStats, statsMap]);
+  }, [itemList, statsMap]);
 
   const handleExportJSON = useCallback(() => {
-    if (items && itemStats) {
-      exportItemsJSON(items, statsMap);
+    if (itemList.length) {
+      exportItemsJSON(itemList, statsMap);
     }
-  }, [items, itemStats, statsMap]);
+  }, [itemList, statsMap]);
 
   // Share current view
   const shareCurrentView = useCallback(() => {
@@ -361,16 +399,20 @@ export default function Items() {
     navigator.clipboard
       .writeText(url)
       .then(() => {
-        success("Enlace con filtros actuales copiado al portapapeles");
+        success(t("itemsPage.shareOk"));
       })
       .catch(() => {
-        showError("No se pudo copiar el enlace al portapapeles");
+        showError(t("itemsPage.shareFail"));
       });
-  }, [showError, success]);
+  }, [showError, success, t]);
 
-  // Filter presets
+  const openSavePresetModal = useCallback(() => {
+    setPresetNameInput("");
+    setPresetModalOpen(true);
+  }, []);
+
   const saveFilterPreset = useCallback(() => {
-    const presetName = prompt("Nombre del preset de filtros:");
+    const presetName = presetNameInput.trim();
     if (!presetName) return;
 
     const preset = {
@@ -391,8 +433,10 @@ export default function Items() {
     savedPresets.push(preset);
     writeStorageJSON(ITEM_FILTER_PRESETS_KEY, savedPresets);
     setFilterPresets(savedPresets);
+    setPresetModalOpen(false);
     success(`Preset "${presetName}" guardado`);
   }, [
+    presetNameInput,
     search,
     categoryFilter,
     sortBy,
@@ -422,27 +466,34 @@ export default function Items() {
     [success]
   );
 
-  const deleteFilterPreset = useCallback(
-    (presetId) => {
-      if (window.confirm("¿Estás seguro de que deseas eliminar este preset de filtros?")) {
-        const savedPresets = readItemFilterPresets();
-        const filtered = savedPresets.filter((p) => p.id !== presetId);
-        writeStorageJSON(ITEM_FILTER_PRESETS_KEY, filtered);
-        setFilterPresets(filtered);
-        if (selectedPreset === presetId) setSelectedPreset(null);
-        info("Preset eliminado");
-      }
-    },
-    [selectedPreset, info]
-  );
+  const deleteFilterPreset = useCallback(() => {
+    if (presetToDelete == null) return;
+    const savedPresets = readItemFilterPresets();
+    const filtered = savedPresets.filter((p) => p.id !== presetToDelete);
+    writeStorageJSON(ITEM_FILTER_PRESETS_KEY, filtered);
+    setFilterPresets(filtered);
+    if (selectedPreset === presetToDelete) setSelectedPreset(null);
+    setPresetToDelete(null);
+    info("Preset eliminado");
+  }, [presetToDelete, selectedPreset, info]);
 
   // Handle item click
   const handleItemClick = useCallback(
     (item) => {
       addRecentItem(item);
+      setSelectedItem(item);
     },
     [addRecentItem]
   );
+
+  useEffect(() => {
+    if (!selectedItem) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") setSelectedItem(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedItem]);
 
   useKeyboardShortcuts({
     onNextPage: () => {
@@ -542,6 +593,11 @@ export default function Items() {
       minMatches
   );
 
+  const selectedItemStats = selectedItem ? statsMap[selectedItem.id] : null;
+  const selectedItemMatches = selectedItem ? getMatches(selectedItemStats) : 0;
+  const selectedItemWinRate =
+    selectedItem && selectedItemMatches > 0 ? getWinRate(selectedItemStats) : null;
+
   const hasItemData = itemList.length > 0 || asArray(items).length > 0;
   const retryItems = () => {
     refetchItems();
@@ -560,19 +616,21 @@ export default function Items() {
 
   return (
     <div className="page-content animate-in">
-      <Breadcrumb items={[{ label: "Ítems" }]} />
+      <Breadcrumb items={[{ label: t("nav.items") }]} />
       {error && <ErrorMessage error={error} onRetry={retryItems} />}
       <div className="catalog-header">
         <div className="catalog-heading">
           <h1>
             <ShoppingIcon className="catalog-title-icon" />
-            Ítems
+            {t("itemsPage.title")}
           </h1>
-          <p>Explora todos los ítems de Deadlock con estadísticas de win rate.</p>
+          <p>{t("itemsPage.subtitle")}</p>
         </div>
         <div className="catalog-actions">
           <span className="catalog-count">
-            {itemList.length} ítem{itemList.length === 1 ? "" : "s"}
+            {itemList.length === 1
+              ? t("itemsPage.countOne", { count: itemList.length })
+              : t("itemsPage.countMany", { count: itemList.length })}
           </span>
           <div className="catalog-export" ref={exportMenuRef}>
             <button
@@ -581,7 +639,7 @@ export default function Items() {
               onClick={() => setExportMenuOpen((open) => !open)}
               aria-expanded={exportMenuOpen}
               aria-haspopup="menu"
-              aria-label="Exportar estadísticas de ítems"
+              aria-label={t("itemsPage.exportAria")}
             >
               <DownloadIcon size={16} />
               Exportar
@@ -597,7 +655,7 @@ export default function Items() {
                     handleExportCSV();
                     setExportMenuOpen(false);
                   }}
-                  disabled={!items || !itemStats}
+                  disabled={loading || !itemList.length}
                 >
                   CSV
                 </button>
@@ -609,7 +667,7 @@ export default function Items() {
                     handleExportJSON();
                     setExportMenuOpen(false);
                   }}
-                  disabled={!items || !itemStats}
+                  disabled={loading || !itemList.length}
                 >
                   JSON
                 </button>
@@ -621,7 +679,7 @@ export default function Items() {
             className="btn btn-ghost btn-sm"
             onClick={shareCurrentView}
             aria-label="Copiar enlace de vista actual al portapapeles"
-            title="Compartir vista"
+            title={t("itemsPage.shareView")}
           >
             <ShareIcon size={16} />
             Compartir
@@ -636,11 +694,11 @@ export default function Items() {
             <input
               type="search"
               className="input catalog-search"
-              placeholder="Buscar ítem..."
+              placeholder={t("itemsPage.searchPlaceholder")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               id="item-search"
-              aria-label="Buscar ítem"
+              aria-label={t("itemsPage.searchAria")}
             />
           </div>
           <div className="catalog-toolbar-tools">
@@ -663,7 +721,7 @@ export default function Items() {
                 type="button"
                 className={viewMode === "table" ? "is-active" : ""}
                 onClick={() => setViewMode("table")}
-                aria-label="Vista de tabla"
+                aria-label={t("itemsPage.tableView")}
                 aria-pressed={viewMode === "table"}
               >
                 <TableIcon size={16} />
@@ -672,7 +730,7 @@ export default function Items() {
                 type="button"
                 className={viewMode === "grid" ? "is-active" : ""}
                 onClick={() => setViewMode("grid")}
-                aria-label="Vista de cuadrícula"
+                aria-label={t("itemsPage.gridView")}
                 aria-pressed={viewMode === "grid"}
               >
                 <GridIcon size={16} />
@@ -682,8 +740,8 @@ export default function Items() {
         </div>
 
         <div className="catalog-toolbar-filters">
-          <div className="catalog-chip-group" role="group" aria-label="Categoría">
-            <span className="catalog-chip-label">Categoría</span>
+          <div className="catalog-chip-group" role="group" aria-label={t("itemsPage.category")}>
+            <span className="catalog-chip-label">{t("itemsPage.category")}</span>
             <button
               type="button"
               className={`catalog-chip ${categoryFilter === "all" ? "is-active" : ""}`}
@@ -714,7 +772,7 @@ export default function Items() {
               onClick={() => setCategoryFilter("spirit")}
               aria-pressed={categoryFilter === "spirit"}
             >
-              Espíritu
+              {t("items.categories.spirit")}
             </button>
           </div>
           <button
@@ -734,9 +792,9 @@ export default function Items() {
             className="btn btn-ghost btn-sm"
             onClick={() => setAdvancedSearchOpen((open) => !open)}
             aria-label={
-              advancedSearchOpen ? "Ocultar búsqueda avanzada" : "Mostrar búsqueda avanzada"
+              advancedSearchOpen ? t("heroesPage.advancedHide") : t("heroesPage.advancedShow")
             }
-            title="Búsqueda avanzada"
+            title={t("heroesPage.advancedTitle")}
           >
             <FilterIcon size={14} />
             Avanzada
@@ -744,9 +802,9 @@ export default function Items() {
           <button
             type="button"
             className="btn btn-ghost btn-sm"
-            onClick={saveFilterPreset}
-            aria-label="Guardar filtros actuales como preset"
-            title="Guardar filtros como preset"
+            onClick={openSavePresetModal}
+            aria-label={t("itemsPage.savePresetAria")}
+            title={t("itemsPage.savePresetTitle")}
           >
             Guardar vista
           </button>
@@ -755,8 +813,8 @@ export default function Items() {
               type="button"
               className="btn btn-ghost btn-sm"
               onClick={clearAllFilters}
-              aria-label="Limpiar todos los filtros"
-              title="Limpiar todos los filtros"
+              aria-label={t("itemsPage.clearFiltersAria")}
+              title={t("itemsPage.clearFiltersTitle")}
             >
               Limpiar filtros
             </button>
@@ -767,7 +825,7 @@ export default function Items() {
           <div className="catalog-advanced">
             <div className="advanced-search-grid">
               <div className="advanced-search-field">
-                <label htmlFor="items-min-win-rate">Tasa de victoria mínima (%)</label>
+                <label htmlFor="items-min-win-rate">{t("heroesPage.minWr")}</label>
                 <input
                   id="items-min-win-rate"
                   type="number"
@@ -780,7 +838,7 @@ export default function Items() {
                 />
               </div>
               <div className="advanced-search-field">
-                <label htmlFor="items-max-win-rate">Tasa de victoria máxima (%)</label>
+                <label htmlFor="items-max-win-rate">{t("heroesPage.maxWr")}</label>
                 <input
                   id="items-max-win-rate"
                   type="number"
@@ -793,7 +851,7 @@ export default function Items() {
                 />
               </div>
               <div className="advanced-search-field">
-                <label htmlFor="items-min-cost">Coste mínimo</label>
+                <label htmlFor="items-min-cost">{t("itemsPage.minCost")}</label>
                 <input
                   id="items-min-cost"
                   type="number"
@@ -805,7 +863,7 @@ export default function Items() {
                 />
               </div>
               <div className="advanced-search-field">
-                <label htmlFor="items-max-cost">Coste máximo</label>
+                <label htmlFor="items-max-cost">{t("itemsPage.maxCost")}</label>
                 <input
                   id="items-max-cost"
                   type="number"
@@ -817,7 +875,7 @@ export default function Items() {
                 />
               </div>
               <div className="advanced-search-field">
-                <label htmlFor="items-min-matches">Partidas mínimas</label>
+                <label htmlFor="items-min-matches">{t("itemsPage.minMatches")}</label>
                 <input
                   id="items-min-matches"
                   type="number"
@@ -857,8 +915,8 @@ export default function Items() {
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
-                onClick={() => deleteFilterPreset(selectedPreset)}
-                aria-label="Eliminar preset seleccionado"
+                onClick={() => setPresetToDelete(selectedPreset)}
+                aria-label={t("itemsPage.deletePresetAria")}
               >
                 <XIcon size={16} />
               </button>
@@ -868,13 +926,14 @@ export default function Items() {
       </div>
 
       {/* Items Display */}
-      <h2 className="sr-only">Listado de ítems</h2>
+      <h2 className="sr-only">{t("itemsPage.listTitle")}</h2>
       {viewMode === "table" ? (
         <div className="glass-card items-virtual-table-card">
           <div className="items-table-meta">
             <span>
-              {itemList.length.toLocaleString("es-ES")} ítem
-              {itemList.length === 1 ? "" : "s"}
+              {itemList.length === 1
+                ? t("itemsPage.countOne", { count: formatNumber(itemList.length) })
+                : t("itemsPage.countMany", { count: formatNumber(itemList.length) })}
             </span>
             <span className="items-table-meta-hint">
               Scroll virtual · <kbd className="items-kbd">PgUp</kbd>/
@@ -887,20 +946,20 @@ export default function Items() {
               <span className="empty-icon" aria-hidden="true">
                 🔍
               </span>
-              <p className="empty-title">No se encontraron ítems</p>
+              <p className="empty-title">{t("itemsPage.emptyTitle")}</p>
               <p className="empty-description">
-                Prueba a limpiar filtros o cambiar la búsqueda.
+                {t("itemsPage.emptyHint")}
               </p>
               <button type="button" className="btn btn-ghost btn-sm" onClick={clearAllFilters}>
-                Ver todos los ítems
+                {t("itemsPage.seeAll")}
               </button>
             </div>
           ) : (
             <>
               <div className="items-virtual-table-header" role="row">
                 <span className="items-col-rank">#</span>
-                <span className="items-col-name">Ítem</span>
-                <span className="items-col-cat">Categoría</span>
+                <span className="items-col-name">{t("itemsPage.colItem")}</span>
+                <span className="items-col-cat">{t("itemsPage.colCategory")}</span>
                 <span className="items-col-cost">Coste</span>
                 <span className="items-col-wr">Tasa de victoria</span>
                 <span className="items-col-matches">Partidas</span>
@@ -911,7 +970,7 @@ export default function Items() {
                 style={{ height: TABLE_VIEWPORT_HEIGHT }}
                 onScroll={onTableScroll}
                 role="list"
-                aria-label="Tabla virtual de ítems"
+                aria-label={t("itemsPage.tableAria")}
               >
                 <div className="items-virtual-table-spacer" style={{ height: tableTotalHeight }}>
                   {virtualTableRows.map(({ item, index, offsetY }) => {
@@ -964,7 +1023,7 @@ export default function Items() {
                           {wr !== null ? <WinRateIndicator winRate={wr} size="sm" /> : "—"}
                         </span>
                         <span className="items-col-matches">
-                          {stat?.matches?.toLocaleString() || "—"}
+                          {formatNumber(stat?.matches)}
                         </span>
                       </div>
                     );
@@ -998,15 +1057,15 @@ export default function Items() {
       {viewMode !== "table" && itemList.length === 0 && (
         <div className="empty-state">
           <span className="empty-icon">🔍</span>
-          <p className="empty-title">No se encontraron ítems</p>
-          <p className="empty-description">No hay ítems que coincidan con tu búsqueda actual</p>
+          <p className="empty-title">{t("itemsPage.emptyTitle")}</p>
+          <p className="empty-description">{t("itemsPage.emptySearch")}</p>
 
           <div className="empty-state-actions">
             <div className="quick-filters">
-              <p className="quick-filters-title">Filtros rápidos:</p>
+              <p className="quick-filters-title">{t("itemsPage.quickFilters")}</p>
               <div className="quick-filter-buttons">
                 <button type="button" className="btn btn-ghost btn-sm" onClick={clearAllFilters}>
-                  Ver todos los ítems
+                  {t("itemsPage.seeAll")}
                 </button>
                 <button
                   className="btn btn-ghost btn-sm"
@@ -1033,7 +1092,7 @@ export default function Items() {
                     setCategoryFilter("spirit");
                   }}
                 >
-                  Espíritu
+                  {t("items.categories.spirit")}
                 </button>
                 <button
                   className="btn btn-ghost btn-sm"
@@ -1049,11 +1108,162 @@ export default function Items() {
             <div className="empty-state-tips">
               <p className="empty-tips-title">Consejos:</p>
               <ul>
-                <li>Usa la búsqueda para encontrar ítems por nombre</li>
-                <li>Filtra por categoría para encontrar el tipo de ítem que necesitas</li>
-                <li>Usa la búsqueda avanzada para filtrar por win rate, coste o partidas</li>
-                <li>Guarda tus filtros como presets para acceso rápido</li>
+                <li>{t("itemsPage.tipName")}</li>
+                <li>{t("itemsPage.tipCategory")}</li>
+                <li>{t("itemsPage.tipAdvanced")}</li>
+                <li>{t("itemsPage.tipPresets")}</li>
               </ul>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {presetModalOpen && (
+        <div className="modal-overlay modal-enter" onClick={() => setPresetModalOpen(false)}>
+          <div
+            className="modal-content"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("itemsPage.savePresetDialog")}
+          >
+            <div className="modal-header">
+              <h3>Guardar vista</h3>
+              <button
+                className="modal-close"
+                onClick={() => setPresetModalOpen(false)}
+                aria-label="Cerrar"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="modal-body">
+              <label htmlFor="item-preset-name-input">Nombre del preset:</label>
+              <input
+                id="item-preset-name-input"
+                type="text"
+                className="input"
+                placeholder={t("itemsPage.presetPlaceholder")}
+                value={presetNameInput}
+                onChange={(e) => setPresetNameInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") saveFilterPreset();
+                  if (e.key === "Escape") setPresetModalOpen(false);
+                }}
+                autoFocus
+              />
+              <div className="modal-actions">
+                <button className="btn btn-ghost" onClick={() => setPresetModalOpen(false)}>
+                  Cancelar
+                </button>
+                <button
+                  className="btn btn-primary"
+                  onClick={saveFilterPreset}
+                  disabled={!presetNameInput.trim()}
+                >
+                  Guardar
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {selectedItem && (
+        <div className="modal-overlay modal-enter" onClick={() => setSelectedItem(null)}>
+          <div
+            className="modal-content item-detail-modal"
+            onClick={(e) => e.stopPropagation()}
+            ref={itemDetailRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Detalle de ${selectedItem.name}`}
+          >
+            <div className="modal-header">
+              <h3>{selectedItem.name}</h3>
+              <button
+                className="modal-close"
+                onClick={() => setSelectedItem(null)}
+                aria-label="Cerrar"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="modal-body item-detail-body">
+              <div className="item-detail-hero">
+                <img
+                  src={getItemImageUrl(selectedItem)}
+                  alt=""
+                  className="item-detail-icon"
+                  onError={(e) => {
+                    e.target.style.display = "none";
+                  }}
+                />
+                <div>
+                  <span className={`badge ${CATEGORY_BADGE[getItemCategory(selectedItem)]}`}>
+                    {ITEM_CATEGORY_LABELS[getItemCategory(selectedItem)]}
+                  </span>
+                  <p className="item-detail-cost">Coste: {selectedItem.cost ?? "—"}</p>
+                </div>
+              </div>
+              <p className="item-detail-description">
+                {selectedItem.description ||
+                  selectedItem.desc ||
+                  selectedItem.item_description ||
+                  t("itemsPage.noDescription")}
+              </p>
+              <div className="item-detail-stats">
+                <div>
+                  <span className="item-detail-stat-label">Tasa de victoria</span>
+                  <strong>
+                    {selectedItemWinRate !== null ? (
+                      <WinRateIndicator winRate={selectedItemWinRate} size="sm" />
+                    ) : (
+                      "—"
+                    )}
+                  </strong>
+                </div>
+                <div>
+                  <span className="item-detail-stat-label">Partidas</span>
+                  <strong>
+                    {selectedItemMatches > 0 ? formatNumber(selectedItemMatches) : "—"}
+                  </strong>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {presetToDelete != null && (
+        <div className="modal-overlay modal-enter" onClick={() => setPresetToDelete(null)}>
+          <div
+            className="modal-content"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("itemsPage.deletePreset")}
+          >
+            <div className="modal-header">
+              <h3>Eliminar preset</h3>
+              <button
+                className="modal-close"
+                onClick={() => setPresetToDelete(null)}
+                aria-label="Cerrar"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="modal-body">
+              <p>{t("itemsPage.deletePresetBody")}</p>
+              <div className="modal-actions">
+                <button className="btn btn-ghost" onClick={() => setPresetToDelete(null)}>
+                  Cancelar
+                </button>
+                <button className="btn btn-danger" onClick={deleteFilterPreset}>
+                  Eliminar
+                </button>
+              </div>
             </div>
           </div>
         </div>

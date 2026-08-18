@@ -20,6 +20,12 @@
   font-size: 0.85rem;
 }
 
+.compare-hint {
+  margin: var(--space-md) 0 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
 .compare-hero-virtual {
   margin-bottom: var(--space-md);
   border-color: var(--border-subtle);
@@ -60,6 +66,8 @@
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   cursor: pointer;
+  font: inherit;
+  color: inherit;
   transition:
     transform var(--transition-fast),
     border-color var(--transition-fast),

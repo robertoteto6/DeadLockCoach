@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import Heroes from "../Heroes";
 
@@ -135,6 +135,7 @@ describe("Heroes page", () => {
     expect(screen.getByText("Lash")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Carry" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Tanque" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Asesino" })).toBeInTheDocument();
   });
 
   it("navigates to hero detail when a card is clicked", () => {
@@ -152,8 +153,9 @@ describe("Heroes page", () => {
       expect(screen.getByText(/No se encontraron héroes/i)).toBeInTheDocument();
     });
 
-    expect(screen.getByRole("button", { name: /Asesino/i })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Asesino/i }));
+    const emptyState = screen.getByText(/No se encontraron héroes/i).closest(".empty-state");
+    expect(emptyState).toBeTruthy();
+    fireEvent.click(within(emptyState).getByRole("button", { name: /Asesino/i }));
 
     await waitFor(() => {
       expect(screen.getByText("Lash")).toBeInTheDocument();

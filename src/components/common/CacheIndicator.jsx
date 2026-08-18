@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { formatRelativeTime, t } from "../../i18n";
 import "./CacheIndicator.css";
 
 export default function CacheIndicator({ isCached, lastUpdated, size }) {
@@ -18,15 +19,10 @@ export default function CacheIndicator({ isCached, lastUpdated, size }) {
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   };
 
-  const formatTime = (timestamp) => {
-    const seconds = Math.floor((now - timestamp) / 1000);
-    if (seconds < 60) return `hace ${seconds}s`;
-    if (seconds < 3600) return `hace ${Math.floor(seconds / 60)} min`;
-    return `hace ${Math.floor(seconds / 3600)} h`;
-  };
+  const formatTime = (timestamp) => formatRelativeTime(timestamp, now);
 
   return (
-    <div className="cache-indicator" title="Datos cargados desde caché local">
+    <div className="cache-indicator" title={t("cache.title")}>
       <span className="cache-icon" aria-hidden="true">
         💾
       </span>

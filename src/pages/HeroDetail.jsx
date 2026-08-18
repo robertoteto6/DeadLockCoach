@@ -5,6 +5,7 @@ import { useData } from "../context/DataContext";
 import { useToast } from "../components/common/Toast";
 import { useAchievements } from "../hooks/useAchievements";
 import useModalTransition from "../hooks/useModalTransition";
+import useFocusTrap from "../hooks/useFocusTrap";
 import ImageWithFallback from "../components/common/ImageWithFallback";
 import {
   getHeroCounterStats,
@@ -37,26 +38,20 @@ import { asArray, formatPercent, formatCompactNumber, getMatchCount, getItemCate
 import { fuzzySearch } from "../utils/fuzzySearch";
 import { getBuildItems } from "../components/common/buildHelpers";
 import { getEloParams } from "../utils/eloParams";
+import { useI18n } from "../i18n/I18nProvider";
 import "./HeroDetail.css";
 
-const ELO_LABELS = {
-  all: "Meta global",
-  high: "Elo alto",
-  medium: "Elo medio",
-  low: "Elo bajo",
-};
-
-const HERO_TABS = [
-  { id: "overview", label: "Resumen" },
-  { id: "counters", label: "Counters" },
-  { id: "synergies", label: "Sinergias" },
-  { id: "items", label: "Ítems" },
-  { id: "abilities", label: "Habilidades" },
-  { id: "killdeath", label: "K/D" },
-  { id: "builds", label: "Builds" },
+const HERO_TAB_IDS = [
+  "overview",
+  "counters",
+  "synergies",
+  "items",
+  "abilities",
+  "killdeath",
+  "builds",
 ];
-const VALID_HERO_TABS = new Set(HERO_TABS.map((tab) => tab.id));
-const VALID_ELO_FILTERS = new Set(Object.keys(ELO_LABELS));
+const VALID_HERO_TABS = new Set(HERO_TAB_IDS);
+const VALID_ELO_FILTERS = new Set(["all", "high", "medium", "low"]);
 
 function getRecordWinRate(record) {
   const wins = Number(record?.wins ?? 0);
@@ -64,7 +59,23 @@ function getRecordWinRate(record) {
   return matches > 0 ? (wins / matches) * 100 : null;
 }
 
+function resolveAbility(hero, itemMap, abilityId) {
+  const fromHero = asArray(hero?.abilities).find(
+    (ability) =>
+      String(ability?.id) === String(abilityId) ||
+      String(ability?.ability_id) === String(abilityId)
+  );
+  if (fromHero) return fromHero;
+  return (
+    itemMap?.[abilityId] ||
+    itemMap?.[String(abilityId)] ||
+    itemMap?.[Number(abilityId)] ||
+    null
+  );
+}
+
 function WinRateChart({ data, patchesBigDays }) {
+  const { t, formatDate } = useI18n();
   const patchDates = useMemo(() => {
     if (!patchesBigDays) return [];
     const list = Array.isArray(patchesBigDays) ? patchesBigDays : patchesBigDays.data || [];
@@ -77,11 +88,11 @@ function WinRateChart({ data, patchesBigDays }) {
         if (Number.isNaN(date.getTime())) return null;
         return {
           dateStr: date.toISOString().split("T")[0],
-          title: p.title || p.version || `Parche ${date.toLocaleDateString("es-ES")}`,
+          title: p.title || p.version || t("heroDetail.patchFallback", { date: formatDate(date) }),
         };
       })
       .filter(Boolean);
-  }, [patchesBigDays]);
+  }, [patchesBigDays, t, formatDate]);
 
   if (!data || data.length === 0) return null;
 
@@ -169,6 +180,22 @@ function WinRateChart({ data, patchesBigDays }) {
 }
 
 export default function HeroDetail() {
+  const { t, formatNumber } = useI18n();
+  const eloLabels = {
+    all: t("heroDetail.eloAll"),
+    high: t("heroDetail.eloHigh"),
+    medium: t("heroDetail.eloMedium"),
+    low: t("heroDetail.eloLow"),
+  };
+  const heroTabs = [
+    { id: "overview", label: t("heroDetail.tabOverview") },
+    { id: "counters", label: t("heroDetail.tabCounters") },
+    { id: "synergies", label: t("heroDetail.tabSynergies") },
+    { id: "items", label: t("heroDetail.tabItems") },
+    { id: "abilities", label: t("heroDetail.tabAbilities") },
+    { id: "killdeath", label: t("heroDetail.tabKd") },
+    { id: "builds", label: t("heroDetail.tabBuilds") },
+  ];
   const { heroId } = useParams();
   const numericHeroId = Number(heroId);
   const isValidHeroId = /^\d+$/.test(heroId || "") && Number.isInteger(numericHeroId) && numericHeroId > 0;
@@ -180,6 +207,7 @@ export default function HeroDetail() {
   const [tabLoading, setTabLoading] = useState(false);
   const [compareModalOpen, setCompareModalOpen] = useState(false);
   const compareModalTransition = useModalTransition(compareModalOpen, 200);
+  const compareModalRef = useFocusTrap(compareModalOpen);
   const [compareSearch, setCompareSearch] = useState("");
   const [showWinRateChart, setShowWinRateChart] = useState(false);
 
@@ -234,7 +262,7 @@ export default function HeroDetail() {
     (opts) => getHeroCounterStats({ same_lane_filter: false, min_matches: 50, ...eloParams }, opts),
     [eloParams]
   );
-  const { data: counters } = useApi(fetchCounters, [fetchCounters, heroId], {
+  const { data: counters, loading: countersLoading } = useApi(fetchCounters, [fetchCounters, heroId], {
     enabled: isValidHeroId,
   });
 
@@ -281,11 +309,11 @@ export default function HeroDetail() {
       trackHeroView(hero.id);
       window.dispatchEvent(
         new CustomEvent("app-title-update", {
-          detail: `Detalle de héroe: ${hero.name}`,
+          detail: t("heroDetail.titlePrefix", { name: hero.name }),
         })
       );
     }
-  }, [hero, addRecentHero, trackHeroView]);
+  }, [hero, addRecentHero, trackHeroView, t]);
 
   // Track builds view when builds tab is active
   useEffect(() => {
@@ -341,7 +369,7 @@ export default function HeroDetail() {
         }
       } catch (requestError) {
         if (!cancelled) {
-          setTabError(requestError?.message || "No se pudieron cargar los datos de esta pestaña");
+          setTabError(requestError?.message || t("heroDetail.tabError"));
         }
       } finally {
         if (!cancelled) setTabLoading(false);
@@ -364,6 +392,7 @@ export default function HeroDetail() {
     fetchAbilityOrder,
     isValidHeroId,
     tabRetryKey,
+    t,
   ]);
 
   // Fetch historical win rate data from API
@@ -404,6 +433,11 @@ export default function HeroDetail() {
   useEffect(() => {
     if (!isValidHeroId) return undefined;
     const onKeyDown = (event) => {
+      if (event.key === "Escape" && compareModalOpen) {
+        event.preventDefault();
+        setCompareModalOpen(false);
+        return;
+      }
       const tag = event.target?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || event.target?.isContentEditable) {
         return;
@@ -418,7 +452,7 @@ export default function HeroDetail() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [adjacentHeroes, isValidHeroId, navigate]);
+  }, [adjacentHeroes, compareModalOpen, isValidHeroId, navigate]);
 
   const sortedCombos = useMemo(() => {
     if (!combStats) return [];
@@ -446,13 +480,13 @@ export default function HeroDetail() {
   if (!isValidHeroId) {
     return (
       <div className="page-content animate-in">
-        <Breadcrumb items={[{ label: "Héroes", to: "/heroes" }, { label: "ID no válido" }]} />
+        <Breadcrumb items={[{ label: t("nav.heroes"), to: "/heroes" }, { label: t("heroDetail.invalidId") }]} />
         <div className="empty-state" role="alert">
           <span className="empty-icon" aria-hidden="true">🔍</span>
-          <h1>Identificador de héroe no válido</h1>
-          <p>La dirección no contiene un identificador de héroe válido.</p>
+          <h1>{t("heroDetail.invalidTitle")}</h1>
+          <p>{t("heroDetail.invalidBody")}</p>
           <button className="btn btn-primary" type="button" onClick={() => navigate("/heroes")}>
-            Volver a Héroes
+            {t("heroDetail.back")}
           </button>
         </div>
       </div>
@@ -469,13 +503,13 @@ export default function HeroDetail() {
   if (!hero) {
     return (
       <div className="page-content animate-in">
-        <Breadcrumb items={[{ label: "Héroes", to: "/heroes" }, { label: "No encontrado" }]} />
+        <Breadcrumb items={[{ label: t("nav.heroes"), to: "/heroes" }, { label: t("heroDetail.missing") }]} />
         <div className="empty-state" role="alert">
           <span className="empty-icon" aria-hidden="true">🔍</span>
-          <h1>Héroe no encontrado</h1>
-          <p>No existe ningún héroe con el identificador solicitado.</p>
+          <h1>{t("heroDetail.missingTitle")}</h1>
+          <p>{t("heroDetail.missingBody")}</p>
           <button className="btn btn-primary" type="button" onClick={() => navigate("/heroes")}>
-            Volver a Héroes
+            {t("heroDetail.back")}
           </button>
         </div>
       </div>
@@ -491,18 +525,21 @@ export default function HeroDetail() {
   const avgDeaths = hasMatches ? ((Number(stats.total_deaths) || 0) / matches).toFixed(1) : "—";
   const avgAssists = hasMatches ? ((Number(stats.total_assists) || 0) / matches).toFixed(1) : "—";
   const avgNetWorth = hasMatches
-    ? Math.round((Number(stats.total_net_worth) || 0) / matches).toLocaleString()
-    : "—";
+    ? formatNumber(Math.round((Number(stats.total_net_worth) || 0) / matches))
+    : t("common.notAvailable");
   const avgDamage = hasMatches ? Math.round((Number(stats.total_player_damage) || 0) / matches) : 0;
   const avgLastHits = hasMatches ? Math.round((Number(stats.total_last_hits) || 0) / matches) : 0;
   const shotsHit = Number(stats?.total_shots_hit) || 0;
   const shotsMissed = Number(stats?.total_shots_missed) || 0;
   const totalShots = shotsHit + shotsMissed;
   const accuracy = totalShots > 0 ? Math.round((shotsHit / totalShots) * 100) : 0;
-  const totalHeroMatches = Array.isArray(heroStats)
-    ? heroStats.reduce((sum, entry) => sum + (Number(entry.matches) || 0), 0)
-    : 0;
-  const pickRate = stats && totalHeroMatches > 0 ? (stats.matches / totalHeroMatches) * 100 : null;
+  const totalHeroMatches = asArray(heroStats).reduce(
+    (sum, entry) => sum + (Number(entry.matches) || 0),
+    0
+  );
+  const approxTotalGames = totalHeroMatches / 12;
+  const pickRate =
+    stats && approxTotalGames > 0 ? (Number(stats.matches) / approxTotalGames) * 100 : null;
   const heroRole = getHeroRole(hero.name);
   const roleLabel = getHeroRoleLabel(heroRole);
 
@@ -530,41 +567,41 @@ export default function HeroDetail() {
       : null;
   const tacticalNotes = [
     {
-      label: "Rol",
+      label: t("common.role"),
       value: roleLabel,
       tone: "cyan",
       detail:
         heroRole === "carries"
-          ? "Escala con farm y peleas extendidas"
+          ? t("heroDetail.scalesFarm")
           : heroRole === "tanks"
-            ? "Absorbe presión y abre espacio"
+            ? t("heroDetail.absorb")
             : heroRole === "supports"
-              ? "Habilita aliados y control del mapa"
+              ? t("heroDetail.enablesAllies")
               : heroRole === "assassins"
-                ? "Castiga objetivos aislados"
-                : "Se adapta al draft",
+                ? t("heroDetail.punishes")
+                : t("heroDetail.adapts"),
     },
     {
-      label: "Ritmo",
-      value: winRate >= 52 ? "Favor meta" : winRate >= 48 ? "Estable" : "Exigente",
+      label: t("heroDetail.tempo"),
+      value: winRate >= 52 ? t("heroDetail.metaFav") : winRate >= 48 ? t("heroDetail.stable") : t("heroDetail.demanding"),
       tone: winRate >= 52 ? "green" : winRate >= 48 ? "amber" : "red",
       detail:
         winRate >= 52
-          ? "Puedes priorizarlo temprano en draft"
+          ? t("heroDetail.draftEarly")
           : winRate >= 48
-            ? "Depende más del matchup que del meta"
-            : "Necesita buen draft y ejecución limpia",
+            ? t("heroDetail.matchupMeta")
+            : t("heroDetail.needsDraft"),
     },
     {
-      label: "Riesgo",
-      value: Number(avgDeaths) <= 5 ? "Controlado" : Number(avgDeaths) <= 7 ? "Medio" : "Alto",
+      label: t("heroDetail.risk"),
+      value: Number(avgDeaths) <= 5 ? t("heroDetail.riskControlled") : Number(avgDeaths) <= 7 ? t("heroDetail.riskMedium") : t("heroDetail.riskHigh"),
       tone: Number(avgDeaths) <= 5 ? "green" : Number(avgDeaths) <= 7 ? "amber" : "red",
       detail:
         Number(avgDeaths) <= 5
-          ? "Buen margen para jugar objetivos"
+          ? t("heroDetail.roomObjectives")
           : Number(avgDeaths) <= 7
-            ? "Evita perseguir sin visión"
-            : "Castigan mucho sus errores de posición",
+            ? t("heroDetail.avoidChase")
+            : t("heroDetail.punish"),
     },
   ];
 
@@ -586,9 +623,9 @@ export default function HeroDetail() {
     try {
       const url = window.location.href;
       await navigator.clipboard.writeText(url);
-      success("Enlace copiado al portapapeles");
+      success(t("heroDetail.copied"));
     } catch {
-      error("No se pudo copiar el enlace");
+      error(t("heroDetail.copyFail"));
     }
   };
 
@@ -598,7 +635,7 @@ export default function HeroDetail() {
 
   const handleCompareSelect = (compareHeroId) => {
     if (compareHeroId === parseInt(heroId)) {
-      error("No puedes comparar un héroe consigo mismo");
+      error(t("compare.self"));
       return;
     }
     navigate(`/compare?heroes=${heroId},${compareHeroId}`);
@@ -607,7 +644,7 @@ export default function HeroDetail() {
   return (
     <div className="page-content animate-in">
       {/* Hero Header */}
-      <Breadcrumb items={[{ label: "Héroes", to: "/heroes" }, { label: hero.name }]} />
+      <Breadcrumb items={[{ label: t("nav.heroes"), to: "/heroes" }, { label: hero.name }]} />
       <div
         className="hero-detail-header"
         style={{ "--hero-detail-bg": heroImageUrl ? `url(${heroImageUrl})` : "none" }}
@@ -615,9 +652,9 @@ export default function HeroDetail() {
         <div className="hero-detail-actions">
           <div className="hero-detail-nav">
             <button className="btn btn-ghost" type="button" onClick={() => navigate("/heroes")}>
-              ← Volver
+              {t("heroDetail.backShort")}
             </button>
-            <div className="hero-adjacent-nav" role="navigation" aria-label="Héroes adyacentes">
+            <div className="hero-adjacent-nav" role="navigation" aria-label={t("heroDetail.adjacent")}>
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
@@ -628,16 +665,16 @@ export default function HeroDetail() {
                 }
                 title={
                   adjacentHeroes.prev
-                    ? `Anterior: ${adjacentHeroes.prev.name} (←)`
-                    : "No hay héroe anterior"
+                    ? t("heroDetail.prevNamed", { name: adjacentHeroes.prev.name })
+                    : t("heroDetail.noPrev")
                 }
                 aria-label={
                   adjacentHeroes.prev
-                    ? `Ir a ${adjacentHeroes.prev.name}`
-                    : "No hay héroe anterior"
+                    ? t("heroDetail.goTo", { name: adjacentHeroes.prev.name })
+                    : t("heroDetail.noPrev")
                 }
               >
-                ‹ {adjacentHeroes.prev?.name || "—"}
+                ‹ {adjacentHeroes.prev?.name || t("common.notAvailable")}
               </button>
               <button
                 type="button"
@@ -649,16 +686,16 @@ export default function HeroDetail() {
                 }
                 title={
                   adjacentHeroes.next
-                    ? `Siguiente: ${adjacentHeroes.next.name} (→)`
-                    : "No hay héroe siguiente"
+                    ? t("heroDetail.nextNamed", { name: adjacentHeroes.next.name })
+                    : t("heroDetail.noNext")
                 }
                 aria-label={
                   adjacentHeroes.next
-                    ? `Ir a ${adjacentHeroes.next.name}`
-                    : "No hay héroe siguiente"
+                    ? t("heroDetail.goTo", { name: adjacentHeroes.next.name })
+                    : t("heroDetail.noNext")
                 }
               >
-                {adjacentHeroes.next?.name || "—"} ›
+                {adjacentHeroes.next?.name || t("common.notAvailable")} ›
               </button>
             </div>
           </div>
@@ -667,28 +704,28 @@ export default function HeroDetail() {
               value={eloFilter}
               onChange={(e) => handleEloChange(e.target.value)}
               className="elo-select"
-              aria-label="Filtrar por Elo"
+              aria-label={t("heroDetail.filterElo")}
             >
-              <option value="all">Meta Global (Todos)</option>
-              <option value="high">Elo Alto (Obelisk+)</option>
-              <option value="medium">Elo Medio (Ritualist-Archon)</option>
-              <option value="low">Elo Bajo (Initiate-Arcanist)</option>
+              <option value="all">{t("heroDetail.eloAll")}</option>
+              <option value="high">{t("heroDetail.eloHigh")}</option>
+              <option value="medium">{t("heroDetail.eloMedium")}</option>
+              <option value="low">{t("heroDetail.eloLow")}</option>
             </select>
             <button
               type="button"
               className="btn btn-ghost btn-sm"
               onClick={handleCompareClick}
-              title="Comparar con otro héroe"
+              title={t("heroDetail.compare")}
             >
-              ⚖️ Comparar
+              {t("heroDetail.compareBtn")}
             </button>
             <button
               type="button"
               className="btn btn-ghost btn-sm"
               onClick={handleCopyLink}
-              title="Copiar enlace"
+              title={t("heroDetail.copyLink")}
             >
-              🔗 Copiar enlace
+              {t("heroDetail.copyLinkBtn")}
             </button>
           </div>
         </div>
@@ -714,40 +751,40 @@ export default function HeroDetail() {
             <p className="hero-tier-desc">{tier.description}</p>
             <div className="hero-detail-quick-stats">
               <div className="quick-stat">
-                <span className="quick-stat-label">Tasa de victoria</span>
+                <span className="quick-stat-label">{t("common.winRate")}</span>
                 <WinRateIndicator winRate={winRate} size="lg" />
               </div>
               <div className="quick-stat">
-                <span className="quick-stat-label">KDA</span>
+                <span className="quick-stat-label">{t("common.kda")}</span>
                 <span className="quick-stat-value">
                   {avgKills}/{avgDeaths}/{avgAssists}
                 </span>
               </div>
               <div className="quick-stat">
-                <span className="quick-stat-label">Partidas</span>
-                <span className="quick-stat-value">{stats?.matches?.toLocaleString() || "—"}</span>
+                <span className="quick-stat-label">{t("common.matches")}</span>
+                <span className="quick-stat-value">{formatNumber(stats?.matches)}</span>
               </div>
               <div className="quick-stat">
-                <span className="quick-stat-label">Patrimonio medio</span>
+                <span className="quick-stat-label">{t("heroDetail.avgNetWorth")}</span>
                 <span className="quick-stat-value">{avgNetWorth}</span>
               </div>
               <div className="quick-stat">
-                <span className="quick-stat-label">Tasa de selección</span>
+                <span className="quick-stat-label">{t("heroDetail.pickRate")}</span>
                 <span className="quick-stat-value">{formatPercent(pickRate)}</span>
               </div>
             </div>
           </div>
           <div className="hero-detail-status-panel">
             <div className="status-panel-row">
-              <span>Filtro</span>
-              <strong>{ELO_LABELS[eloFilter]}</strong>
+              <span>{t("heroDetail.filter")}</span>
+              <strong>{eloLabels[eloFilter]}</strong>
             </div>
             <div className="status-panel-row">
-              <span>Muestra</span>
-              <strong>{stats?.matches?.toLocaleString() || "—"}</strong>
+              <span>{t("heroDetail.sample")}</span>
+              <strong>{formatNumber(stats?.matches)}</strong>
             </div>
             <div className="status-panel-row">
-              <span>Spread</span>
+              <span>{t("heroDetail.spread")}</span>
               <strong>{formatPercent(matchupSpread)}</strong>
             </div>
           </div>
@@ -755,8 +792,8 @@ export default function HeroDetail() {
       </div>
 
       {/* Tabs */}
-      <div className="tabs" role="tablist" aria-label="Secciones del héroe">
-        {HERO_TABS.map((tab) => (
+      <div className="tabs" role="tablist" aria-label={t("heroDetail.sections")}>
+        {heroTabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
@@ -768,25 +805,25 @@ export default function HeroDetail() {
             className={`tab ${activeTab === tab.id ? "active" : ""}`}
             onClick={() => handleTabChange(tab.id)}
             onKeyDown={(event) => {
-              const currentIndex = HERO_TABS.findIndex((entry) => entry.id === activeTab);
+              const currentIndex = heroTabs.findIndex((entry) => entry.id === activeTab);
               if (event.key === "ArrowRight") {
                 event.preventDefault();
-                const next = HERO_TABS[(currentIndex + 1) % HERO_TABS.length];
+                const next = heroTabs[(currentIndex + 1) % heroTabs.length];
                 handleTabChange(next.id);
               } else if (event.key === "ArrowLeft") {
                 event.preventDefault();
-                const prev = HERO_TABS[(currentIndex - 1 + HERO_TABS.length) % HERO_TABS.length];
+                const prev = heroTabs[(currentIndex - 1 + heroTabs.length) % heroTabs.length];
                 handleTabChange(prev.id);
               } else if (event.key === "Home") {
                 event.preventDefault();
-                handleTabChange(HERO_TABS[0].id);
+                handleTabChange(heroTabs[0].id);
               } else if (event.key === "End") {
                 event.preventDefault();
-                handleTabChange(HERO_TABS[HERO_TABS.length - 1].id);
+                handleTabChange(heroTabs[heroTabs.length - 1].id);
               }
             }}
             disabled={tabLoading}
-            aria-label={`Ver ${tab.label}`}
+            aria-label={t("heroDetail.viewTab", { label: tab.label })}
           >
             {tabLoading && activeTab === tab.id ? (
               <span className="tab-spinner" aria-hidden="true" />
@@ -805,7 +842,7 @@ export default function HeroDetail() {
             type="button"
             onClick={() => setTabRetryKey((value) => value + 1)}
           >
-            Reintentar
+            {t("common.retry")}
           </button>
         </div>
       )}
@@ -820,8 +857,8 @@ export default function HeroDetail() {
         >
           <div className="hero-playbook">
             <div className="hero-playbook-main">
-              <span className="section-kicker">Lectura rápida</span>
-              <h2>Plan de partida con {hero.name}</h2>
+              <span className="section-kicker">{t("heroDetail.quickRead")}</span>
+              <h2>{t("heroDetail.planWith", { name: hero.name })}</h2>
               <div className="tactical-note-grid">
                 {tacticalNotes.map((note) => (
                   <div key={note.label} className={`tactical-note tactical-note-${note.tone}`}>
@@ -841,7 +878,7 @@ export default function HeroDetail() {
                 }
                 disabled={!hardestCounter}
               >
-                <span className="matchup-summary-label">Evitar draft contra</span>
+                <span className="matchup-summary-label">{t("heroDetail.avoidDraft")}</span>
                 <div className="matchup-summary-content">
                   {hardestCounterHero && (
                     <ImageWithFallback
@@ -853,7 +890,7 @@ export default function HeroDetail() {
                   )}
                   <div>
                     <span className="matchup-summary-hero">
-                      {hardestCounterHero?.name || "Sin datos"}
+                      {hardestCounterHero?.name || t("heroDetail.noData")}
                     </span>
                     <span className="matchup-summary-value">
                       {formatPercent(hardestCounterWinRate)} WR
@@ -868,7 +905,7 @@ export default function HeroDetail() {
                 }
                 disabled={!bestMatchup}
               >
-                <span className="matchup-summary-label">Buscar duelo contra</span>
+                <span className="matchup-summary-label">{t("heroDetail.seekDuel")}</span>
                 <div className="matchup-summary-content">
                   {bestMatchupHero && (
                     <ImageWithFallback
@@ -880,7 +917,7 @@ export default function HeroDetail() {
                   )}
                   <div>
                     <span className="matchup-summary-hero">
-                      {bestMatchupHero?.name || "Sin datos"}
+                      {bestMatchupHero?.name || t("heroDetail.noData")}
                     </span>
                     <span className="matchup-summary-value">
                       {formatPercent(bestMatchupWinRate)} WR
@@ -892,49 +929,49 @@ export default function HeroDetail() {
           </div>
           <div className="hero-overview-grid">
             <div className="glass-card">
-              <h3>Estadísticas clave</h3>
+              <h3>{t("heroDetail.keyStats")}</h3>
               <div className="stats-detail-list">
                 <StatBar
-                  label="Tasa de victoria"
+                  label={t("common.winRate")}
                   value={winRate}
                   maxValue={100}
                   color={winRate >= 50 ? "green" : "red"}
                   suffix="%"
-                  tooltip="Porcentaje de partidas ganadas"
+                  tooltip={t("heroDetail.wrTooltip")}
                 />
                 <StatBar
-                  label="Daño medio"
+                  label={t("heroDetail.avgDamage")}
                   value={avgDamage}
                   maxValue={80000}
                   color="amber"
                   suffix=""
-                  tooltip="Daño promedio infligido por partida"
+                  tooltip={t("heroDetail.dmgTooltip")}
                 />
                 <StatBar
-                  label="Últimos golpes"
+                  label={t("heroDetail.lastHits")}
                   value={avgLastHits}
                   maxValue={300}
                   color="cyan"
                   suffix=""
-                  tooltip="Creeps de último hit promedio por partida"
+                  tooltip={t("heroDetail.lhTooltip")}
                 />
                 <StatBar
-                  label="Precisión"
+                  label={t("heroDetail.accuracy")}
                   value={accuracy}
                   maxValue={100}
                   color="amber"
                   suffix="%"
-                  tooltip="Porcentaje de tiros acertados"
+                  tooltip={t("heroDetail.accTooltip")}
                 />
               </div>
             </div>
             <div className="glass-card">
               <div className="hero-card-heading">
-                <h3>Evolución de win rate</h3>
+                <h3>{t("heroDetail.wrEvolution")}</h3>
                 <button
                   className="btn btn-ghost btn-sm"
                   onClick={() => setShowWinRateChart(!showWinRateChart)}
-                  title={showWinRateChart ? "Ocultar gráfico" : "Mostrar gráfico"}
+                  title={showWinRateChart ? t("heroDetail.hideChart") : t("heroDetail.showChart")}
                 >
                   {showWinRateChart ? "🔽" : "🔼"}
                 </button>
@@ -943,35 +980,37 @@ export default function HeroDetail() {
                 <div className="win-rate-chart-container">
                   {historyLoading ? (
                     <div className="chart-placeholder">
-                      <LoadingSpinner size={24} text="Cargando historial..." />
+                      <LoadingSpinner size={24} text={t("heroDetail.loadingHistory")} />
                     </div>
                   ) : historyError ? (
                     <div className="chart-placeholder">
-                      <p style={{ color: "var(--accent-red)" }}>No se pudo cargar el historial</p>
+                      <p style={{ color: "var(--accent-red)" }}>{t("heroDetail.historyFail")}</p>
                     </div>
                   ) : winRateHistory && winRateHistory.length > 0 ? (
                     <>
                       <WinRateChart data={winRateHistory} patchesBigDays={patchesBigDays} />
                       <div className="chart-legend">
-                        <span>Últimos 30 días</span>
-                        <span className="chart-current">Actual: {formatPercent(winRate)}</span>
+                        <span>{t("heroDetail.last30")}</span>
+                        <span className="chart-current">
+                          {t("heroDetail.currentWr", { pct: formatPercent(winRate) })}
+                        </span>
                       </div>
                     </>
                   ) : (
                     <div className="chart-placeholder">
-                      <p>No hay datos históricos disponibles para este héroe</p>
+                      <p>{t("heroDetail.noHistory")}</p>
                     </div>
                   )}
                 </div>
               )}
               {!showWinRateChart && (
                 <div className="chart-placeholder">
-                  <p>Historial listo para revisar cuando necesites contexto de parche.</p>
+                  <p>{t("heroDetail.chartReady")}</p>
                 </div>
               )}
             </div>
             <div className="glass-card">
-              <h3>Notas de coaching</h3>
+              <h3>{t("heroDetail.coachingNotes")}</h3>
               <div className="coaching-tips-list">
                 {generateCounterTips(hero.name, heroCounters, heroMap)
                   .slice(0, 4)
@@ -982,27 +1021,31 @@ export default function HeroDetail() {
                     </div>
                   ))}
                 {heroCounters.length === 0 && (
-                  <p style={{ color: "var(--text-muted)" }}>Cargando datos de matchups...</p>
+                  <p style={{ color: "var(--text-muted)" }}>
+                    {countersLoading
+                      ? t("heroDetail.loadingMatchups")
+                      : t("heroDetail.noMatchups")}
+                  </p>
                 )}
               </div>
             </div>
             <div className="glass-card">
-              <h3>Perfil de rendimiento</h3>
+              <h3>{t("heroDetail.perfProfile")}</h3>
               <div className="performance-grid">
                 <div>
-                  <span>Daño</span>
+                  <span>{t("heroDetail.damage")}</span>
                   <strong>{formatCompactNumber(avgDamage)}</strong>
                 </div>
                 <div>
-                  <span>Farm</span>
+                  <span>{t("heroDetail.farm")}</span>
                   <strong>{formatCompactNumber(avgLastHits)}</strong>
                 </div>
                 <div>
-                  <span>Precisión</span>
+                  <span>{t("heroDetail.accuracy")}</span>
                   <strong>{accuracy}%</strong>
                 </div>
                 <div>
-                  <span>KDA</span>
+                  <span>{t("common.kda")}</span>
                   <strong>
                     {avgKills}/{avgDeaths}/{avgAssists}
                   </strong>
@@ -1022,7 +1065,7 @@ export default function HeroDetail() {
         >
           <div className="counters-grid">
             <div className="glass-card">
-              <h3>⚠️ Peores Matchups (Counter te)</h3>
+              <h3>{t("heroDetail.worstMatchups")}</h3>
               <div className="matchup-list">
                 {hardCounters.map((c, i) => {
                   const wr = getRecordWinRate(c);
@@ -1040,7 +1083,7 @@ export default function HeroDetail() {
                         className="matchup-row-img"
                       />
                       <span className="matchup-name">
-                        {enemyHero?.name || `Héroe #${c.enemy_hero_id}`}
+                        {enemyHero?.name || t("common.unknownHero", { id: c.enemy_hero_id })}
                       </span>
                       <StatBar
                         value={wr || 0}
@@ -1050,18 +1093,22 @@ export default function HeroDetail() {
                         showValue={true}
                       />
                       <span className="matchup-games">
-                        {getMatchCount(c).toLocaleString()} partidas
+                        {t("heroDetail.matchesCount", { count: formatNumber(getMatchCount(c)) })}
                       </span>
                     </div>
                   );
                 })}
                 {hardCounters.length === 0 && (
-                  <p style={{ color: "var(--text-muted)" }}>Cargando...</p>
+                  <p style={{ color: "var(--text-muted)" }}>
+                    {countersLoading
+                      ? t("heroDetail.loadingCounters")
+                      : t("heroDetail.noCounters")}
+                  </p>
                 )}
               </div>
             </div>
             <div className="glass-card">
-              <h3>✅ Mejores Matchups</h3>
+              <h3>{t("heroDetail.bestMatchups")}</h3>
               <div className="matchup-list">
                 {easyMatchups.map((c, i) => {
                   const wr = getRecordWinRate(c);
@@ -1079,7 +1126,7 @@ export default function HeroDetail() {
                         className="matchup-row-img"
                       />
                       <span className="matchup-name">
-                        {enemyHero?.name || `Héroe #${c.enemy_hero_id}`}
+                        {enemyHero?.name || t("common.unknownHero", { id: c.enemy_hero_id })}
                       </span>
                       <StatBar
                         value={wr || 0}
@@ -1089,7 +1136,7 @@ export default function HeroDetail() {
                         showValue={true}
                       />
                       <span className="matchup-games">
-                        {getMatchCount(c).toLocaleString()} partidas
+                        {t("heroDetail.matchesCount", { count: formatNumber(getMatchCount(c)) })}
                       </span>
                     </div>
                   );
@@ -1109,9 +1156,9 @@ export default function HeroDetail() {
         >
           <div className="counters-grid">
             <div className="glass-card">
-              <h3>🤝 Sinergias Individuales</h3>
+              <h3>{t("heroDetail.soloSynergies")}</h3>
               <p style={{ marginBottom: "var(--space-md)", fontSize: "0.85rem" }}>
-                Héroes que funcionan mejor como aliados en tu equipo.
+                {t("heroDetail.synergyIntro")}
               </p>
               <div className="matchup-list">
                 {sortedSynergies.map((s, i) => {
@@ -1130,7 +1177,9 @@ export default function HeroDetail() {
                         fallbackIcon="🛡️"
                         className="matchup-row-img"
                       />
-                      <span className="matchup-name">{partner?.name || `Héroe #${partnerId}`}</span>
+                      <span className="matchup-name">
+                        {partner?.name || t("common.unknownHero", { id: partnerId })}
+                      </span>
                       <StatBar
                         value={wr || 0}
                         maxValue={100}
@@ -1139,21 +1188,25 @@ export default function HeroDetail() {
                         showValue={true}
                       />
                       <span className="matchup-games">
-                        {getMatchCount(s).toLocaleString()} partidas
+                        {t("heroDetail.matchesCount", { count: formatNumber(getMatchCount(s)) })}
                       </span>
                     </div>
                   );
                 })}
                 {sortedSynergies.length === 0 && (
-                  <p style={{ color: "var(--text-muted)" }}>Cargando datos de sinergias...</p>
+                  <p style={{ color: "var(--text-muted)" }}>
+                    {tabLoading || synergies == null
+                      ? t("heroDetail.loadingSynergies")
+                      : t("heroDetail.noSynergies")}
+                  </p>
                 )}
               </div>
             </div>
 
             <div className="glass-card">
-              <h3>🔥 Duplas Más Letales (Combos de Héroes)</h3>
+              <h3>{t("heroDetail.lethalDuos")}</h3>
               <p style={{ marginBottom: "var(--space-md)", fontSize: "0.85rem" }}>
-                Combinaciones de dos héroes que logran el mayor win rate acumulado.
+                {t("heroDetail.lethalDuosBody")}
               </p>
               <div className="matchup-list">
                 {sortedCombos.map((c, i) => {
@@ -1181,7 +1234,7 @@ export default function HeroDetail() {
                         />
                       </div>
                       <span className="matchup-name">
-                        {hero.name} + {partner?.name || `Héroe #${partnerId}`}
+                        {hero.name} + {partner?.name || t("common.unknownHero", { id: partnerId })}
                       </span>
                       <StatBar
                         value={wr || 0}
@@ -1191,18 +1244,20 @@ export default function HeroDetail() {
                         showValue={true}
                       />
                       <span className="matchup-games">
-                        {getMatchCount(c).toLocaleString()} partidas
+                        {t("heroDetail.matchesCount", { count: formatNumber(getMatchCount(c)) })}
                       </span>
                     </div>
                   );
                 })}
                 {combStats && sortedCombos.length === 0 && (
                   <p style={{ color: "var(--text-muted)" }}>
-                    No hay datos suficientes para combos.
+                    {t("heroDetail.noComboData")}
                   </p>
                 )}
                 {!combStats && (
-                  <p style={{ color: "var(--text-muted)" }}>Cargando datos de combos...</p>
+                  <p style={{ color: "var(--text-muted)" }}>
+                    {tabLoading ? t("heroDetail.loadingCombos") : t("heroDetail.noCombos")}
+                  </p>
                 )}
               </div>
             </div>
@@ -1219,17 +1274,17 @@ export default function HeroDetail() {
         >
           <div className="counters-grid">
             <div className="glass-card">
-              <h3>🛒 Mejores Ítems por Tasa de victoria</h3>
+              <h3>{t("heroDetail.bestItems")}</h3>
               <p style={{ marginBottom: "var(--space-md)", fontSize: "0.85rem" }}>
-                Ítems con mayor porcentaje de victoria cuando se compran con este héroe.
+                {t("heroDetail.bestItemsBody")}
               </p>
               <table className="data-table">
                 <thead>
                   <tr>
                     <th>#</th>
-                    <th>Ítem</th>
-                    <th>Tasa de victoria</th>
-                    <th>Partidas</th>
+                    <th>{t("common.item")}</th>
+                    <th>{t("common.winRate")}</th>
+                    <th>{t("common.matches")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1248,7 +1303,7 @@ export default function HeroDetail() {
                               className="item-table-icon"
                             />
                             <span className={getItemCategory(itemInfo)}>
-                              {itemInfo?.name || `Item #${item.item_id}`}
+                              {itemInfo?.name || t("heroDetail.unknownItem", { id: item.item_id })}
                             </span>
                           </div>
                         </td>
@@ -1256,7 +1311,7 @@ export default function HeroDetail() {
                           <WinRateIndicator winRate={wr || 0} size="sm" />
                         </td>
                         <td style={{ color: "var(--text-muted)" }}>
-                          {getMatchCount(item).toLocaleString()}
+                          {formatNumber(getMatchCount(item))}
                         </td>
                       </tr>
                     );
@@ -1265,23 +1320,25 @@ export default function HeroDetail() {
               </table>
               {sortedItems.length === 0 && (
                 <p style={{ color: "var(--text-muted)", padding: "20px" }}>
-                  Cargando datos de ítems...
+                  {tabLoading || itemStats == null
+                    ? t("heroDetail.loadingItems")
+                    : t("heroDetail.noItems")}
                 </p>
               )}
             </div>
 
             <div className="glass-card">
-              <h3>⚡ Sinergias Cruzadas (Combos de 2 Ítems)</h3>
+              <h3>{t("heroDetail.crossSynergy")}</h3>
               <p style={{ marginBottom: "var(--space-md)", fontSize: "0.85rem" }}>
-                Pares de ítems comprados en la misma partida con mayor rendimiento.
+                {t("heroDetail.crossSynergyBody")}
               </p>
               <table className="data-table">
                 <thead>
                   <tr>
                     <th>#</th>
-                    <th>Combo de Ítems</th>
-                    <th>Tasa de victoria</th>
-                    <th>Partidas</th>
+                    <th>{t("heroDetail.itemCombo")}</th>
+                    <th>{t("common.winRate")}</th>
+                    <th>{t("common.matches")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1313,10 +1370,10 @@ export default function HeroDetail() {
                             </div>
                             <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
                               <span className={getItemCategory(item1)}>
-                                {item1?.name || `Item #${id1}`}
+                                {item1?.name || t("heroDetail.unknownItem", { id: id1 })}
                               </span>
                               <span className={getItemCategory(item2)}>
-                                {item2?.name || `Item #${id2}`}
+                                {item2?.name || t("heroDetail.unknownItem", { id: id2 })}
                               </span>
                             </div>
                           </div>
@@ -1325,7 +1382,7 @@ export default function HeroDetail() {
                           <WinRateIndicator winRate={wr || 0} size="sm" />
                         </td>
                         <td style={{ color: "var(--text-muted)" }}>
-                          {getMatchCount(perm).toLocaleString()}
+                          {formatNumber(getMatchCount(perm))}
                         </td>
                       </tr>
                     );
@@ -1334,12 +1391,14 @@ export default function HeroDetail() {
               </table>
               {itemPermStats && sortedItemPerms.length === 0 && (
                 <p style={{ color: "var(--text-muted)", padding: "20px" }}>
-                  No hay datos suficientes para combos de ítems.
+                  {t("heroDetail.noItemCombos")}
                 </p>
               )}
               {!itemPermStats && (
                 <p style={{ color: "var(--text-muted)", padding: "20px" }}>
-                  Cargando sinergias cruzadas...
+                  {tabLoading
+                    ? t("heroDetail.loadingCross")
+                    : t("heroDetail.noItemCombos")}
                 </p>
               )}
             </div>
@@ -1355,28 +1414,30 @@ export default function HeroDetail() {
           aria-labelledby="hero-tab-abilities"
         >
           <div className="glass-card">
-            <h3>🔮 Orden de Habilidades Óptimo</h3>
+            <h3>{t("heroDetail.abilityOrder")}</h3>
             <p style={{ marginBottom: "var(--space-md)", fontSize: "0.85rem" }}>
-              Orden de habilidades con mayor win rate basado en datos estadísticos.
+              {t("heroDetail.abilityOrderBody")}
             </p>
             {bestAbilityOrder ? (
               <div className="ability-order-section">
                 <div className="ability-order-result">
-                  <div className="ability-order-label">Mejor orden encontrado</div>
+                  <div className="ability-order-label">{t("heroDetail.bestOrder")}</div>
                   <div className="ability-order-sequence">
                     {bestAbilityOrder.order.map((abilityId, i) => {
-                      const abilityInfo = itemMap[abilityId];
+                      const abilityInfo = resolveAbility(hero, itemMap, abilityId);
                       return (
                         <div key={i} className="ability-order-step">
-                          <span className="ability-order-level">Nivel {i + 1}</span>
+                          <span className="ability-order-level">
+                            {t("heroDetail.levelN", { n: i + 1 })}
+                          </span>
                           <ImageWithFallback
                             src={abilityInfo?.icon_url || getHeroIconUrl(hero)}
-                            alt={abilityInfo?.name || `Ability #${abilityId}`}
+                            alt={abilityInfo?.name || t("heroDetail.unknownAbility", { id: abilityId })}
                             fallbackIcon="🔮"
                             className="ability-order-icon"
                           />
                           <span className="ability-order-name">
-                            {abilityInfo?.name || `Habilidad #${abilityId}`}
+                            {abilityInfo?.name || t("heroDetail.abilityN", { id: abilityId })}
                           </span>
                         </div>
                       );
@@ -1390,7 +1451,9 @@ export default function HeroDetail() {
                       className="ability-matches"
                       style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}
                     >
-                      {bestAbilityOrder.matches.toLocaleString()} partidas
+                      {t("heroDetail.matchesCount", {
+                        count: formatNumber(bestAbilityOrder.matches),
+                      })}
                     </span>
                   </div>
                 </div>
@@ -1400,9 +1463,9 @@ export default function HeroDetail() {
                 <thead>
                   <tr>
                     <th>#</th>
-                    <th>Orden de Habilidades</th>
-                    <th>Tasa de victoria</th>
-                    <th>Partidas</th>
+                    <th>{t("heroDetail.abilityOrder")}</th>
+                    <th>{t("common.winRate")}</th>
+                    <th>{t("common.matches")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1414,7 +1477,7 @@ export default function HeroDetail() {
                         <td>
                           <div className="ability-order-list">
                             {entry.abilities.map((abilityId, j) => {
-                              const abilityInfo = itemMap[abilityId];
+                              const abilityInfo = resolveAbility(hero, itemMap, abilityId);
                               return (
                                 <span key={j} className="ability-badge-premium">
                                   <ImageWithFallback
@@ -1436,7 +1499,7 @@ export default function HeroDetail() {
                           <WinRateIndicator winRate={parseFloat(wr)} size="sm" />
                         </td>
                         <td style={{ color: "var(--text-muted)" }}>
-                          {entry.matches.toLocaleString()}
+                          {formatNumber(entry.matches)}
                         </td>
                       </tr>
                     );
@@ -1445,7 +1508,9 @@ export default function HeroDetail() {
               </table>
             ) : (
               <p style={{ color: "var(--text-muted)", padding: "20px" }}>
-                Cargando datos de ability order...
+                {tabLoading || abilityOrder == null
+                  ? t("heroDetail.loadingAbility")
+                  : t("heroDetail.noAbilityOrder")}
               </p>
             )}
           </div>
@@ -1460,9 +1525,9 @@ export default function HeroDetail() {
           aria-labelledby="hero-tab-builds"
         >
           <div className="glass-card">
-            <h3>📋 Builds Populares</h3>
+            <h3>{t("heroDetail.popularBuilds")}</h3>
             <p style={{ marginBottom: "var(--space-md)", fontSize: "0.85rem" }}>
-              Builds creados por la comunidad ordenados por favoritos.
+              {t("heroDetail.popularBuildsBody")}
             </p>
             <div className="builds-list">
               {asArray(builds).length > 0 ? (
@@ -1471,14 +1536,14 @@ export default function HeroDetail() {
                   return (
                     <div key={i} className="build-card">
                       <div className="build-header">
-                        <h4>{build.hero_build?.name || "Build sin nombre"}</h4>
+                        <h4>{build.hero_build?.name || t("heroDetail.unnamedBuild")}</h4>
                         <div className="build-meta">
                           {build.num_favorites > 0 && (
                             <span className="badge badge-weapon">⭐ {build.num_favorites}</span>
                           )}
                           {build.num_weekly_favorites > 0 && (
                             <span className="badge badge-spirit">
-                              🔥 {build.num_weekly_favorites}/sem
+                              🔥 {t("heroDetail.weeklyFav", { count: formatNumber(build.num_weekly_favorites) })}
                             </span>
                           )}
                         </div>
@@ -1513,7 +1578,11 @@ export default function HeroDetail() {
                   );
                 })
               ) : (
-                <p style={{ color: "var(--text-muted)" }}>Cargando builds...</p>
+                <p style={{ color: "var(--text-muted)" }}>
+                  {tabLoading || builds == null
+                    ? t("heroDetail.loadingBuilds")
+                    : t("heroDetail.noPopularBuilds")}
+                </p>
               )}
             </div>
           </div>
@@ -1529,14 +1598,14 @@ export default function HeroDetail() {
           aria-labelledby="hero-tab-killdeath"
         >
           <div className="glass-card">
-            <h3>⚔️ Estadísticas de Kills/Deaths</h3>
+            <h3>{t("heroDetail.kdTitle")}</h3>
             <p style={{ marginBottom: "var(--space-md)", fontSize: "0.85rem" }}>
-              Análisis de matchups de kills y deaths contra otros héroes.
+              {t("heroDetail.kdBody")}
             </p>
             {killDeathStats && killDeathStats.length > 0 ? (
               <div className="kill-death-grid">
                 <div className="kd-section">
-                  <h4>🎯 Más Kills Contra</h4>
+                  <h4>{t("heroDetail.mostKills")}</h4>
                   <div className="kd-list">
                     {[...killDeathStats]
                       .sort((a, b) => b.kills - a.kills)
@@ -1552,16 +1621,18 @@ export default function HeroDetail() {
                               className="kd-hero-img"
                             />
                             <span className="kd-hero-name">
-                              {enemyHero?.name || `Héroe #${stat.enemy_hero_id}`}
+                              {enemyHero?.name || t("common.unknownHero", { id: stat.enemy_hero_id })}
                             </span>
-                            <span className="kd-value kills">{stat.kills} kills</span>
+                            <span className="kd-value kills">
+                              {t("heroDetail.killsCount", { count: formatNumber(stat.kills) })}
+                            </span>
                           </div>
                         );
                       })}
                   </div>
                 </div>
                 <div className="kd-section">
-                  <h4>💀 Más Deaths Por</h4>
+                  <h4>{t("heroDetail.mostDeaths")}</h4>
                   <div className="kd-list">
                     {[...killDeathStats]
                       .sort((a, b) => b.deaths - a.deaths)
@@ -1577,16 +1648,18 @@ export default function HeroDetail() {
                               className="kd-hero-img"
                             />
                             <span className="kd-hero-name">
-                              {enemyHero?.name || `Héroe #${stat.enemy_hero_id}`}
+                              {enemyHero?.name || t("common.unknownHero", { id: stat.enemy_hero_id })}
                             </span>
-                            <span className="kd-value deaths">{stat.deaths} deaths</span>
+                            <span className="kd-value deaths">
+                              {t("heroDetail.deathsCount", { count: formatNumber(stat.deaths) })}
+                            </span>
                           </div>
                         );
                       })}
                   </div>
                 </div>
                 <div className="kd-section">
-                  <h4>📊 Ratio K/D</h4>
+                  <h4>{t("heroDetail.kdRatio")}</h4>
                   <div className="kd-list">
                     {killDeathStats
                       .filter((s) => s.deaths > 0)
@@ -1604,7 +1677,7 @@ export default function HeroDetail() {
                               className="kd-hero-img"
                             />
                             <span className="kd-hero-name">
-                              {enemyHero?.name || `Héroe #${stat.enemy_hero_id}`}
+                              {enemyHero?.name || t("common.unknownHero", { id: stat.enemy_hero_id })}
                             </span>
                             <span
                               className={`kd-value ${stat.ratio >= 1 ? "positive" : "negative"}`}
@@ -1619,7 +1692,7 @@ export default function HeroDetail() {
               </div>
             ) : (
               <p style={{ color: "var(--text-muted)" }}>
-                No hay datos disponibles de kills/deaths.
+                {t("heroDetail.noKd")}
               </p>
             )}
           </div>
@@ -1632,39 +1705,53 @@ export default function HeroDetail() {
           className={`modal-overlay ${compareModalTransition.animating ? "modal-enter" : "modal-exit"}`}
           onClick={() => setCompareModalOpen(false)}
         >
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+          <div
+            className="modal-content"
+            onClick={(e) => e.stopPropagation()}
+            ref={compareModalRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("heroDetail.compareWith", { name: hero.name })}
+          >
             <div className="modal-header">
-              <h3>⚖️ Comparar {hero.name} con...</h3>
-              <button className="modal-close" onClick={() => setCompareModalOpen(false)}>
+              <h3>{t("heroDetail.compareWithTitle", { name: hero.name })}</h3>
+              <button
+                type="button"
+                className="modal-close"
+                onClick={() => setCompareModalOpen(false)}
+                aria-label={t("common.close")}
+              >
                 ✕
               </button>
             </div>
             <input
-              type="text"
+              type="search"
               className="input"
-              placeholder="🔍 Buscar héroe para comparar..."
+              placeholder={t("heroDetail.searchCompare")}
               value={compareSearch}
               onChange={(e) => setCompareSearch(e.target.value)}
+              aria-label={t("heroDetail.searchCompareAria")}
               autoFocus
             />
             <div className="compare-modal-list">
               {filteredHeroes.slice(0, 10).map((h) => (
-                <div
+                <button
                   key={h.id}
+                  type="button"
                   className="compare-modal-item"
                   onClick={() => handleCompareSelect(h.id)}
                 >
                   <ImageWithFallback
                     src={getHeroImageUrl(h)}
-                    alt={h.name}
+                    alt=""
                     className="compare-modal-img"
                     fallbackIcon="⚔️"
                   />
                   <span>{h.name}</span>
-                </div>
+                </button>
               ))}
               {filteredHeroes.length === 0 && (
-                <p className="compare-modal-empty">No se encontraron héroes</p>
+                <p className="compare-modal-empty">{t("heroDetail.noHeroesFound")}</p>
               )}
             </div>
           </div>

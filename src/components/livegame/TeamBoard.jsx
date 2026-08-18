@@ -2,6 +2,7 @@ import { getHeroImageUrl } from "../../api/deadlockApi";
 import { getHeroRoleLabel } from "../../utils/coachingEngine";
 import { formatCompactNumber } from "../../utils/shared";
 import { ShieldIcon, SwordIcon, UsersIcon } from "../common/Icon";
+import { useI18n } from "../../i18n/I18nProvider";
 
 export default function TeamBoard({
   model,
@@ -9,26 +10,28 @@ export default function TeamBoard({
   onToggleLanePartner,
   onSelectCoachedHero,
 }) {
+  const { t } = useI18n();
   const { teamCompositions, playerTeam, laneOpponents, lanePartner, laneSource, focusTargets, counterAnalysis } =
     model;
   const laneHint =
     laneSource === "auto"
-      ? "Linea detectada. Pulsa un retrato para ajustar."
-      : "Marca rivales de linea o tu duo";
+      ? t("live.laneDetected")
+      : t("live.markLane");
 
   return (
     <section className="team-board-panel">
       <div className="section-heading-row">
         <div>
           <UsersIcon />
-          <h2>Equipos y linea</h2>
+          <h2>{t("live.teamsLane")}</h2>
         </div>
         <span>{laneHint}</span>
       </div>
 
       <div className="team-board-grid">
         <TeamColumn
-          title="Ambar"
+          title={t("common.amber")}
+          t={t}
           team="amber"
           players={teamCompositions.amber}
           isPlayerTeam={playerTeam === "amber"}
@@ -41,7 +44,8 @@ export default function TeamBoard({
           onSelectCoachedHero={onSelectCoachedHero}
         />
         <TeamColumn
-          title="Zafiro"
+          title={t("common.sapphire")}
+          t={t}
           team="sapphire"
           players={teamCompositions.sapphire}
           isPlayerTeam={playerTeam === "sapphire"}
@@ -60,6 +64,7 @@ export default function TeamBoard({
 
 function TeamColumn({
   title,
+  t,
   team,
   players,
   isPlayerTeam,
@@ -128,7 +133,7 @@ function TeamColumn({
                       {selectedOpponent ? " · Linea" : ""}
                       {selectedPartner ? " · Duo" : ""}
                       {isHunt ? " · Cazar" : ""}
-                      {isRespect ? " · Respetar" : ""}
+                      {isRespect ? t("live.respectMark") : ""}
                       {matchup ? ` · ${matchup.winRate}%` : ""}
                     </small>
                   )}

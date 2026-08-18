@@ -20,8 +20,11 @@ import {
   writeStorageJSON,
 } from "../utils/shared";
 import { fuzzySearch } from "../utils/fuzzySearch";
+import useExternalSearchParams from "../hooks/useExternalSearchParams";
 import VirtualList from "../components/common/VirtualList";
 import { TargetIcon, ShareIcon } from "../components/common/Icon";
+import { t as translate } from "../i18n";
+import { useI18n } from "../i18n/I18nProvider";
 import "./CounterPick.css";
 
 const MAX_SELECTED_ENEMIES = 6;
@@ -59,7 +62,7 @@ function normalizeHistory(value) {
         id: entry.id || Date.now(),
         enemies: entry.enemies
           .filter((enemy) => enemy && enemy.id !== undefined)
-          .map((enemy) => ({ id: enemy.id, name: enemy.name || `Héroe #${enemy.id}` })),
+          .map((enemy) => ({ id: enemy.id, name: enemy.name || translate("common.unknownHero", { id: enemy.id }) })),
         recommendations: Array.isArray(entry.recommendations) ? entry.recommendations : [],
         savedAt: typeof entry.savedAt === "string" ? entry.savedAt : new Date().toISOString(),
       }))
@@ -72,10 +75,10 @@ function getConfidence(totalMatches, coverage) {
   return Math.round((sampleScore * 0.55 + coverage * 0.45) * 100);
 }
 
-function getConfidenceLabel(confidence) {
-  if (confidence >= 78) return "Alta";
-  if (confidence >= 55) return "Media";
-  return "Baja";
+function getConfidenceLabel(confidence, translate) {
+  if (confidence >= 78) return translate("counterPick.confidenceHigh");
+  if (confidence >= 55) return translate("counterPick.confidenceMedium");
+  return translate("counterPick.confidenceLow");
 }
 
 function getBanRate(entry) {
@@ -86,13 +89,14 @@ function getBanRate(entry) {
   return (entry.bans / (entry.total_matches || 1)) * 100;
 }
 
-function getPresenceLabel(presenceRate) {
-  if (presenceRate >= 35) return "Muy disputado";
-  if (presenceRate >= 18) return "Disputado";
-  return "Disponible";
+function getPresenceLabel(presenceRate, translate) {
+  if (presenceRate >= 35) return translate("counterPick.presenceHigh");
+  if (presenceRate >= 18) return translate("counterPick.presenceMid");
+  return translate("counterPick.presenceLow");
 }
 
 export default function CounterPick() {
+  const { t, formatDate, formatNumber } = useI18n();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { success, error: showError } = useToast();
@@ -150,15 +154,23 @@ export default function CounterPick() {
   const [showHistory, setShowHistory] = useState(false);
   const [historySearch, setHistorySearch] = useState("");
 
+  const applySearchParams = useCallback((params) => {
+    setSelectedEnemies(parseEnemiesParam(params.get("enemies")));
+    setEloFilter(parseEloParam(params.get("elo")));
+  }, []);
+  const markUrlWritten = useExternalSearchParams(searchParams, applySearchParams);
+
   // Persist shareable draft state in the URL
   useEffect(() => {
     const next = new URLSearchParams();
     if (selectedEnemies.length > 0) next.set("enemies", selectedEnemies.join(","));
     if (eloFilter !== "all") next.set("elo", eloFilter);
-    if (next.toString() !== searchParams.toString()) {
+    const nextStr = next.toString();
+    markUrlWritten(nextStr);
+    if (nextStr !== searchParams.toString()) {
       setSearchParams(next, { replace: true });
     }
-  }, [selectedEnemies, eloFilter, searchParams, setSearchParams]);
+  }, [selectedEnemies, eloFilter, markUrlWritten, searchParams, setSearchParams]);
 
   // Save history to localStorage
   useEffect(() => {
@@ -204,7 +216,7 @@ export default function CounterPick() {
       heroScores[counterId].totalMatches += matches;
       heroScores[counterId].matchups.push({
         enemyId,
-        enemyName: heroMap[enemyId]?.name || `Héroe #${enemyId}`,
+        enemyName: heroMap[enemyId]?.name || t("common.unknownHero", { id: enemyId }),
         winRate,
         matches,
       });
@@ -236,7 +248,7 @@ export default function CounterPick() {
           avgWinRate,
           score: avgWinRate + coverage * 3 + confidence * 0.03,
           confidence,
-          confidenceLabel: getConfidenceLabel(confidence),
+          confidenceLabel: getConfidenceLabel(confidence, t),
           coverage,
           matchupsAnalyzed: score.count,
           totalMatches: score.totalMatches,
@@ -248,7 +260,7 @@ export default function CounterPick() {
       .filter((r) => r.hero && r.matchupsAnalyzed >= Math.min(selectedEnemies.length, 3))
       .sort((a, b) => b.score - a.score)
       .slice(0, MAX_RECOMMENDATIONS);
-  }, [counters, selectedEnemies, heroMap]);
+  }, [counters, selectedEnemies, heroMap, t]);
 
   const banMap = useMemo(() => {
     const map = {};
@@ -276,10 +288,10 @@ export default function CounterPick() {
         pickRate,
         banRate,
         presenceRate,
-        presenceLabel: getPresenceLabel(presenceRate),
+        presenceLabel: getPresenceLabel(presenceRate, t),
       };
     });
-  }, [recommendations, statsList, banMap]);
+  }, [recommendations, statsList, banMap, t]);
 
   // Track a completed analysis once per enemy composition and Elo filter.
   useEffect(() => {
@@ -310,7 +322,7 @@ export default function CounterPick() {
     if (selectedEnemies.length === 0) return;
     const entry = {
       id: Date.now(),
-      enemies: selectedEnemies.map((id) => ({ id, name: heroMap[id]?.name || `Héroe #${id}` })),
+      enemies: selectedEnemies.map((id) => ({ id, name: heroMap[id]?.name || t("common.unknownHero", { id }) })),
       savedAt: new Date().toISOString(),
       recommendations: recommendations.slice(0, 5).map((r) => ({
         heroId: r.heroId,
@@ -319,21 +331,21 @@ export default function CounterPick() {
       })),
     };
     setHistory((prev) => [entry, ...normalizeHistory(prev)].slice(0, 20)); // Keep last 20 entries
-    success("Composición guardada en historial");
-  }, [selectedEnemies, heroMap, recommendations, success]);
+    success(t("counterPick.saved"));
+  }, [selectedEnemies, heroMap, recommendations, success, t]);
 
   const shareComposition = useCallback(async () => {
     if (selectedEnemies.length === 0) {
-      showError("Selecciona al menos un enemigo para compartir");
+      showError(t("counterPick.shareNeedOne"));
       return;
     }
     try {
       await navigator.clipboard.writeText(window.location.href);
-      success("Enlace de composición copiado");
+      success(t("counterPick.copied"));
     } catch {
-      showError("No se pudo copiar el enlace");
+      showError(t("counterPick.shareFail"));
     }
-  }, [selectedEnemies.length, showError, success]);
+  }, [selectedEnemies.length, showError, success, t]);
 
   const toggleEnemy = (heroId) => {
     setSelectedEnemies((prev) => {
@@ -349,9 +361,9 @@ export default function CounterPick() {
     (entry) => {
       setSelectedEnemies(normalizeHistory([entry])[0]?.enemies.map((e) => e.id) || []);
       setShowHistory(false);
-      success("Composición cargada del historial");
+      success(t("counterPick.loaded"));
     },
-    [success]
+    [success, t]
   );
 
   const deleteFromHistory = useCallback((entryId) => {
@@ -361,8 +373,8 @@ export default function CounterPick() {
   const clearHistory = useCallback(() => {
     setHistory([]);
     setHistorySearch("");
-    success("Historial de composiciones borrado");
-  }, [success]);
+    success(t("counterPick.historyCleared"));
+  }, [success, t]);
 
   const filteredHeroes = useMemo(() => {
     if (!search.trim()) return heroList;
@@ -393,17 +405,16 @@ export default function CounterPick() {
 
   return (
     <div className="page-content animate-in">
-      <Breadcrumb items={[{ label: "Counter-Pick" }]} />
+      <Breadcrumb items={[{ label: t("nav.counterPick") }]} />
       {heroesError && <ErrorMessage error={heroesError} onRetry={refetchHeroes} />}
       <div className="catalog-header">
         <div className="catalog-heading">
           <h1>
             <TargetIcon className="catalog-title-icon" />
-            Counter-Pick
+            {t("counterPick.title")}
           </h1>
           <p>
-            Selecciona los héroes enemigos y te recomendaremos los mejores counter-picks basados en
-            datos estadísticos.
+            {t("counterPick.subtitle")}
           </p>
         </div>
         <div className="catalog-actions">
@@ -411,26 +422,26 @@ export default function CounterPick() {
             value={eloFilter}
             onChange={(e) => setEloFilter(parseEloParam(e.target.value))}
             className="elo-select"
-            aria-label="Filtrar por Elo"
+            aria-label={t("counterPick.filterElo")}
           >
-            <option value="all">Meta Global (Todos)</option>
-            <option value="high">Elo Alto (Obelisk+)</option>
-            <option value="medium">Elo Medio (Ritualist-Archon)</option>
-            <option value="low">Elo Bajo (Initiate-Arcanist)</option>
+            <option value="all">{t("counterPick.eloAllAll")}</option>
+            <option value="high">{t("counterPick.eloHighObelisk")}</option>
+            <option value="medium">{t("counterPick.eloMediumRange")}</option>
+            <option value="low">{t("counterPick.eloLowRange")}</option>
           </select>
           <button
             type="button"
             className="btn btn-ghost btn-sm"
             onClick={shareComposition}
             disabled={selectedEnemies.length === 0}
-            title="Copiar enlace de esta composición"
+            title={t("counterPick.copyLink")}
           >
             <ShareIcon size={16} />
-            Compartir
+            {t("common.share")}
           </button>
           {selectedEnemies.length > 0 && (
             <button type="button" className="btn btn-ghost btn-sm" onClick={clearEnemies}>
-              Limpiar
+              {t("common.clear")}
             </button>
           )}
         </div>
@@ -440,44 +451,43 @@ export default function CounterPick() {
       <div className="glass-card cp-selected-section">
         <div className="cp-section-header">
           <div>
-            <h3>Composición Enemiga ({selectedEnemies.length}/{MAX_SELECTED_ENEMIES})</h3>
+            <h3>{t("counterPick.enemyComp", { count: selectedEnemies.length, max: MAX_SELECTED_ENEMIES })}</h3>
             <span className="cp-section-kicker">
-              El ranking pondera winrate, muestra y cobertura de los enemigos marcados.
+              {t("counterPick.rankingHint")}
             </span>
           </div>
           {draftSummary && (
-            <div className="cp-draft-score" aria-label="Resumen del análisis">
+            <div className="cp-draft-score" aria-label={t("counterPick.analysis")}>
               <strong>{draftSummary.topPick.hero.name}</strong>
-              <span>{draftSummary.topPick.avgWinRate.toFixed(1)}% WR ajustado</span>
+              <span>{t("counterPick.wrAdjusted", { wr: draftSummary.topPick.avgWinRate.toFixed(1) })}</span>
             </div>
           )}
         </div>
         <div className="cp-selected-heroes">
           {selectedEnemies.length === 0 ? (
-            <p className="cp-hint">Selecciona héroes enemigos de la lista inferior</p>
+            <p className="cp-hint">{t("counterPick.hint")}</p>
           ) : (
             selectedEnemies.map((id) => {
               const hero = heroMap[id];
               return (
-                <div key={id} className="cp-selected-hero" onClick={() => toggleEnemy(id)}>
+                <button
+                  key={id}
+                  type="button"
+                  className="cp-selected-hero"
+                  onClick={() => toggleEnemy(id)}
+                  aria-label={t("counterPick.remove", { name: hero?.name || t("common.unknownHero", { id }) })}
+                >
                   <ImageWithFallback
                     src={getHeroImageUrl(hero)}
-                    alt={hero?.name}
+                    alt=""
                     fallbackIcon="⚔️"
                     style={{ width: "32px", height: "32px" }}
                   />
                   <span>{hero?.name || `#${id}`}</span>
-                  <button
-                    className="cp-remove"
-                    aria-label={`Eliminar ${hero?.name || "héroe"} de la selección`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleEnemy(id);
-                    }}
-                  >
+                  <span className="cp-remove" aria-hidden="true">
                     ✕
-                  </button>
-                </div>
+                  </span>
+                </button>
               );
             })
           )}
@@ -485,10 +495,10 @@ export default function CounterPick() {
         {selectedEnemies.length > 0 && (
           <>
             <button className="btn btn-ghost btn-sm" onClick={() => setSelectedEnemies([])}>
-              Limpiar selección
+              {t("counterPick.clear")}
             </button>
             <button className="btn btn-primary btn-sm" onClick={saveToHistory}>
-              💾 Guardar en historial
+              {t("counterPick.saveHistory")}
             </button>
           </>
         )}
@@ -496,46 +506,46 @@ export default function CounterPick() {
           <button
             className="btn btn-ghost btn-sm"
             onClick={() => setShowHistory(!showHistory)}
-            aria-label={showHistory ? "Ocultar historial" : "Mostrar historial"}
+            aria-label={showHistory ? t("counterPick.hideHistory") : t("counterPick.showHistory")}
           >
-            📜 Historial ({history.length})
+            {t("counterPick.historyCount", { count: history.length })}
           </button>
         )}
       </div>
 
       {/* History Panel */}
       {showHistory && history.length > 0 && (
-        <div className="glass-card cp-history-panel" role="region" aria-label="Historial de composiciones">
+        <div className="glass-card cp-history-panel" role="region" aria-label={t("counterPick.historyPanel")}>
           <div className="cp-history-toolbar">
-            <h3>📜 Historial de Composiciones</h3>
+            <h3>{t("counterPick.historyTitle")}</h3>
             <div className="cp-history-toolbar-actions">
               <input
                 type="search"
                 className="input cp-history-search"
-                placeholder="🔍 Filtrar historial..."
+                placeholder={t("counterPick.filterHistory")}
                 value={historySearch}
                 onChange={(e) => setHistorySearch(e.target.value)}
-                aria-label="Filtrar historial de composiciones"
+                aria-label={t("counterPick.filterHistoryAria")}
               />
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
                 onClick={clearHistory}
-                aria-label="Borrar todo el historial"
+                aria-label={t("counterPick.clearAllHistory")}
               >
-                🗑️ Vaciar
+                {t("counterPick.emptyHistory")}
               </button>
             </div>
           </div>
           {filteredHistory.length === 0 ? (
-            <p className="cp-empty-inline">No hay entradas que coincidan con “{historySearch}”.</p>
+            <p className="cp-empty-inline">{t("counterPick.noHistoryMatch", { query: historySearch })}</p>
           ) : (
             <div className="cp-history-list">
               {filteredHistory.map((entry) => (
                 <article key={entry.id} className="cp-history-entry">
                   <div className="cp-history-header">
                     <span className="cp-history-date">
-                      {new Date(entry.savedAt).toLocaleDateString("es-ES", {
+                      {formatDate(entry.savedAt, {
                         day: "2-digit",
                         month: "short",
                         hour: "2-digit",
@@ -546,12 +556,12 @@ export default function CounterPick() {
                       type="button"
                       className="btn btn-ghost btn-sm"
                       onClick={() => deleteFromHistory(entry.id)}
-                      aria-label="Eliminar esta composición del historial"
+                      aria-label={t("counterPick.deleteHistory")}
                     >
                       🗑️
                     </button>
                   </div>
-                  <div className="cp-history-enemies" aria-label="Enemigos guardados">
+                  <div className="cp-history-enemies" aria-label={t("counterPick.savedEnemies")}>
                     {entry.enemies.map((e) => (
                       <ImageWithFallback
                         key={e.id}
@@ -564,7 +574,7 @@ export default function CounterPick() {
                     ))}
                   </div>
                   <div className="cp-history-recommendations">
-                    <span className="cp-history-rec-label">Top counters:</span>
+                    <span className="cp-history-rec-label">{t("counterPick.topCounters")}</span>
                     {entry.recommendations.slice(0, 3).map((rec, j) => (
                       <span key={`${rec.heroId ?? rec.name}-${j}`} className="cp-history-rec">
                         {rec.name} ({Number(rec.avgWinRate).toFixed(1)}%)
@@ -576,7 +586,7 @@ export default function CounterPick() {
                     className="btn btn-secondary btn-sm cp-history-load"
                     onClick={() => loadFromHistory(entry)}
                   >
-                    Cargar composición
+                    {t("counterPick.loadComp")}
                   </button>
                 </article>
               ))}
@@ -586,21 +596,21 @@ export default function CounterPick() {
       )}
 
       {draftSummary && (
-        <div className="cp-insight-strip" aria-label="Resumen de counter-picks">
+        <div className="cp-insight-strip" aria-label={t("counterPick.insightAria")}>
           <div>
-            <span className="cp-insight-label">Mejor pick</span>
+            <span className="cp-insight-label">{t("counterPick.bestPick")}</span>
             <strong>{draftSummary.topPick.hero.name}</strong>
           </div>
           <div>
-            <span className="cp-insight-label">Cobertura media</span>
+            <span className="cp-insight-label">{t("counterPick.avgCoverage")}</span>
             <strong>{draftSummary.averageCoverage}%</strong>
           </div>
           <div>
-            <span className="cp-insight-label">Opciones fiables</span>
+            <span className="cp-insight-label">{t("counterPick.reliableOptions")}</span>
             <strong>{draftSummary.highConfidenceCount}/{draftSummary.poolSize}</strong>
           </div>
           <div>
-            <span className="cp-insight-label">Disponibilidad</span>
+            <span className="cp-insight-label">{t("counterPick.availability")}</span>
             <strong>{draftSummary.topPick.presenceLabel}</strong>
           </div>
         </div>
@@ -610,13 +620,13 @@ export default function CounterPick() {
         {/* Hero Picker */}
         <div className="glass-card cp-picker">
           <div className="cp-picker-title">
-            <h3>Seleccionar Enemigos</h3>
-            {search && <button className="btn btn-ghost btn-sm" onClick={() => setSearch("")}>Limpiar</button>}
+            <h3>{t("counterPick.selectEnemies")}</h3>
+            {search && <button className="btn btn-ghost btn-sm" onClick={() => setSearch("")}>{t("common.clear")}</button>}
           </div>
           <input
             type="text"
             className="input"
-            placeholder="🔍 Buscar héroe..."
+            placeholder={t("counterPick.searchPlaceholder")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             id="counter-pick-search"
@@ -626,8 +636,8 @@ export default function CounterPick() {
             items={filteredHeroes}
             itemHeight={44}
             height={500}
-            emptyMessage="No hay héroes que coincidan con la búsqueda."
-            ariaLabel="Lista de héroes enemigos"
+            emptyMessage={t("counterPick.emptySearch")}
+            ariaLabel={t("counterPick.listAria")}
             getItemKey={(hero) => hero.id}
             renderItem={(hero) => {
               const selected = selectedEnemies.includes(hero.id);
@@ -638,7 +648,7 @@ export default function CounterPick() {
                   role="button"
                   tabIndex={0}
                   aria-pressed={selected}
-                  aria-label={`${selected ? "Deseleccionar" : "Seleccionar"} ${hero.name}`}
+                  aria-label={selected ? t("counterPick.deselectHero", { name: hero.name }) : t("counterPick.selectHero", { name: hero.name })}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
                       e.preventDefault();
@@ -669,9 +679,9 @@ export default function CounterPick() {
           <div className="glass-card">
             <div className="cp-results-header">
               <div>
-                <h3>Counter-Picks Recomendados</h3>
+                <h3>{t("counterPick.recommendedTitle")}</h3>
                 {selectedEnemies.length > 0 && !countersLoading && !countersError && (
-                  <span>{recWithStats.length} opciones ordenadas por fortaleza y confianza</span>
+                  <span>{t("counterPick.optionsSorted", { count: recWithStats.length })}</span>
                 )}
               </div>
             </div>
@@ -682,12 +692,12 @@ export default function CounterPick() {
             ) : selectedEnemies.length === 0 ? (
               <div className="empty-state">
                 <span className="empty-icon">🎯</span>
-                <p>Selecciona al menos un héroe enemigo para ver recomendaciones</p>
+                <p>{t("counterPick.needOne")}</p>
               </div>
             ) : recommendations.length === 0 ? (
               <div className="empty-state">
                 <span className="empty-icon">📊</span>
-                <p>No hay suficientes matchups para esa composición con el filtro actual</p>
+                <p>{t("counterPick.noMatchups")}</p>
               </div>
             ) : (
               <div className="cp-results">
@@ -711,28 +721,28 @@ export default function CounterPick() {
                         <span className="cp-result-name">{rec.hero.name}</span>
                         <div className="cp-result-meta">
                           <span>{rec.matchupsAnalyzed}/{selectedEnemies.length} matchups</span>
-                          <span>{rec.totalMatches.toLocaleString()} partidas</span>
-                          <span>Confianza {rec.confidenceLabel}</span>
+                          <span>{t("counterPick.matchesCount", { count: formatNumber(rec.totalMatches) })}</span>
+                          <span>{t("counterPick.confidence", { level: rec.confidenceLabel })}</span>
                         </div>
                         <div className="cp-matchup-line">
                           <span>
-                            Mejor vs {rec.bestMatchup?.enemyName}:{" "}
+                            {t("counterPick.bestVs", { name: rec.bestMatchup?.enemyName })}{" "}
                             <strong>{rec.bestMatchup?.winRate.toFixed(1)}%</strong>
                           </span>
                           {rec.weakestMatchup && rec.weakestMatchup.enemyId !== rec.bestMatchup?.enemyId && (
                             <span>
-                              Riesgo vs {rec.weakestMatchup.enemyName}:{" "}
+                              {t("counterPick.riskVs", { name: rec.weakestMatchup.enemyName })}{" "}
                               <strong>{rec.weakestMatchup.winRate.toFixed(1)}%</strong>
                             </span>
                           )}
                         </div>
-                        <span className="cp-result-presence" title="Presencia total estimada: pick rate + ban rate">
-                          {rec.presenceLabel}: {rec.presenceRate.toFixed(1)}% presencia
+                        <span className="cp-result-presence" title={t("counterPick.presenceTitle")}>
+                          {t("counterPick.presence", { label: rec.presenceLabel, rate: rec.presenceRate.toFixed(1) })}
                         </span>
                       </div>
                       <div className="cp-result-metrics">
                         <WinRateIndicator winRate={rec.avgWinRate} size="md" />
-                        <span className="cp-confidence-meter" title="Confianza por muestra y cobertura">
+                        <span className="cp-confidence-meter" title={t("counterPick.confidenceTitle")}>
                           {rec.confidence}%
                         </span>
                       </div>

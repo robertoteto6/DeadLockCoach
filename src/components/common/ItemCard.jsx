@@ -3,6 +3,8 @@ import { getItemCategory, ITEM_CATEGORY_LABELS } from "../../utils/shared";
 import ImageWithFallback from "./ImageWithFallback";
 import { StarIcon } from "./Icon";
 import { WinRateIndicator } from "./StatBar";
+import { useI18n } from "../../i18n/I18nProvider";
+import { formatNumber } from "../../i18n";
 import "./ItemCard.css";
 
 const CATEGORY_META = {
@@ -20,6 +22,7 @@ export default function ItemCard({
   onToggleFavorite,
   compact = false,
 }) {
+  const { t } = useI18n();
   const matches = Number(stats?.matches) || 0;
   const wr = matches > 0 ? ((Number(stats.wins) || 0) / matches) * 100 : null;
   const category = getItemCategory(item);
@@ -43,7 +46,7 @@ export default function ItemCard({
         className="item-card-main"
         onClick={onClick}
         type="button"
-        aria-label={`Ver ${item.name}`}
+        aria-label={t("cards.viewItem", { name: item.name })}
       >
         <div className="item-card-header">
           <div className="item-card-icon-wrapper">
@@ -58,7 +61,7 @@ export default function ItemCard({
               <div
                 className="item-card-tier"
                 style={{ background: tierColors[tier] || "var(--accent-amber)" }}
-                title={`Tier ${tier} de tienda`}
+                title={t("cards.shopTier", { tier })}
               >
                 {tier}
               </div>
@@ -77,12 +80,12 @@ export default function ItemCard({
 
           <div className="item-card-stats">
             <div className="item-card-stat">
-              <span className="item-card-stat-label">Coste</span>
+              <span className="item-card-stat-label">{t("common.cost")}</span>
               <span className="item-card-stat-value">{item.cost ?? "—"}</span>
             </div>
 
             <div className="item-card-stat">
-              <span className="item-card-stat-label">Tasa de victoria</span>
+              <span className="item-card-stat-label">{t("common.winRate")}</span>
               {wr !== null ? (
                 <WinRateIndicator winRate={wr} size="sm" />
               ) : (
@@ -92,9 +95,9 @@ export default function ItemCard({
 
             {stats && (
               <div className="item-card-stat">
-                <span className="item-card-stat-label">Partidas</span>
+                <span className="item-card-stat-label">{t("common.matches")}</span>
                 <span className="item-card-stat-value">
-                  {matches > 0 ? matches.toLocaleString("es-ES") : "—"}
+                  {matches > 0 ? formatNumber(matches) : "—"}
                 </span>
               </div>
             )}
@@ -107,8 +110,8 @@ export default function ItemCard({
           onClick={() => onToggleFavorite?.(item.id)}
           aria-label={
             isFavorite
-              ? `Quitar ${item.name} de favoritos`
-              : `Añadir ${item.name} a favoritos`
+              ? t("cards.removeFav", { name: item.name })
+              : t("cards.addFav", { name: item.name })
           }
           type="button"
         >

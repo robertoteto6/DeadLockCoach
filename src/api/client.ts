@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { API_BASE, API_DEFAULTS } from "./config";
 import {
   getCacheKey,
@@ -161,11 +162,11 @@ function combineAbortSignals(signal: AbortSignal | undefined, timeoutMs: number)
 }
 
 function userMessageForStatus(status: number, statusText: string) {
-  if (status === 404) return "Recurso no encontrado";
-  if (status === 429) return "Demasiadas solicitudes. Por favor, espera unos minutos.";
-  if (status >= 500) return "Error del servidor. Inténtalo de nuevo más tarde.";
-  if (status >= 400 && status < 500) return `Error de solicitud (${status})`;
-  return `Error: ${status} ${statusText}`;
+  if (status === 404) return t("errors.notFoundShort");
+  if (status === 429) return t("errors.rateLimitedLong");
+  if (status >= 500) return t("errors.serverLong");
+  if (status >= 400 && status < 500) return t("errors.request", { status });
+  return t("errors.genericStatus", { status, statusText });
 }
 
 async function parseJsonResponse<T>(response: Response, url: string): Promise<T> {
@@ -177,7 +178,7 @@ async function parseJsonResponse<T>(response: Response, url: string): Promise<T>
 
     return JSON.parse(text) as T;
   } catch (error) {
-    throw new ApiError("La API devolvió una respuesta inesperada.", {
+    throw new ApiError(t("errors.parse"), {
       kind: "parse",
       status: response.status,
       url,
@@ -284,6 +285,7 @@ async function fetchWithRetry<T>(
                 delayMs = Math.max(0, dateMs - Date.now());
               }
             }
+            delayMs = Math.min(delayMs, 15_000);
           }
         }
         // The timeout applies to an individual HTTP attempt, not to server-requested backoff.
@@ -310,20 +312,26 @@ async function fetchWithRetry<T>(
           ? reason.name === "TimeoutError"
           : String(reason || "").includes("timed out");
 
-      throw new ApiError(
-        isTimeout
-          ? "La solicitud tardó demasiado. Intenta recargar la página."
-          : "La solicitud fue cancelada.",
-        {
+      if (isTimeout && attempt < retries && !signal?.aborted) {
+        abort.cleanup();
+        await abortableDelay(retryDelay(retryDelayBaseMs, attempt), signal);
+        return fetchWithRetry<T>(url, options, attempt + 1);
+      }
+
+      throw new ApiError(isTimeout ? t("errors.timeout") : t("errors.aborted"), {
           kind: isTimeout ? "timeout" : "abort",
           url,
           cause: error,
-        }
-      );
+        });
     }
 
     if (isNetworkFailure(error)) {
-      throw new ApiError("No hay conexión a internet. Por favor, verifica tu conexión.", {
+      if (attempt < retries) {
+        abort.cleanup();
+        await abortableDelay(retryDelay(retryDelayBaseMs, attempt), signal);
+        return fetchWithRetry<T>(url, options, attempt + 1);
+      }
+      throw new ApiError(t("errors.offline"), {
         kind: "network",
         offline: !onlineStatus,
         url,
@@ -331,7 +339,7 @@ async function fetchWithRetry<T>(
       });
     }
 
-    throw new ApiError("Error al conectar con la API. Por favor, inténtalo de nuevo más tarde.", {
+    throw new ApiError(t("errors.connect"), {
       kind: "unknown",
       url,
       cause: error,
@@ -398,7 +406,7 @@ export async function requestJson<T = unknown>(
       }
 
       if (error instanceof ApiError) throw error;
-      throw new ApiError("Error al conectar con la API. Por favor, inténtalo de nuevo más tarde.", {
+      throw new ApiError(t("errors.connect"), {
         kind: "unknown",
         url,
         cause: error,

@@ -1,7 +1,10 @@
 import { useState, useEffect } from "react";
+import { t } from "../../i18n";
+import { useI18n } from "../../i18n/I18nProvider";
 import "./UpdateNotifier.css";
 
 export function UpdateNotifier() {
+  useI18n();
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [updateDownloaded, setUpdateDownloaded] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState(0);
@@ -28,7 +31,7 @@ export function UpdateNotifier() {
 
     const handleUpdateError = (err) => {
       console.error("Error de actualización:", err);
-      setError(err.message || "Error al buscar actualizaciones");
+      setError(err.message || t("update.searchError"));
     };
 
     const handleDownloadProgress = (progress) => {
@@ -74,8 +77,8 @@ export function UpdateNotifier() {
     <div className="update-notifier">
       <div className="glass-card update-notifier-card">
         <div className="update-notifier-header">
-          <h3 className="update-notifier-title">🔄 Actualización Disponible</h3>
-          <button className="update-notifier-close" onClick={handleDismiss} aria-label="Cerrar">
+          <h3 className="update-notifier-title">{t("update.title")}</h3>
+          <button className="update-notifier-close" onClick={handleDismiss} aria-label={t("common.close")}>
             ×
           </button>
         </div>
@@ -86,8 +89,8 @@ export function UpdateNotifier() {
           <>
             <p className="update-notifier-message">
               {downloadProgress > 0
-                ? `Descargando actualización... ${downloadProgress}%`
-                : "Hay una nueva versión disponible. ¿Deseas descargarla?"}
+                ? t("update.downloading", { progress: downloadProgress })
+                : t("update.available")}
             </p>
 
             {downloadProgress > 0 && (
@@ -100,15 +103,15 @@ export function UpdateNotifier() {
               {downloadProgress === 0 ? (
                 <>
                   <button className="update-notifier-btn update-notifier-btn-primary" onClick={handleDownloadUpdate}>
-                    Descargar
+                    {t("update.download")}
                   </button>
                   <button className="update-notifier-btn update-notifier-btn-secondary" onClick={handleDismiss}>
-                    Ahora no
+                    {t("update.later")}
                   </button>
                 </>
               ) : (
                 <button className="update-notifier-btn" disabled>
-                  Descargando...
+                  {t("update.downloadingBtn")}
                 </button>
               )}
             </div>
@@ -116,10 +119,10 @@ export function UpdateNotifier() {
         ) : (
           <>
             <p className="update-notifier-message">
-              La actualización ha sido descargada. Reinicia la aplicación para instalarla.
+              {t("update.ready")}
             </p>
             <button className="update-notifier-btn update-notifier-btn-primary" onClick={handleInstallUpdate} style={{ width: "100%" }}>
-              Reiniciar e Instalar
+              {t("update.restart")}
             </button>
           </>
         )}

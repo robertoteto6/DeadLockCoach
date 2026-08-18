@@ -34,6 +34,12 @@ describe('getHeroRole', () => {
   it('should return unknown for unrecognized heroes', () => {
     expect(getHeroRole('Batman')).toBe('unknown');
   });
+
+  it('matches hero names case-insensitively and ignores extra spaces', () => {
+    expect(getHeroRole('haze')).toBe('carries');
+    expect(getHeroRole('  LASH  ')).toBe('assassins');
+    expect(getHeroRole('mo & krill')).toBe('tanks');
+  });
 });
 
 describe('getHeroRoleLabel', () => {
@@ -130,6 +136,26 @@ describe('analyzeTeamComposition', () => {
     const result = analyzeTeamComposition(players, heroMap, 'amber');
     expect(result.insights).toBeInstanceOf(Array);
     expect(result.insights.some(ins => ins.type === 'warning' && ins.text.includes('penetraci'))).toBe(true);
+  });
+
+  it('counts numeric live-api teams (0 amber, 1 sapphire)', () => {
+    const players = [
+      { hero_id: 1, team: 0 },
+      { hero_id: 2, team: "0" },
+      { hero_id: 3, team: 1 },
+      { hero_id: 4, team: "1" },
+    ];
+    const heroMap = {
+      1: { name: "Haze" },
+      2: { name: "Wraith" },
+      3: { name: "Abrams" },
+      4: { name: "Dynamo" },
+    };
+
+    const result = analyzeTeamComposition(players, heroMap, "amber");
+    expect(result.teamRoles.amber.carries).toBe(2);
+    expect(result.teamRoles.sapphire.tanks).toBe(2);
+    expect(result.insights.length).toBeGreaterThan(0);
   });
 });
 

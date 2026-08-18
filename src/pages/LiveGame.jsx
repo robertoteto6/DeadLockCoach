@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useData } from "../context/DataContext";
 import { useFavorites } from "../hooks/useFavorites";
 import { useLiveGame } from "../hooks/useLiveGame";
 import { PageLoader } from "../components/common/LoadingSkeleton";
+import Breadcrumb from "../components/common/Breadcrumb";
 import IdleLiveHub from "../components/livegame/IdleLiveHub";
 import LiveGameHeader from "../components/livegame/LiveGameHeader";
 import LiveGameOverlay from "../components/livegame/LiveGameOverlay";
@@ -10,6 +12,7 @@ import LiveMatchCoach from "../components/livegame/LiveMatchCoach";
 import ToastNotifications from "../components/livegame/ToastNotifications";
 import { buildLiveGameCoachModel, buildMatchRecap } from "../utils/liveGameCoach";
 import { readStorageJSON, writeStorageJSON } from "../utils/shared";
+import { useI18n } from "../i18n/I18nProvider";
 import "./LiveGame.css";
 
 const LIVE_COACH_SESSION_KEY = "deadlockcoach_live_coach_session";
@@ -38,6 +41,9 @@ function readLiveCoachSession() {
 }
 
 export default function LiveGame() {
+  const { t } = useI18n();
+  const [searchParams] = useSearchParams();
+  const matchFromUrl = searchParams.get("match");
   const {
     steamId,
     saveSteamId,
@@ -73,6 +79,12 @@ export default function LiveGame() {
     removePlayerProfile,
     isPlayerFavorite,
   } = useFavorites();
+
+  useEffect(() => {
+    if (matchFromUrl && /^\d+$/.test(matchFromUrl)) {
+      setSpectatingMatchId(matchFromUrl);
+    }
+  }, [matchFromUrl, setSpectatingMatchId]);
 
   const savedSession = useMemo(() => readLiveCoachSession(), []);
 
@@ -327,6 +339,7 @@ export default function LiveGame() {
 
   return (
     <div className="live-game-page live-game-v2">
+      <Breadcrumb items={[{ label: t("nav.liveGame") }]} />
       <LiveGameHeader
         gameState={gameState}
         playerHero={model.playerHero}
@@ -348,17 +361,19 @@ export default function LiveGame() {
       {error && <div className="live-error-banner">{error}</div>}
 
       {isInGame && matchData ? (
-        <LiveMatchCoach
-          model={model}
-          matchData={matchData}
-          itemCategory={itemCategory}
-          onChangeItemCategory={setItemCategory}
-          onTogglePurchased={handleTogglePurchased}
-          onToggleLaneOpponent={handleToggleLaneOpponent}
-          onToggleLanePartner={handleToggleLanePartner}
-          onSelectCoachedHero={handleSelectCoachedHero}
-          onStopSpectating={handleStopSpectating}
-        />
+        <div hidden={overlayMode} aria-hidden={overlayMode || undefined}>
+          <LiveMatchCoach
+            model={model}
+            matchData={matchData}
+            itemCategory={itemCategory}
+            onChangeItemCategory={setItemCategory}
+            onTogglePurchased={handleTogglePurchased}
+            onToggleLaneOpponent={handleToggleLaneOpponent}
+            onToggleLanePartner={handleToggleLanePartner}
+            onSelectCoachedHero={handleSelectCoachedHero}
+            onStopSpectating={handleStopSpectating}
+          />
+        </div>
       ) : (
         <IdleLiveHub
           steamId={steamId}
