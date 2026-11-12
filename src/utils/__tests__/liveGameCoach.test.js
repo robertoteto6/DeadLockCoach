@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { t } from "../../i18n";
 import {
   buildCoachCallouts,
   buildCounterAnalysis,
@@ -402,6 +403,18 @@ describe("role goals, objectives and focus", () => {
       prediction: { winChance: 38 },
     });
     expect(wincon.title).toMatch(/pick/i);
+  });
+
+  it("uses the tank composition code instead of translated copy", () => {
+    const wincon = buildWinCondition({
+      phase: "mid",
+      playerHero: { name: "Haze" },
+      prediction: { winChance: 50 },
+      teamCompAnalysis: {
+        insights: [{ code: "tanks", type: "warning", text: "frontliners everywhere" }],
+      },
+    });
+    expect(wincon.title).toBe(t("coaching.live.breakFrontlineTitle"));
   });
 
   it("creates a recap from a live model", () => {

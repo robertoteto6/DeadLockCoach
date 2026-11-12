@@ -1080,21 +1080,6 @@
   line-height: 1.5;
 }
 
-.lane-coach-placeholder {
-  padding: 16px;
-  background: rgba(255, 255, 255, 0.005);
-  border: 1px dashed var(--border-default, #2a2a4e);
-  border-radius: 8px;
-  text-align: center;
-  color: var(--text-muted);
-}
-
-.lane-coach-placeholder p {
-  margin: 0;
-  font-size: 0.82rem;
-  line-height: 1.4;
-}
-
 /* Purchased Item Recommendations Checklist */
 .item-recommendation {
   cursor: pointer;

@@ -72,7 +72,7 @@ export default function LiveMatchCoach({
       </section>
 
       {model.callouts?.length > 0 && (
-        <ul className="live-callout-strip" aria-label="Avisos del coach">
+        <ul className="live-callout-strip" aria-label={t("live.callouts")}>
           {model.callouts.map((callout) => (
             <li key={callout.id} className={`live-callout ${callout.tone || "neutral"}`}>
               {callout.text}

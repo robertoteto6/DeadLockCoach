@@ -434,8 +434,9 @@ export default function Items() {
     writeStorageJSON(ITEM_FILTER_PRESETS_KEY, savedPresets);
     setFilterPresets(savedPresets);
     setPresetModalOpen(false);
-    success(`Preset "${presetName}" guardado`);
+    success(t("itemsPage.presetSaved", { name: presetName }));
   }, [
+    t,
     presetNameInput,
     search,
     categoryFilter,
@@ -461,9 +462,9 @@ export default function Items() {
       setMaxCost(normalizeNumericFilter(preset.maxCost));
       setMinMatches(normalizeNumericFilter(preset.minMatches));
       setSelectedPreset(preset.id);
-      success(`Preset "${preset.name}" cargado`);
+      success(t("itemsPage.presetLoaded", { name: preset.name }));
     },
-    [success]
+    [success, t]
   );
 
   const deleteFilterPreset = useCallback(() => {
@@ -474,8 +475,8 @@ export default function Items() {
     setFilterPresets(filtered);
     if (selectedPreset === presetToDelete) setSelectedPreset(null);
     setPresetToDelete(null);
-    info("Preset eliminado");
-  }, [presetToDelete, selectedPreset, info]);
+    info(t("itemsPage.presetDeleted"));
+  }, [presetToDelete, selectedPreset, info, t]);
 
   // Handle item click
   const handleItemClick = useCallback(
@@ -678,7 +679,7 @@ export default function Items() {
             type="button"
             className="btn btn-ghost btn-sm"
             onClick={shareCurrentView}
-            aria-label="Copiar enlace de vista actual al portapapeles"
+            aria-label={t("itemsPage.copyViewLink")}
             title={t("itemsPage.shareView")}
           >
             <ShareIcon size={16} />
@@ -703,7 +704,7 @@ export default function Items() {
           </div>
           <div className="catalog-toolbar-tools">
             <label className="sr-only" htmlFor="items-sort-select">
-              Ordenar por
+              {t("common.sortBy")}
             </label>
             <select
               id="items-sort-select"
@@ -711,12 +712,12 @@ export default function Items() {
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
             >
-              <option value="winrate">Tasa de victoria</option>
-              <option value="pickrate">Partidas</option>
-              <option value="cost">Coste</option>
-              <option value="name">Nombre</option>
+              <option value="winrate">{t("common.winRate")}</option>
+              <option value="pickrate">{t("common.matches")}</option>
+              <option value="cost">{t("common.cost")}</option>
+              <option value="name">{t("common.name")}</option>
             </select>
-            <div className="catalog-view-toggle" role="group" aria-label="Vista">
+            <div className="catalog-view-toggle" role="group" aria-label={t("common.view")}>
               <button
                 type="button"
                 className={viewMode === "table" ? "is-active" : ""}
@@ -830,7 +831,7 @@ export default function Items() {
                   id="items-min-win-rate"
                   type="number"
                   className="input"
-                  placeholder="Ej: 50"
+                  placeholder={t("common.example", { value: "50" })}
                   value={minWinRate}
                   onChange={(e) => setMinWinRate(e.target.value)}
                   min="0"
@@ -843,7 +844,7 @@ export default function Items() {
                   id="items-max-win-rate"
                   type="number"
                   className="input"
-                  placeholder="Ej: 60"
+                  placeholder={t("common.example", { value: "60" })}
                   value={maxWinRate}
                   onChange={(e) => setMaxWinRate(e.target.value)}
                   min="0"
@@ -856,7 +857,7 @@ export default function Items() {
                   id="items-min-cost"
                   type="number"
                   className="input"
-                  placeholder="Ej: 500"
+                  placeholder={t("common.example", { value: "500" })}
                   value={minCost}
                   onChange={(e) => setMinCost(e.target.value)}
                   min="0"
@@ -868,7 +869,7 @@ export default function Items() {
                   id="items-max-cost"
                   type="number"
                   className="input"
-                  placeholder="Ej: 6000"
+                  placeholder={t("common.example", { value: "6000" })}
                   value={maxCost}
                   onChange={(e) => setMaxCost(e.target.value)}
                   min="0"
@@ -880,7 +881,7 @@ export default function Items() {
                   id="items-min-matches"
                   type="number"
                   className="input"
-                  placeholder="Ej: 100"
+                  placeholder={t("common.example", { value: "100" })}
                   value={minMatches}
                   onChange={(e) => setMinMatches(e.target.value)}
                   min="0"
@@ -960,9 +961,9 @@ export default function Items() {
                 <span className="items-col-rank">#</span>
                 <span className="items-col-name">{t("itemsPage.colItem")}</span>
                 <span className="items-col-cat">{t("itemsPage.colCategory")}</span>
-                <span className="items-col-cost">Coste</span>
-                <span className="items-col-wr">Tasa de victoria</span>
-                <span className="items-col-matches">Partidas</span>
+                <span className="items-col-cost">{t("common.cost")}</span>
+                <span className="items-col-wr">{t("common.winRate")}</span>
+                <span className="items-col-matches">{t("common.matches")}</span>
               </div>
               <div
                 ref={tableScrollRef}
@@ -1100,13 +1101,13 @@ export default function Items() {
                     setFavFilter(true);
                   }}
                 >
-                  ⭐ Favoritos
+                  ⭐ {t("common.favorites")}
                 </button>
               </div>
             </div>
 
             <div className="empty-state-tips">
-              <p className="empty-tips-title">Consejos:</p>
+              <p className="empty-tips-title">{t("common.tips")}</p>
               <ul>
                 <li>{t("itemsPage.tipName")}</li>
                 <li>{t("itemsPage.tipCategory")}</li>
@@ -1128,17 +1129,17 @@ export default function Items() {
             aria-label={t("itemsPage.savePresetDialog")}
           >
             <div className="modal-header">
-              <h3>Guardar vista</h3>
+              <h3>{t("itemsPage.savePresetTitle")}</h3>
               <button
                 className="modal-close"
                 onClick={() => setPresetModalOpen(false)}
-                aria-label="Cerrar"
+                aria-label={t("common.close")}
               >
                 ✕
               </button>
             </div>
             <div className="modal-body">
-              <label htmlFor="item-preset-name-input">Nombre del preset:</label>
+              <label htmlFor="item-preset-name-input">{t("common.presetName")}</label>
               <input
                 id="item-preset-name-input"
                 type="text"
@@ -1154,14 +1155,14 @@ export default function Items() {
               />
               <div className="modal-actions">
                 <button className="btn btn-ghost" onClick={() => setPresetModalOpen(false)}>
-                  Cancelar
+                  {t("common.cancel")}
                 </button>
                 <button
                   className="btn btn-primary"
                   onClick={saveFilterPreset}
                   disabled={!presetNameInput.trim()}
                 >
-                  Guardar
+                  {t("common.save")}
                 </button>
               </div>
             </div>
@@ -1177,14 +1178,14 @@ export default function Items() {
             ref={itemDetailRef}
             role="dialog"
             aria-modal="true"
-            aria-label={`Detalle de ${selectedItem.name}`}
+            aria-label={t("itemsPage.itemDetail", { name: selectedItem.name })}
           >
             <div className="modal-header">
               <h3>{selectedItem.name}</h3>
               <button
                 className="modal-close"
                 onClick={() => setSelectedItem(null)}
-                aria-label="Cerrar"
+                aria-label={t("common.close")}
               >
                 ✕
               </button>
@@ -1203,7 +1204,9 @@ export default function Items() {
                   <span className={`badge ${CATEGORY_BADGE[getItemCategory(selectedItem)]}`}>
                     {ITEM_CATEGORY_LABELS[getItemCategory(selectedItem)]}
                   </span>
-                  <p className="item-detail-cost">Coste: {selectedItem.cost ?? "—"}</p>
+                  <p className="item-detail-cost">
+                    {t("itemsPage.costLine", { cost: selectedItem.cost ?? "—" })}
+                  </p>
                 </div>
               </div>
               <p className="item-detail-description">
@@ -1214,7 +1217,7 @@ export default function Items() {
               </p>
               <div className="item-detail-stats">
                 <div>
-                  <span className="item-detail-stat-label">Tasa de victoria</span>
+                  <span className="item-detail-stat-label">{t("common.winRate")}</span>
                   <strong>
                     {selectedItemWinRate !== null ? (
                       <WinRateIndicator winRate={selectedItemWinRate} size="sm" />
@@ -1224,7 +1227,7 @@ export default function Items() {
                   </strong>
                 </div>
                 <div>
-                  <span className="item-detail-stat-label">Partidas</span>
+                  <span className="item-detail-stat-label">{t("common.matches")}</span>
                   <strong>
                     {selectedItemMatches > 0 ? formatNumber(selectedItemMatches) : "—"}
                   </strong>
@@ -1245,11 +1248,11 @@ export default function Items() {
             aria-label={t("itemsPage.deletePreset")}
           >
             <div className="modal-header">
-              <h3>Eliminar preset</h3>
+              <h3>{t("common.deletePreset")}</h3>
               <button
                 className="modal-close"
                 onClick={() => setPresetToDelete(null)}
-                aria-label="Cerrar"
+                aria-label={t("common.close")}
               >
                 ✕
               </button>
@@ -1258,10 +1261,10 @@ export default function Items() {
               <p>{t("itemsPage.deletePresetBody")}</p>
               <div className="modal-actions">
                 <button className="btn btn-ghost" onClick={() => setPresetToDelete(null)}>
-                  Cancelar
+                  {t("common.cancel")}
                 </button>
                 <button className="btn btn-danger" onClick={deleteFilterPreset}>
-                  Eliminar
+                  {t("itemsPage.deletePresetBtn")}
                 </button>
               </div>
             </div>

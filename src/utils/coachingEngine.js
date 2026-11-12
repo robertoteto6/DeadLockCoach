@@ -250,6 +250,7 @@ export function analyzeTeamComposition(players, heroMap = {}, playerTeam = "ambe
 
   if (enemyTanks >= 3) {
     insights.push({
+      code: "tanks",
       type: "warning",
       text: t("coaching.compTanks"),
     });
@@ -257,6 +258,7 @@ export function analyzeTeamComposition(players, heroMap = {}, playerTeam = "ambe
 
   if (teamRoles[enemyTeam].supports >= 3) {
     insights.push({
+      code: "supports",
       type: "warning",
       text: t("coaching.compSupports"),
     });
@@ -264,6 +266,7 @@ export function analyzeTeamComposition(players, heroMap = {}, playerTeam = "ambe
 
   if (teamRoles[myTeam].carries >= 3) {
     insights.push({
+      code: "carries",
       type: "info",
       text: t("coaching.compCarries"),
     });
@@ -271,6 +274,7 @@ export function analyzeTeamComposition(players, heroMap = {}, playerTeam = "ambe
 
   if (myTanks < 1 && enemyTanks >= 2) {
     insights.push({
+      code: "noFrontline",
       type: "danger",
       text: t("coaching.compNoFrontline"),
     });
@@ -299,6 +303,33 @@ export function getPhaseCounterTips(heroName, enemyHeroes, gamePhase) {
         tips.push({
           type: "advantage",
           text: t("coaching.phaseEarlyCarry", { name: enemyName }),
+        });
+      }
+    }
+
+    if (gamePhase === "mid") {
+      if (myRole === "carries" && enemyRole === "assassins") {
+        tips.push({
+          type: "danger",
+          text: t("coaching.phaseMidAssassin", { name: enemyName }),
+        });
+      }
+      if ((myRole === "carries" || myRole === "assassins") && enemyRole === "tanks") {
+        tips.push({
+          type: "warning",
+          text: t("coaching.phaseMidTank", { name: enemyName }),
+        });
+      }
+      if (enemyRole === "supports") {
+        tips.push({
+          type: "warning",
+          text: t("coaching.phaseMidSupport", { name: enemyName }),
+        });
+      }
+      if (enemyRole === "carries" && myRole !== "carries") {
+        tips.push({
+          type: "danger",
+          text: t("coaching.phaseMidCarry", { name: enemyName }),
         });
       }
     }

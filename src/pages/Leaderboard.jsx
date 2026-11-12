@@ -307,7 +307,7 @@ export default function Leaderboard() {
           disabled={!filteredLeaderboard.length}
           aria-label={t("leaderboard.exportAria")}
         >
-          📥 Exportar CSV
+          📥 {t("leaderboard.exportCsv")}
         </button>
       </div>
 
@@ -327,15 +327,16 @@ export default function Leaderboard() {
           <input
             type="search"
             className="input leaderboard-search-input"
-            placeholder="🔍 Buscar jugador o ID..."
+            placeholder={t("leaderboard.searchPlaceholder")}
             value={search}
             aria-label={t("leaderboard.searchPlayers")}
             onChange={(e) => handleSearchChange(e.target.value)}
           />
           {debouncedSearch && (
             <span className="leaderboard-search-count">
-              {filteredLeaderboard.length} resultado
-              {filteredLeaderboard.length === 1 ? "" : "s"}
+              {filteredLeaderboard.length === 1
+                ? t("leaderboard.resultOne", { count: filteredLeaderboard.length })
+                : t("leaderboard.resultMany", { count: filteredLeaderboard.length })}
             </span>
           )}
         </div>
@@ -348,7 +349,7 @@ export default function Leaderboard() {
           <span className="empty-icon" aria-hidden="true">
             🔍
           </span>
-          <p>No hay jugadores que coincidan con “{debouncedSearch}”.</p>
+          <p>{t("leaderboard.noPlayerMatch", { query: debouncedSearch })}</p>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => handleSearchChange("")}>
             {t("leaderboard.clearSearch")}
           </button>
@@ -364,9 +365,9 @@ export default function Leaderboard() {
             <thead>
               <tr>
                 <th scope="col">#</th>
-                <th scope="col">Jugador</th>
-                <th scope="col">Insignia</th>
-                <th scope="col">Rango competitivo</th>
+                <th scope="col">{t("leaderboard.player")}</th>
+                <th scope="col">{t("leaderboard.badge")}</th>
+                <th scope="col">{t("leaderboard.competitiveRank")}</th>
                 <th scope="col">{t("leaderboard.featured")}</th>
               </tr>
             </thead>
@@ -403,12 +404,12 @@ export default function Leaderboard() {
                         {displayedRank}
                       </span>
                     </td>
-                    <td data-label="Jugador" className="leaderboard-player-cell">
+                    <td data-label={t("leaderboard.player")} className="leaderboard-player-cell">
                       {accountId ? (
                         <Link
                           to={`/profile?id=${encodeURIComponent(accountId)}`}
                           className="leaderboard-player-link"
-                          title={`Ver perfil de ${displayName}`}
+                          title={t("leaderboard.viewProfile", { name: displayName })}
                         >
                           {displayName}
                         </Link>
@@ -416,14 +417,16 @@ export default function Leaderboard() {
                         displayName
                       )}
                     </td>
-                    <td data-label="Insignia">
+                    <td data-label={t("leaderboard.badge")}>
                       {entry.badge_level !== null && entry.badge_level !== undefined ? (
-                        <span className="badge badge-amber">Nivel {entry.badge_level}</span>
+                        <span className="badge badge-amber">
+                          {t("leaderboard.badgeLevel", { level: entry.badge_level })}
+                        </span>
                       ) : (
                         "—"
                       )}
                     </td>
-                    <td data-label="Rango competitivo">
+                    <td data-label={t("leaderboard.competitiveRank")}>
                       <span className="leaderboard-mmr">{competitiveRank}</span>
                     </td>
                     <td data-label={t("leaderboard.featured")}>

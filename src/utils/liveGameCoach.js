@@ -666,7 +666,7 @@ export function buildWinCondition({
       body: t("coaching.live.closeGroupedBody"),
     };
   }
-  if (insights.some((insight) => /tanks|penetraci/i.test(insight.text))) {
+  if (insights.some((insight) => insight.code === "tanks")) {
     return {
       tone: "warning",
       title: t("coaching.live.breakFrontlineTitle"),

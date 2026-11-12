@@ -11,6 +11,7 @@ import { useToast } from "../components/common/Toast";
 import {
   asArray,
   formatDuration,
+  getGamePhaseFromElapsed,
   isAmberPlayer,
   isSapphirePlayer,
   phaseLabel,
@@ -71,7 +72,7 @@ export default function ActiveMatches() {
           showError(t("activeMatches.popupBlocked"));
         }
       } else {
-        showError("URL de espectador no disponible para esta partida");
+        showError(t("activeMatches.noSpectatorUrl"));
       }
     } catch {
       showError(t("activeMatches.spectateFail"));
@@ -114,13 +115,6 @@ export default function ActiveMatches() {
     setExpandedMatch(expandedMatch === matchId ? null : matchId);
   };
 
-  const getGamePhase = (durationSeconds) => {
-    if (!durationSeconds) return "early";
-    if (durationSeconds < 300) return "early";
-    if (durationSeconds < 900) return "mid";
-    return "late";
-  };
-
   const getPhaseLabel = (phase) => {
     const icon = phase === "mid" ? "☀️" : phase === "late" ? "🌙" : "🌅";
     return `${icon} ${phaseLabel(phase)}`;
@@ -145,7 +139,7 @@ export default function ActiveMatches() {
         </div>
         <div className="catalog-actions">
           <span className="catalog-count" aria-live="polite">
-            Actualiza en {refreshCountdown}s
+            {t("activeMatches.refreshIn", { count: refreshCountdown })}
           </span>
           <button
             type="button"
@@ -156,7 +150,7 @@ export default function ActiveMatches() {
             }}
             disabled={matchesLoading}
           >
-            Actualizar ahora
+            {t("activeMatches.refreshNow")}
           </button>
         </div>
       </div>
@@ -169,25 +163,25 @@ export default function ActiveMatches() {
           <div className="summary-grid">
             <div className="summary-stat">
               <span className="summary-value">{matchList.length}</span>
-              <span className="summary-label">Partidas Activas</span>
+              <span className="summary-label">{t("activeMatches.title")}</span>
             </div>
             <div className="summary-stat">
               <span className="summary-value">
-                {matchList.filter((m) => getGamePhase(getMatchDuration(m)) === "early").length}
+                {matchList.filter((m) => getGamePhaseFromElapsed(getMatchDuration(m)) === "early").length}
               </span>
-              <span className="summary-label">Inicio</span>
+              <span className="summary-label">{t("activeMatches.summaryEarly")}</span>
             </div>
             <div className="summary-stat">
               <span className="summary-value">
-                {matchList.filter((m) => getGamePhase(getMatchDuration(m)) === "mid").length}
+                {matchList.filter((m) => getGamePhaseFromElapsed(getMatchDuration(m)) === "mid").length}
               </span>
-              <span className="summary-label">Mitad</span>
+              <span className="summary-label">{t("activeMatches.summaryMid")}</span>
             </div>
             <div className="summary-stat">
               <span className="summary-value">
-                {matchList.filter((m) => getGamePhase(getMatchDuration(m)) === "late").length}
+                {matchList.filter((m) => getGamePhaseFromElapsed(getMatchDuration(m)) === "late").length}
               </span>
-              <span className="summary-label">Final</span>
+              <span className="summary-label">{t("activeMatches.summaryLate")}</span>
             </div>
           </div>
         </div>
@@ -198,7 +192,7 @@ export default function ActiveMatches() {
         {matchList.length > 0 ? (
           paginatedMatches.map((match, matchIndex) => {
             const duration = getMatchDuration(match);
-            const phase = getGamePhase(duration);
+            const phase = getGamePhaseFromElapsed(duration);
             const isExpanded = expandedMatch === match.match_id;
 
             return (
@@ -212,14 +206,16 @@ export default function ActiveMatches() {
                   onClick={() => toggleExpand(match.match_id)}
                   type="button"
                   aria-expanded={isExpanded}
-                  aria-label={`${isExpanded ? "Ocultar" : "Mostrar"} detalles de la partida ${match.match_id}`}
+                  aria-label={t(isExpanded ? "activeMatches.hideDetails" : "activeMatches.showDetails", {
+                    id: match.match_id,
+                  })}
                 >
                   <div className="match-info">
                     <span className="live-indicator">
                       <span className="pulse"></span>
-                      EN VIVO
+                      {t("activeMatches.live")}
                     </span>
-                    <span className="match-id">Partida #{match.match_id}</span>
+                    <span className="match-id">{t("activeMatches.matchId", { id: match.match_id })}</span>
                     <span className={`phase-badge ${getPhaseClass(phase)}`}>
                       {getPhaseLabel(phase)}
                     </span>
@@ -244,7 +240,7 @@ export default function ActiveMatches() {
                         <img
                           key={i}
                           src={getHeroImageUrl(heroMap[player.hero_id])}
-                          alt={heroMap[player.hero_id]?.name || "Hero"}
+                          alt={heroMap[player.hero_id]?.name || t("common.unknownHeroName")}
                           className="hero-thumb"
                           title={heroMap[player.hero_id]?.name}
                           onError={(e) => {
@@ -258,14 +254,14 @@ export default function ActiveMatches() {
                   <div className="vs-divider">VS</div>
 
                   <div className="team-preview sapphire">
-                    <span className="team-name">Zafiro</span>
+                    <span className="team-name">{t("common.sapphire")}</span>
                     {match.players
                       ?.filter(isSapphirePlayer)
                       .map((player, i) => (
                         <img
                           key={i}
                           src={getHeroImageUrl(heroMap[player.hero_id])}
-                          alt={heroMap[player.hero_id]?.name || "Hero"}
+                          alt={heroMap[player.hero_id]?.name || t("common.unknownHeroName")}
                           className="hero-thumb"
                           title={heroMap[player.hero_id]?.name}
                           onError={(e) => {
@@ -334,14 +330,14 @@ export default function ActiveMatches() {
                         className="btn btn-primary"
                         onClick={() => handleWatchMatch(match.match_id)}
                       >
-                        👁️ Ver Partida
+                        👁️ {t("activeMatches.watch")}
                       </button>
                       <button
                         type="button"
                         className="btn btn-ghost"
                         onClick={() => navigate(`/live-game?match=${match.match_id}`)}
                       >
-                        Analizar en el coach
+                        {t("activeMatches.analyze")}
                       </button>
                     </div>
                   </div>
@@ -352,7 +348,7 @@ export default function ActiveMatches() {
         ) : (
           <div className="empty-state">
             <span className="empty-icon">🔴</span>
-            <p>No hay partidas activas en este momento</p>
+            <p>{t("activeMatches.emptyNow")}</p>
             <span className="empty-hint">{t("activeMatches.empty")}</span>
             <button
               type="button"
@@ -360,7 +356,7 @@ export default function ActiveMatches() {
               onClick={() => refetchMatches()}
               disabled={matchesLoading}
             >
-              Volver a buscar
+              {t("activeMatches.retry")}
             </button>
           </div>
         )}

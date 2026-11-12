@@ -41,6 +41,10 @@ export default {
   phaseEarlyAssassin: "Watch {name} in the early game. Do not stand alone.",
   phaseEarlyCarry: "{name} is vulnerable early. Punish them before they scale.",
   phaseLateCarry: "{name} scales hard late. Prioritize deleting them in teamfights.",
+  phaseMidAssassin: "In mid, {name} still hunts isolated farm. Stay near your lane partner.",
+  phaseMidTank: "{name} can soak mid fights now. Buy penetration before taking objectives.",
+  phaseMidSupport: "{name} is keeping their team up. Prioritize anti-heal before objective fights.",
+  phaseMidCarry: "{name} already has items. Do not give them free farm in mid.",
   laneDefault:
     "Focus on securing trooper souls and denying the opponent's orbs. The early game is won with farm.",
   laneCarryAssassin:

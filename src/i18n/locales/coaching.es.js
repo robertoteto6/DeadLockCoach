@@ -41,6 +41,10 @@ export default {
   phaseEarlyAssassin: "Cuidado con {name} en early. No te expongas solo.",
   phaseEarlyCarry: "{name} es vulnerable en early. Aprovecha antes de que escale.",
   phaseLateCarry: "{name} escala fuerte en late. Prioriza eliminarlo en teamfights.",
+  phaseMidAssassin: "En mid, {name} sigue cazando farm aislado. Quédate cerca de tu dúo.",
+  phaseMidTank: "{name} ya aguanta las peleas de mid. Compra penetración antes de los objetivos.",
+  phaseMidSupport: "{name} sostiene a su equipo. Prioriza anti-heal antes de pelear objetivos.",
+  phaseMidCarry: "{name} ya tiene ítems. No le regales farm en mid.",
   laneDefault:
     "Concéntrate en asegurar las almas de los troopers y denegar los orbes del oponente. El early game se gana con farm.",
   laneCarryAssassin:

@@ -842,7 +842,7 @@ export default function Heroes() {
               onClick={clearCompareSelection}
               aria-label={t("heroesPage.clearSelection")}
             >
-              Limpiar ({selectedHeroesForCompare.length})
+              {t("heroesPage.clearCount", { count: selectedHeroesForCompare.length })}
             </button>
           )}
         </div>
@@ -853,10 +853,10 @@ export default function Heroes() {
           type="button"
           className="btn btn-ghost btn-sm mobile-filters-toggle"
           onClick={() => setMobileFiltersOpen(true)}
-          aria-label="Abrir filtros"
+          aria-label={t("heroesPage.openFilters")}
         >
           <FilterIcon size={16} />
-          Filtros
+          {t("heroesPage.filters")}
         </button>
         <div className="catalog-toolbar-primary">
           <div className="catalog-search-wrap">
@@ -873,7 +873,7 @@ export default function Heroes() {
           </div>
           <div className="catalog-toolbar-tools">
             <label className="sr-only" htmlFor="hero-sort">
-              Ordenar por
+              {t("common.sortBy")}
             </label>
             <select
               id="hero-sort"
@@ -881,12 +881,12 @@ export default function Heroes() {
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
             >
-              <option value="winrate">Tasa de victoria</option>
-              <option value="pickrate">Partidas</option>
-              <option value="kda">KDA</option>
-              <option value="name">Nombre</option>
+              <option value="winrate">{t("common.winRate")}</option>
+              <option value="pickrate">{t("common.matches")}</option>
+              <option value="kda">{t("common.kda")}</option>
+              <option value="name">{t("common.name")}</option>
             </select>
-            <div className="catalog-view-toggle" role="group" aria-label="Vista">
+            <div className="catalog-view-toggle" role="group" aria-label={t("common.view")}>
               <button
                 type="button"
                 className={viewMode === "grid" ? "is-active" : ""}
@@ -910,8 +910,8 @@ export default function Heroes() {
         </div>
 
         <div className="catalog-toolbar-filters">
-          <div className="catalog-chip-group" role="group" aria-label="Rol">
-            <span className="catalog-chip-label">Rol</span>
+          <div className="catalog-chip-group" role="group" aria-label={t("common.role")}>
+            <span className="catalog-chip-label">{t("common.role")}</span>
             {roleFilterOptions.map((role) => (
               <button
                 key={role.value}
@@ -924,7 +924,7 @@ export default function Heroes() {
               </button>
             ))}
           </div>
-          <div className="catalog-chip-group" role="group" aria-label="Tier Meta">
+          <div className="catalog-chip-group" role="group" aria-label={t("heroesPage.tierGroup")}>
             <span className="catalog-chip-label">Tier</span>
             {["all", "S", "A", "B", "C", "D"].map((tier) => (
               <button
@@ -934,7 +934,7 @@ export default function Heroes() {
                 onClick={() => setTierFilter(tier)}
                 aria-pressed={tierFilter === tier}
               >
-                {tier === "all" ? "Todos" : tier}
+                {tier === "all" ? t("common.all") : tier}
               </button>
             ))}
           </div>
@@ -946,7 +946,7 @@ export default function Heroes() {
               aria-pressed={favFilter}
             >
               <StarIcon size={14} filled={favFilter} />
-              Favoritos
+              {t("common.favorites")}
             </button>
           </div>
         </div>
@@ -985,7 +985,7 @@ export default function Heroes() {
               value={tagFilter}
               onChange={(e) => setTagFilter(e.target.value)}
             >
-              <option value="">Todos los tags</option>
+              <option value="">{t("heroesPage.allTags")}</option>
               {allTags.map((tag) => (
                 <option key={tag} value={tag}>
                   {tag}
@@ -1001,7 +1001,7 @@ export default function Heroes() {
               aria-label={t("heroesPage.clearFiltersAria")}
               title={t("heroesPage.clearFiltersTitle")}
             >
-              Limpiar filtros
+              {t("heroesPage.clearFiltersTitle")}
             </button>
           )}
         </div>
@@ -1015,7 +1015,7 @@ export default function Heroes() {
                   id="hero-min-wr"
                   type="number"
                   className="input"
-                  placeholder="Ej: 50"
+                  placeholder={t("common.example", { value: "50" })}
                   value={minWinRate}
                   onChange={(e) => setMinWinRate(e.target.value)}
                   min="0"
@@ -1028,7 +1028,7 @@ export default function Heroes() {
                   id="hero-max-wr"
                   type="number"
                   className="input"
-                  placeholder="Ej: 60"
+                  placeholder={t("common.example", { value: "60" })}
                   value={maxWinRate}
                   onChange={(e) => setMaxWinRate(e.target.value)}
                   min="0"
@@ -1041,7 +1041,7 @@ export default function Heroes() {
                   id="hero-min-picks"
                   type="number"
                   className="input"
-                  placeholder="Ej: 100"
+                  placeholder={t("common.example", { value: "100" })}
                   value={minPickRate}
                   onChange={(e) => setMinPickRate(e.target.value)}
                   min="0"
@@ -1094,16 +1094,16 @@ export default function Heroes() {
               aria-label={t("heroesPage.exportPresetsAria")}
               title={t("heroesPage.exportPresetsAria")}
             >
-              Exportar
+              {t("common.export")}
             </button>
             <button
               type="button"
               className="btn btn-ghost btn-sm"
               onClick={importPresets}
-              aria-label="Importar presets"
-              title="Importar presets"
+              aria-label={t("heroesPage.importPresets")}
+              title={t("heroesPage.importPresets")}
             >
-              Importar
+              {t("heroesPage.importPresets")}
             </button>
           </div>
         )}
@@ -1117,18 +1117,18 @@ export default function Heroes() {
         >
           <div className="mobile-filters-drawer" onClick={(e) => e.stopPropagation()}>
             <div className="mobile-filters-header">
-              <h3>Filtros</h3>
+              <h3>{t("heroesPage.filters")}</h3>
               <button
                 className="btn btn-ghost btn-sm"
                 onClick={() => setMobileFiltersOpen(false)}
-                aria-label="Cerrar filtros"
+                aria-label={t("heroesPage.closeFilters")}
               >
                 ✕
               </button>
             </div>
             <div className="mobile-filters-content">
               <div className="mobile-filter-section">
-                <label>Rol</label>
+                <label>{t("common.role")}</label>
                 <div className="catalog-chip-group">
                   {roleFilterOptions.map((role) => (
                     <button
@@ -1144,7 +1144,7 @@ export default function Heroes() {
                 </div>
               </div>
               <div className="mobile-filter-section">
-                <label>Tier Meta</label>
+                <label>{t("heroesPage.tierGroup")}</label>
                 <div className="catalog-chip-group">
                   {["all", "S", "A", "B", "C", "D"].map((tier) => (
                     <button
@@ -1154,7 +1154,7 @@ export default function Heroes() {
                       onClick={() => setTierFilter(tier)}
                       aria-pressed={tierFilter === tier}
                     >
-                      {tier === "all" ? "Todos" : tier}
+                      {tier === "all" ? t("common.all") : tier}
                     </button>
                   ))}
                 </div>
@@ -1167,26 +1167,26 @@ export default function Heroes() {
                   aria-pressed={favFilter}
                 >
                   <StarIcon size={14} filled={favFilter} />
-                  Favoritos
+                  {t("common.favorites")}
                 </button>
               </div>
               <div className="mobile-filter-section">
-                <label htmlFor="hero-sort-mobile">Ordenar por</label>
+                <label htmlFor="hero-sort-mobile">{t("common.sortBy")}</label>
                 <select
                   id="hero-sort-mobile"
                   className="input"
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value)}
                 >
-                  <option value="winrate">Tasa de victoria</option>
-                  <option value="pickrate">Partidas</option>
-                  <option value="kda">KDA</option>
-                  <option value="name">Nombre</option>
+                  <option value="winrate">{t("common.winRate")}</option>
+                  <option value="pickrate">{t("common.matches")}</option>
+                  <option value="kda">{t("common.kda")}</option>
+                  <option value="name">{t("common.name")}</option>
                 </select>
               </div>
               <div className="mobile-filter-section">
-                <label>Vista</label>
-                <div className="catalog-view-toggle" role="group" aria-label="Vista">
+                <label>{t("common.view")}</label>
+                <div className="catalog-view-toggle" role="group" aria-label={t("common.view")}>
                   <button
                     type="button"
                     className={viewMode === "grid" ? "is-active" : ""}
@@ -1216,7 +1216,7 @@ export default function Heroes() {
                     value={tagFilter}
                     onChange={(e) => setTagFilter(e.target.value)}
                   >
-                    <option value="">Todos los tags</option>
+                    <option value="">{t("heroesPage.allTags")}</option>
                     {allTags.map((tag) => (
                       <option key={tag} value={tag}>
                         {tag}
@@ -1231,7 +1231,7 @@ export default function Heroes() {
                   id="hero-min-wr-mobile"
                   type="number"
                   className="input"
-                  placeholder="Ej: 50"
+                  placeholder={t("common.example", { value: "50" })}
                   value={minWinRate}
                   onChange={(e) => setMinWinRate(e.target.value)}
                   min="0"
@@ -1244,7 +1244,7 @@ export default function Heroes() {
                   id="hero-max-wr-mobile"
                   type="number"
                   className="input"
-                  placeholder="Ej: 60"
+                  placeholder={t("common.example", { value: "60" })}
                   value={maxWinRate}
                   onChange={(e) => setMaxWinRate(e.target.value)}
                   min="0"
@@ -1257,7 +1257,7 @@ export default function Heroes() {
                   id="hero-min-picks-mobile"
                   type="number"
                   className="input"
-                  placeholder="Ej: 100"
+                  placeholder={t("common.example", { value: "100" })}
                   value={minPickRate}
                   onChange={(e) => setMinPickRate(e.target.value)}
                   min="0"
@@ -1269,7 +1269,7 @@ export default function Heroes() {
                   className="btn btn-secondary btn-sm mobile-clear-filters"
                   onClick={() => clearAllFilters({ closeMobile: true })}
                 >
-                  Limpiar filtros
+                  {t("heroesPage.clearFiltersTitle")}
                 </button>
               )}
             </div>
@@ -1316,8 +1316,8 @@ export default function Heroes() {
             </div>
             <ul>
               <li>{t("heroesPage.tipShort")}</li>
-              <li>Prueba roles Carry, Tanque, Soporte o Asesino</li>
-              <li>Desactiva favoritos/tags para ampliar resultados</li>
+              <li>{t("heroesPage.tipRoles")}</li>
+              <li>{t("heroesPage.tipFavs")}</li>
             </ul>
           </div>
         </div>
@@ -1410,7 +1410,7 @@ export default function Heroes() {
               onClick={handleGoToCompare}
               aria-label={t("heroesPage.compareSelected", { count: selectedHeroesForCompare.length })}
             >
-              Comparar ({selectedHeroesForCompare.length})
+              {t("heroesPage.compareCount", { count: selectedHeroesForCompare.length })}
             </button>
           )}
 
@@ -1425,13 +1425,13 @@ export default function Heroes() {
         <div className="modal-overlay modal-enter" onClick={() => setPresetModalOpen(false)}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={t("heroesPage.savePresetDialog")}>
             <div className="modal-header">
-              <h3>Guardar vista</h3>
-              <button className="modal-close" onClick={() => setPresetModalOpen(false)} aria-label="Cerrar">
+              <h3>{t("heroesPage.savePreset")}</h3>
+              <button className="modal-close" onClick={() => setPresetModalOpen(false)} aria-label={t("common.close")}>
                 ✕
               </button>
             </div>
             <div className="modal-body">
-              <label htmlFor="preset-name-input">Nombre del preset:</label>
+              <label htmlFor="preset-name-input">{t("common.presetName")}</label>
               <input
                 id="preset-name-input"
                 type="text"
@@ -1447,14 +1447,14 @@ export default function Heroes() {
               />
               <div className="modal-actions">
                 <button className="btn btn-ghost" onClick={() => setPresetModalOpen(false)}>
-                  Cancelar
+                  {t("common.cancel")}
                 </button>
                 <button
                   className="btn btn-primary"
                   onClick={saveFilterPreset}
                   disabled={!presetNameInput.trim()}
                 >
-                  Guardar
+                  {t("common.save")}
                 </button>
               </div>
             </div>
@@ -1467,8 +1467,8 @@ export default function Heroes() {
         <div className="modal-overlay modal-enter" onClick={() => setPresetToDelete(null)}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={t("heroesPage.deletePreset")}>
             <div className="modal-header">
-              <h3>Eliminar preset</h3>
-              <button className="modal-close" onClick={() => setPresetToDelete(null)} aria-label="Cerrar">
+              <h3>{t("common.deletePreset")}</h3>
+              <button className="modal-close" onClick={() => setPresetToDelete(null)} aria-label={t("common.close")}>
                 ✕
               </button>
             </div>
@@ -1476,10 +1476,10 @@ export default function Heroes() {
               <p>{t("heroesPage.deletePresetBody")}</p>
               <div className="modal-actions">
                 <button className="btn btn-ghost" onClick={() => setPresetToDelete(null)}>
-                  Cancelar
+                  {t("common.cancel")}
                 </button>
                 <button className="btn btn-danger" onClick={deleteFilterPreset}>
-                  Eliminar
+                  {t("heroesPage.deletePresetBtn")}
                 </button>
               </div>
             </div>
@@ -1495,14 +1495,14 @@ export default function Heroes() {
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
-            aria-label="Gestionar etiquetas"
+            aria-label={t("heroesPage.manageTags")}
           >
             <div className="modal-header">
-              <h3>Gestionar tags</h3>
+              <h3>{t("heroesPage.manageTags")}</h3>
               <button
                 className="modal-close"
                 onClick={() => setTagModalOpen(false)}
-                aria-label="Cerrar"
+                aria-label={t("common.close")}
               >
                 ✕
               </button>
@@ -1514,7 +1514,7 @@ export default function Heroes() {
                   <input
                     type="text"
                     className="input"
-                    placeholder="Ej: Meta, Offlane, Carry..."
+                    placeholder={t("heroesPage.tagPlaceholder")}
                     value={newTagName}
                     onChange={(e) => setNewTagName(e.target.value)}
                     autoFocus
@@ -1526,7 +1526,7 @@ export default function Heroes() {
               </div>
               {tagModalHeroId && getItemTags(tagModalHeroId).length > 0 && (
                 <div className="existing-tags-section">
-                  <label>Tags actuales:</label>
+                  <label>{t("heroesPage.currentTags")}</label>
                   <div className="tags-list">
                     {getItemTags(tagModalHeroId).map((tag) => (
                       <span key={tag} className="tag-badge">
@@ -1544,7 +1544,7 @@ export default function Heroes() {
               )}
               {allTags.length > 0 && (
                 <div className="all-tags-section">
-                  <label>Tags disponibles:</label>
+                  <label>{t("heroesPage.availableTags")}</label>
                   <div className="tags-list">
                     {allTags.map((tag) => {
                       const isActive = getItemTags(tagModalHeroId)?.includes(tag);

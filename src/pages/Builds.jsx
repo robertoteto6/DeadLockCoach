@@ -13,16 +13,17 @@ import useKeyboardShortcuts from "../hooks/useKeyboardShortcuts";
 import { asArray, timestampToDate } from "../utils/shared";
 import useFocusTrap from "../hooks/useFocusTrap";
 import { getBuildItems } from "../components/common/buildHelpers";
-import { ClipboardIcon } from "../components/common/Icon";
+import { ClipboardIcon, StarIcon } from "../components/common/Icon";
+import { useFavorites } from "../hooks/useFavorites";
 import { useI18n } from "../i18n/I18nProvider";
 import "./Builds.css";
 
-const ROLE_MAP = {
-  carries: { label: "Carry", badge: "badge-weapon", color: "var(--color-weapon)", icon: "⚔️" },
-  tanks: { label: "Tanque", badge: "badge-vitality", color: "var(--color-vitality)", icon: "🛡️" },
-  supports: { label: "Soporte", badge: "badge-spirit", color: "var(--color-spirit)", icon: "💚" },
-  assassins: { label: "Asesino", badge: "badge-weapon", color: "var(--accent-red)", icon: "🗡️" },
-  unknown: { label: "Flexible", badge: "badge-spirit", color: "var(--text-muted)", icon: "❔" },
+const ROLE_STYLE = {
+  carries: { badge: "badge-weapon", color: "var(--color-weapon)", icon: "⚔️" },
+  tanks: { badge: "badge-vitality", color: "var(--color-vitality)", icon: "🛡️" },
+  supports: { badge: "badge-spirit", color: "var(--color-spirit)", icon: "💚" },
+  assassins: { badge: "badge-weapon", color: "var(--accent-red)", icon: "🗡️" },
+  unknown: { badge: "badge-spirit", color: "var(--text-muted)", icon: "❔" },
 };
 
 function GridIcon() {
@@ -101,8 +102,9 @@ function CompareIcon() {
 }
 
 export default function Builds() {
-  const { t, formatDate, formatNumber } = useI18n();
-  const { info } = useToast();
+  const { t, formatDate, formatNumber, locale } = useI18n();
+  const { success, info } = useToast();
+  const { isBuildFavorite, toggleBuild } = useFavorites();
   const {
     heroes,
     heroesList,
@@ -165,8 +167,8 @@ export default function Builds() {
     if (Array.isArray(heroesList) && heroesList.length > 0) return heroesList;
     return asArray(heroes)
       .filter((h) => h?.name && h?.id != null)
-      .sort((a, b) => String(a.name).localeCompare(String(b.name), "es"));
-  }, [heroesList, heroes]);
+      .sort((a, b) => String(a.name).localeCompare(String(b.name), locale));
+  }, [heroesList, heroes, locale]);
 
   const itemMap = useMemo(() => {
     if (contextItemMap && Object.keys(contextItemMap).length > 0) return contextItemMap;
@@ -295,21 +297,21 @@ export default function Builds() {
               className={`catalog-chip ${sortBy === "weekly_favorites" ? "is-active" : ""}`}
               onClick={() => setSortBy("weekly_favorites")}
             >
-              Tendencias
+              {t("builds.trending")}
             </button>
             <button
               type="button"
               className={`catalog-chip ${sortBy === "favorites" ? "is-active" : ""}`}
               onClick={() => setSortBy("favorites")}
             >
-              Favoritos
+              {t("builds.popular")}
             </button>
             <button
               type="button"
               className={`catalog-chip ${sortBy === "updated_at" ? "is-active" : ""}`}
               onClick={() => setSortBy("updated_at")}
             >
-              Recientes
+              {t("builds.recent")}
             </button>
           </div>
           <kbd title={t("builds.sortShortcut")} style={{ marginLeft: '6px', fontSize: '0.75em', padding: '2px 5px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '3px', color: 'var(--text-muted)', fontFamily: 'monospace', alignSelf: 'center' }}>S</kbd>
@@ -348,7 +350,7 @@ export default function Builds() {
             title={compareMode ? t("builds.compareOff") : t("builds.compareOn")}
           >
             <CompareIcon />
-            <span>Comparar</span>
+            <span>{t("builds.compare")}</span>
           </button>
 
           {compareMode && selectedBuilds.length > 0 && (
@@ -357,7 +359,7 @@ export default function Builds() {
               onClick={clearBuildSelection}
               title={t("builds.clear")}
             >
-              Limpiar ({selectedBuilds.length}/3)
+              {t("builds.clearCount", { count: selectedBuilds.length })}
             </button>
           )}
         </div>
@@ -367,7 +369,7 @@ export default function Builds() {
         <div className="builds-comparison-bar">
           <span className="compare-count">
             <CompareIcon />
-            {selectedBuilds.length}/3 seleccionados
+            {t("builds.selectedCount", { count: selectedBuilds.length })}
           </span>
           {selectedBuilds.length >= 2 && (
             <button className="btn btn-primary btn-sm" onClick={() => setIsComparisonModalOpen(true)}>
@@ -392,9 +394,30 @@ export default function Builds() {
               const buildId = getBuildId(build, i);
               const isSelected = selectedBuilds.includes(buildId);
               const heroRole = hero ? getHeroRole(hero.name) : null;
-              const roleInfo = heroRole ? ROLE_MAP[heroRole] : null;
+              const roleInfo = heroRole ? ROLE_STYLE[heroRole] : null;
+              const buildName = build.hero_build?.name || t("builds.unnamed");
+              const isFav = isBuildFavorite(buildId);
               const buildItems = getBuildItems(build, itemMap, 6);
               const buildKey = buildId;
+              const favoriteButton = (
+                <button
+                  type="button"
+                  className={`build-fav ${isFav ? "is-active" : ""}`}
+                  onClick={() => {
+                    toggleBuild(buildId);
+                    if (isFav) info(t("builds.removedFav", { name: buildName }));
+                    else success(t("builds.addedFav", { name: buildName }));
+                  }}
+                  aria-pressed={isFav}
+                  aria-label={
+                    isFav
+                      ? t("builds.removeFav", { name: buildName })
+                      : t("builds.addFav", { name: buildName })
+                  }
+                >
+                  <StarIcon size={16} filled={isFav} />
+                </button>
+              );
 
               if (viewMode === "grid") {
                 return (
@@ -413,6 +436,8 @@ export default function Builds() {
                       </button>
                     )}
 
+                    {favoriteButton}
+
                     <div className="build-card-hero">
                       {hero && (
                         <ImageWithFallback
@@ -426,7 +451,7 @@ export default function Builds() {
                       {roleInfo && (
                         <span
                           className={`build-role-badge ${roleInfo.badge}`}
-                          title={roleInfo.label}
+                          title={t(`roles.${heroRole}`)}
                         >
                           {roleInfo.icon}
                         </span>
@@ -436,9 +461,7 @@ export default function Builds() {
                     <div className="build-card-body">
                       <div className="build-card-header">
                         <div className="build-card-titles">
-                          <h3 className="build-name">
-                            {build.hero_build?.name || t("builds.unnamed")}
-                          </h3>
+                          <h3 className="build-name">{buildName}</h3>
                           {hero && (
                             <span
                               className="build-hero-tag"
@@ -532,9 +555,8 @@ export default function Builds() {
                   <div className="build-list-content">
                     <div className="build-list-main">
                       <div className="build-list-titles">
-                        <h3 className="build-name">
-                          {build.hero_build?.name || t("builds.unnamed")}
-                        </h3>
+                        <h3 className="build-name">{buildName}</h3>
+                        {favoriteButton}
                         {hero && (
                           <span
                             className="build-hero-tag"
@@ -669,7 +691,7 @@ export default function Builds() {
                     )}
                   </div>
                   <div className="builds-compare-totals">
-                    <span className="label">Costo Total</span>
+                    <span className="label">{t("builds.totalCost")}</span>
                     <span className="val">
                       {t("builds.souls", { count: formatNumber(data.totalCost) })}
                     </span>

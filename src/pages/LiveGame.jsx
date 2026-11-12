@@ -200,10 +200,10 @@ export default function LiveGame() {
           : model.priorityAction.tone === "advantage"
             ? "success"
             : "info",
-      title: "Nuevo consejo",
+      title: t("live.newAdvice"),
       message: title,
     });
-  }, [addNotification, isInGame, model.hasMatch, model.priorityAction]);
+  }, [addNotification, isInGame, model.hasMatch, model.priorityAction, t]);
 
   useEffect(() => {
     if (!model.hasMatch || !matchData?.matchId) return;

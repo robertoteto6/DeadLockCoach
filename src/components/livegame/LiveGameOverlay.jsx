@@ -92,7 +92,7 @@ export default function LiveGameOverlay({
           </span>
           {prediction && (
             <span className={`overlay-prediction-badge ${prediction.winChance >= 50 ? 'favored' : 'unfavored'}`}>
-              {prediction.winChance}% VR
+              {prediction.winChance}% {t("live.wrShort")}
             </span>
           )}
         </div>
@@ -105,10 +105,10 @@ export default function LiveGameOverlay({
           >
             <ZapIcon size={14} />
           </button>
-          <button className="control-btn" onClick={() => setIsMinimized(true)} title="Minimizar" aria-label="Minimizar">
+          <button className="control-btn" onClick={() => setIsMinimized(true)} title={t("live.minimize")} aria-label={t("live.minimize")}>
             <Minimize2Icon size={14} />
           </button>
-          <button className="control-btn expand" onClick={onExpand} title="Expandir vista completa" aria-label="Expandir vista completa">
+          <button className="control-btn expand" onClick={onExpand} title={t("live.expandFull")} aria-label={t("live.expandFull")}>
             <Maximize2Icon size={14} />
           </button>
           <button className="control-btn close" onClick={onClose} title={t("common.close")} aria-label={t("common.close")}>

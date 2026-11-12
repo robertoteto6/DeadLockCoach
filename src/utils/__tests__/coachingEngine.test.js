@@ -135,7 +135,7 @@ describe('analyzeTeamComposition', () => {
 
     const result = analyzeTeamComposition(players, heroMap, 'amber');
     expect(result.insights).toBeInstanceOf(Array);
-    expect(result.insights.some(ins => ins.type === 'warning' && ins.text.includes('penetraci'))).toBe(true);
+    expect(result.insights.some((ins) => ins.code === "tanks" && ins.text.includes("penetraci"))).toBe(true);
   });
 
   it('counts numeric live-api teams (0 amber, 1 sapphire)', () => {
@@ -165,6 +165,13 @@ describe('getPhaseCounterTips', () => {
     expect(tips).toHaveLength(1);
     expect(tips[0].type).toBe('danger');
     expect(tips[0].text).toContain('Lash');
+  });
+
+  it('gives mid-game advice against tanks and supports', () => {
+    const tips = getPhaseCounterTips('Haze', ['Abrams', 'Ivy'], 'mid');
+    const text = tips.map((tip) => tip.text).join(' ');
+    expect(text).toContain('Abrams');
+    expect(text).toContain('Ivy');
   });
 });
 

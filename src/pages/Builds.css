@@ -211,6 +211,40 @@
   border-color: var(--accent-cyan);
 }
 
+.build-fav {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-medium);
+  background: rgba(10, 10, 15, 0.72);
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  flex: none;
+}
+
+.build-card > .build-fav {
+  position: absolute;
+  top: var(--space-sm);
+  left: var(--space-sm);
+  z-index: 2;
+}
+
+.build-fav:hover,
+.build-fav:focus-visible {
+  border-color: var(--accent-amber);
+  color: var(--accent-amber);
+}
+
+.build-fav.is-active {
+  background: var(--accent-amber);
+  border-color: var(--accent-amber);
+  color: #0a0a0f;
+}
+
 .build-select-toggle {
   position: absolute;
   top: var(--space-md);
